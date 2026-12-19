@@ -1,0 +1,42 @@
+name: Kelpchime checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check the game, snapshots and offline shell
+        run: npm run check
+      - name: Report the two campaign solutions
+        run: npm run test:balance
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps --only-shell chromium webkit
+      - name: Shared controls and real win, loss and retry
+        run: npm run test:browser
+      - name: Offline restart and update rollback
+        run: npm run test:offline
+      - name: Touch registration and responsive layout
+        run: npm run test:layout
+      - name: Detection checks in disposable copies
+        run: npm run test:mutations
+      - name: Real progression on a phone and desktop
+        env:
+          KELP_LEVELS: '3'
+        run: npm run test:campaign

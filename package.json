@@ -1,0 +1,27 @@
+{
+  "name": "kelpchime",
+  "version": "1.0.0",
+  "description": "A twelve-island tower defense game for one thumb. Offline, local saves, no runtime dependencies.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "seal": "node tools/seal.mjs",
+    "check": "node tools/seal.mjs --check && npm test",
+    "test:browser": "node tests/play.mjs",
+    "test:campaign": "node tests/campaign.mjs",
+    "test:offline": "node tests/offline.mjs",
+    "test:layout": "node tests/layout.mjs",
+    "test:balance": "node tools/audit.mjs",
+    "test:mutations": "node tools/mutations.mjs",
+    "verify:live": "node tools/verify-live.mjs"
+  },
+  "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.1"
+  }
+}
