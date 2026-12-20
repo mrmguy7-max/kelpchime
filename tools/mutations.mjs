@@ -18,16 +18,21 @@ const dir=await mkdtemp(join(tmpdir(),'kelpchime-check-'));
 const shell=join(dir,'docs');
 const cases=[
   ['scope','manifest.webmanifest','"start_url": "./"','"start_url": "/"','package','project-relative identity','start_url must resolve'],
-  ['save identity','storage.js',"'kelpchime.keeper'","'kelpchime.keper'",'storage','stable keys','kelpchime.keper'],
+  ['save identity','storage.js',"'kelpchime.v2.keeper'","'kelpchime.v2.keper'",'storage','stable keys','kelpchime.v2.keper'],
   ['upgrade price','game.js','s.money-=price;','s.money+=price;','rules','wallet debits','105 !== 5'],
   ['clock','clock.js','dt*speed*HZ/1000','dt*speed*HZ/2000','rules','real frame cadence','30 !== 60'],
   ['pause','game.js',"if(this.paused||s.mode!=='sail') return;","if(s.mode!=='sail') return;",'rules','pause freezes combat','tick: 230'],
-  ['balance','catalog.js','hp:3600','hp:999999','campaign','The Last Peal','perfect route failed'],
+  ['balance','catalog.js','hp:10800','hp:999999','campaign','The Last Peal','perfect route failed'],
+  ['skipped final pay','game.js','const award=this.level.stipend;','const award=s.wave+1===this.level.waves.length?0:this.level.stipend;','economy','Drydock pays exactly once over 4 waves','fixed pay missing or duplicated'],
+  ['ordinary hard sale','catalog.js','hp:140,refund:50','hp:140,refund:100','economy','ordinary Tempest sales','ordinary hard sale'],
+  ['wrong boss scale','game.js','*this.rules.hp/100','*(kind==="w"?100:this.rules.hp)/100','rules','all branches respect','10800 !== 12960'],
+  ['cross-branch upgrade','game.js','rank(t)===3&&branch!==branchOf(t)','false','rules','each of twelve specializations','true !== false'],
   ['tap alignment','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','must hit exactly one site'],
   ['sound control','main.js',"key==='audio'?'muted':data.key","key==='audio'?'music':data.key",'ui','audio','mute did not persist']
 ];
 const controls=[
   ['display copy','catalog.js','The strongest slow wins.','Only the strongest slow applies.','campaign','The Last Peal'],
+  ['equivalent payout','game.js','s.money+=award+interest;','s.money+=interest+award;','economy','Drydock pays exactly once over 4 waves'],
   ['manifest whitespace','manifest.webmanifest','"scope": "./"','"scope":  "./"','package','project-relative identity'],
   ['palette','style.css','#fa8252','#fa8650','ui','aim'],
   ['comment','main.js','function applyPrefs() {','// Apply preferences\nfunction applyPrefs() {','ui','audio']

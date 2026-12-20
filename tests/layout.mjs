@@ -48,10 +48,7 @@ try {
   await t.offlineReady();
   // Only the unlock record is a fixture here. No game, tower, wave or result
   // is injected. campaign.mjs separately plays every unlock from a clean start.
-  await p.evaluate(()=>localStorage.setItem('kelpchime.keeper',JSON.stringify({
-    schema:1,stars:Array(11).fill(3),last:11,prefs:{muted:true}
-  })));
-  await p.reload();await t.ready();
+  await t.unlock(levels.length-1);
   const all=process.env.KELP_MATRIX==='all';
   for(const [w,h,top=0,bottom=0,sides=0] of profiles) {
     const frame=w+'x'+h;
@@ -64,21 +61,23 @@ try {
     if([320,768,844].includes(w))await t.screenshot('home');
     await t.act('chart');await settle();await fits(t,frame+' chart');
     if([320,768,844].includes(w))await t.screenshot('chart');
-    const chosen=all||[320,568].includes(w)?levels:[levels[0],levels[7],levels[11]];
+    const chosen=all||[320,568].includes(w)?levels:[levels[0],levels[4],levels[7],levels[12],levels.at(-1)];
     for(const l of chosen) {
       await t.act('island','[data-id="'+l.id+'"]');await settle();
       await t.act('sail');
       await verify(l.id,frame);
-      if(l.id===11){
+      if(l.id===levels.length-1){
         await t.screenshot('last');
         if(w===390)await accessibility(t,frame+' last map');
       }
       const numbers=all?l.pads.map((_,i)=>i+1):[l.pads.length];
       for(const num of numbers) {
         await hit(t,l.id,num,11);taps++;
-        if(l.id===11&&num===l.pads.length) {
-          await t.act('pick','[data-type="lens"]');
-          await fits(t,frame+' Prism preview');
+        if(l.id===levels.length-1&&num===l.pads.length) {
+          await t.act('pick','[data-type="arc"]');
+          await fits(t,frame+' Arc preview');
+          await t.act('pick','[data-type="ember"]');
+          await fits(t,frame+' Ember preview');
           if([568,844,390,1280].includes(w))await t.screenshot('preview');
         }
         await t.act('cancel');

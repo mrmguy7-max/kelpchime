@@ -61,6 +61,10 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .scene:after{content:"";background:linear-gradient(90deg,#02232fbd 0%,#041f2a79 31%,transparent 58%),linear-gradient(0deg,#001a25bd,transparent 23%)}
 .utility{position:absolute;display:flex;gap:11px;top:calc(22px + var(--t));right:calc(27px + var(--r));z-index:3}
 .utility button{background:#082834ef;box-shadow:0 3px 0 #041924,0 4px 15px #021e2b40;border:1.5px solid #ffedb8a8}
+.utility .mode{border-radius:18px;gap:7px;text-align:left;padding:4px 11px;line-height:1.05}
+.mode small{color:#ace5dc;font-size:10px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1px}
+.mode .icon:first-child{color:var(--gold);font-size:17px}
+.mode .icon:last-child{transform:rotate(90deg);font-size:12px}
 .mast{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:fit-content;margin-left:calc(var(--l) + 6.5vw);margin-top:5vh;text-align:center}
 #title{
  font:700 clamp(66px,8.6vw,155px)/1.12 var(--face);letter-spacing:-.069em;
@@ -97,7 +101,8 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  .tagline i{width:9vw}
  #menu{margin:0;width:min(76%,338px);gap:14px}
  #menu .go{min-height:69px}
- .utility{gap:8px;top:calc(15px + var(--t));right:calc(15px + var(--r))}
+ .utility{gap:8px;top:calc(15px + var(--t));right:calc(15px + var(--r));left:calc(15px + var(--l))}
+ .utility .mode{margin-right:auto}
  .utility .round{width:44px;min-width:44px;height:44px}
  .chartBtn{height:53px}
  .extras{justify-content:center;left:0;right:0;bottom:calc(17px + var(--b));gap:19px}
@@ -129,6 +134,8 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .topbar{display:flex;align-items:center;gap:12px;background:linear-gradient(#123f4e,#0b303e);border-bottom:2px solid #031e2c;box-shadow:0 2px 0 #6fe4da33;position:relative;z-index:1;min-width:0;padding:calc(10px + var(--t)) calc(14px + var(--r)) 10px calc(14px + var(--l))}
 #chartHead{justify-content:space-between}
 #chartHead h2{font-size:27px}
+.chartName{text-align:center}
+.chartName .kicker{font-size:10px}
 .chartScore{font-size:16px}
 #chartSurface,#stage{position:relative;min-width:0;min-height:0;overflow:hidden;isolation:isolate}
 #seaChart,#pins,#board,#posts{position:absolute;display:block;width:100%;height:100%;inset:0}
@@ -191,6 +198,8 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .forecast.compactForecast .swimmers .sprite{width:21px;height:21px}
 .forecast.compactForecast .swimmers>span{font-size:12px}
 .forecast.compactForecast .swimmers{gap:0}
+.queueSize,.forecast.shortForecast .swimmers{display:none}
+.forecast.shortForecast:not(.withTip) .queueSize{display:inline;font-size:12px;color:var(--foam)}
 #banner.relocated{visibility:hidden}
 #board:focus-visible{outline:3px solid #fff;outline-offset:-5px}
 #commands #progress.boss{background:#ff8469}
@@ -206,6 +215,8 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .kit{display:grid;gap:7px;grid-template-columns:repeat(4,minmax(0,1fr))}
 .kit[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 .kit[data-count="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kit[data-count="5"]{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.kit[data-count="6"]{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
 .pick{position:relative;flex-direction:column;border-radius:14px;gap:0;color:#ffefc4;
  background:radial-gradient(ellipse at 50% 0%,#1d515f 2%,#133f51 78%);
  border:1.5px solid #477986;box-shadow:inset 0 -3px 0 #0a283b,0 2px 0 #061f2e;min-width:0;max-height:100%;padding-bottom:5px}
@@ -213,6 +224,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .pick .tier{display:flex;flex-direction:column;align-items:center;gap:1px}
 .pick b{font-size:14px;color:var(--tone)}
 .pick[data-type="bomb"] b{color:#ffb18e}
+.pick[data-type="ember"] b{color:#ffc299}
 .pick small{font-size:11.5px;line-height:1.16;color:#d3ebeb;font-weight:400}
 .pick .coins{font-size:13.5px;margin-top:2px}
 .pick.dim .coins{color:#c4cccc}
@@ -234,6 +246,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 .step,.branch{flex:1;border-color:#b89f66;background:linear-gradient(#355962,#1b4753);min-height:44px}
 .step{gap:20px;font-size:18px}.step small,.branch small{color:#cee7e4;font-weight:400;font-size:13px;margin-top:2px}
 .step .icon{color:var(--gold)}
+.step.crown{font-size:17px;gap:9px}.step.crown .coins{flex:none}
 .branch{flex-direction:column;padding:4px;gap:4px;font-size:15px}.branch .coins{font-size:14px}
 .max,.confirmSell{display:flex;align-items:center;justify-content:center;gap:6px;text-align:center}
 .max{flex-direction:column;font-size:14px}
@@ -250,6 +263,9 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  .wallet{min-width:46px}
  #commands .inspectRow{font-size:13px;gap:4px}.inspectRow .stats{font-size:11px}
  .tier b,.pick .coins{font-size:13px}.kit{gap:5px}
+ .kit[data-count="6"]{gap:4px}
+ .kit[data-count="6"] b{font-size:12px}.kit[data-count="6"] small{font-size:11px}
+ .step.crown{padding:3px 7px;font-size:15px}.step.crown small{font-size:12px}
  .kit[data-count="2"] .sprite{width:45px;height:45px}
  #dock{padding-left:9px;padding-right:9px}
  .orders{gap:7px}.orders .primary{font-size:16px;padding:4px 8px}
@@ -297,6 +313,12 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #situation .kicker{margin-bottom:8px;font-size:12px}
  #commands{grid-template-rows:49px clamp(193px,29vh,252px) 55px;gap:14px}
  .kit,.kit[data-count="3"],.kit[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:10px}
+ .kit:is([data-count="5"],[data-count="6"]){grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:7px}
+ .kit[data-count="5"] .pick:last-child{grid-column:1/3}
+ .kit:is([data-count="5"],[data-count="6"]) .pick{padding-bottom:1px}
+ .kit:is([data-count="5"],[data-count="6"]) .tier{gap:0}
+ .kit:is([data-count="5"],[data-count="6"]) .coins{margin-top:0;font-size:14px}
+ .kit:is([data-count="5"],[data-count="6"]) .hotkey{top:3px;left:5px}
  .kit[data-count="2"] .pick{grid-row:1/3;flex-direction:column;gap:6px}
  .kit[data-count="2"] .tier{align-items:center;gap:3px}
  .kit[data-count="2"] .sprite{width:75px;height:75px}
@@ -340,11 +362,19 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #dockLinks,#situation{display:none}
  #commands{grid-template-rows:44px clamp(118px,37vh,180px) 46px;gap:8px}
  .kit{gap:7px}
+ .kit:is([data-count="5"],[data-count="6"]){grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:5px}
+ .kit[data-count="5"] .pick:last-child{grid-column:2/4}
+ .kit:is([data-count="5"],[data-count="6"]) .sprite{width:clamp(25px,4vw,36px);height:clamp(25px,4vw,36px)}
+ .kit:is([data-count="5"],[data-count="6"]) .pick b{font-size:12px}
+ .kit:is([data-count="5"],[data-count="6"]) .pick .coins{font-size:12px}
+ .kit:is([data-count="5"],[data-count="6"]) .pick small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
  .kit[data-count="2"] .sprite{width:52px;height:52px}
  .kit[data-count="2"] b{font-size:16px}.kit[data-count="2"] small,.kit[data-count="2"] .coins{font-size:13px}
  .kit .pick b{font-size:14px}.kit .pick small{font-size:11.5px}.kit .pick .coins{font-size:13px}
  .pick .sprite{width:39px;height:39px}.pick .tier{gap:1px}
- .inspectRow .stats{font-size:11px}
+ .inspectRow .stats{font-size:11px;min-width:0}
+ .inspectRow .towerName{flex:none;gap:3px}
+ .inspectRow .towerName .sprite{width:25px;height:25px}
  .inspectRow,.forecast{font-size:13px;gap:3px}.swimmers{gap:2px}.swimmers .sprite{width:21px;height:21px}
  .orders{gap:6px}.orders .primary,.orders .speed,.orders .minor{font-size:15px;padding:4px 6px}
  .orders.tools .minor{font-size:12px}.orders.tools .icon{display:none}
@@ -387,6 +417,21 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 .toggle[aria-checked="true"] i{background:#fbc04c}
 .toggle[aria-checked="true"] i:before{left:23px;background:#123042}
 .pill{color:var(--gold);font-size:20px}
+.choice{align-items:center;justify-content:space-between;gap:12px;padding:13px 14px;text-align:left;background:#092935;border:1.5px solid #639799;border-radius:15px}
+.choice[aria-pressed="true"]{background:#194b56;border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.choice b{display:block;font:700 22px var(--face);letter-spacing:-.025em}
+.choice strong{display:block;color:#ffda88;font-size:14px;margin:3px 0}
+.choice small{font-size:14px;color:#d5efee;font-weight:400}
+.choice .icon{color:var(--gold)}
+.receipt{display:grid;gap:8px;border:1px solid #639799;border-radius:13px;background:#041e2a99;padding:12px}
+.receipt strong{color:#ffdb7e;font-size:15px;text-align:center}
+.receipt>div{display:flex;justify-content:center;gap:0}
+.receipt span{flex:1;display:grid;gap:3px;justify-items:center;align-items:center;color:#b5e2dd;font-size:13px}
+.receipt span+span{border-left:1px solid var(--rule)}
+.receipt b{display:flex;align-items:center;gap:3px;color:var(--paper);font-size:17px;line-height:1.15;font-variant-numeric:tabular-nums}
+.receipt b .icon{font-size:14px}
+.receipt small{text-align:center;color:#b5d7d5;font-size:12px}
+.inset .receipt{margin:0 0 16px}
 .toggle+.note,.entry+.note{margin:16px auto}
 .tabs{display:flex;gap:8px;margin:15px 18px 0}
 .tabs button{flex:1;border-radius:13px;background:#082632;font-size:14px;color:var(--soft)}
@@ -408,6 +453,7 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 .report .stars{font-size:37px;align-items:end;gap:7px;margin:7px 0}
 .report .stars svg:nth-child(2){font-size:1.32em;margin-bottom:7px}
 .report .statusline{padding:12px 0;border-block:1px solid var(--rule);font-size:14px;gap:14px}
+.report.victory .statusline{border-bottom:0;padding-bottom:0}
 .report .primary{font-size:17px}
 .report .stars .lit{animation:award .35s both}
 .report .stars .lit:nth-child(2){animation-delay:.1s}
@@ -428,6 +474,14 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
  .twocol button{font-size:13px}
  .tabs button{font-size:13px}.statusline{font-size:14px;gap:11px}
  .report{gap:10px}.report .primary{font-size:16px}
+ .report .statusline{gap:9px;font-size:12.5px}
+ .receipt{padding:10px 5px}.receipt span{font-size:12px}.receipt b{font-size:15px}
+}
+@media(max-height:690px) {
+ .report{gap:10px;padding:15px}
+ .report .stars{margin:0;font-size:28px}
+ .report p{font-size:14px}
+ .receipt{gap:5px;padding-block:8px}
 }
 @media(orientation:landscape) and (max-height:535px) {
  dialog{width:470px;border-radius:15px}

@@ -1,20 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {levels} from '../docs/levels.js';
-import {Game,invested,stars} from '../docs/game.js';
+import {Game,invested,rank,stars} from '../docs/game.js';
 import {gear,beasts,LIFE,HZ} from '../docs/catalog.js';
 import {nearest,distance,WIDTH,HEIGHT} from '../docs/routes.js';
 import {scenario,orders} from './scenario.mjs';
-import {routes,alternatives} from './plans.mjs';
+import {routes,alternatives,campaigns} from './plans.mjs';
 
-test('a dozen different maps with connected channels and usable build sites',()=>{
-  assert.equal(levels.length,12);
-  assert.equal(new Set(levels.map(l=>JSON.stringify(l.routes.map(r=>r.knots)))).size,12);
-  assert.equal(levels.reduce((n,l)=>n+l.waves.length,0),48);
-  assert.equal(new Set(levels.map(l=>l.name)).size,12);
+test('eighteen different maps with connected channels and usable build sites',()=>{
+  assert.equal(levels.length,18);
+  assert.equal(new Set(levels.map(l=>JSON.stringify(l.routes.map(r=>r.knots)))).size,18);
+  assert.equal(levels.reduce((n,l)=>n+l.waves.length,0),113);
+  assert.equal(new Set(levels.map(l=>l.name)).size,18);
   const kinds=new Set();
   for (const l of levels) {
-    assert.ok(l.waves.length>=3&&l.waves.length<=5);
+    assert.ok(l.waves.length>=5&&l.waves.length<=8);
+    assert.ok(l.region>=0&&l.region<4);
+    if(l.lights) {
+      assert.equal(l.lights.length,l.waves.length);
+      assert.ok(l.lights.every(row=>row.length===2&&row.every(i=>l.pads[i])));
+    }
     assert.ok(l.routes.length>=1&&l.routes.length<=3);
     assert.ok(l.pads.length>=5&&l.pads.length<=9);
     for(const r of l.routes) {
@@ -54,47 +59,68 @@ test('any opening tower at any site can defend the first wave',()=>{
 });
 
 for(const l of levels) {
-  test(`${l.name} · perfect route, alternate win, two losses and a clean rewind`,()=>{
+  test(`${l.name} · all difficulties, alternate win, deliberate losses and clean rewinds`,()=>{
     const i=l.id;
-    const a=scenario(i,routes[i]), b=scenario(i,alternatives[i]);
-    assert.equal(a.s.mode,'won','perfect route failed');
-    assert.equal(a.s.life,LIFE,'perfect route leaked');
-    assert.equal(a.s.uses,0,'solution cannot rely on frame-perfect peals');
+    for(const [mode,plans] of Object.entries(campaigns)){
+      const script=plans[i],full=l.hearts||LIFE;
+      assert.equal(script.split('|').length,l.waves.length);
+      const a=scenario(i,script,[],true,mode);
+      assert.equal(a.s.mode,'won','perfect route failed on '+mode);
+      assert.equal(a.s.life,full,'perfect route leaked on '+mode);
+      assert.equal(a.s.uses,0,'solution must not rely on frame-perfect peals');
+      assert.equal(a.results.length,l.waves.length);
+      assert.ok(a.results.every(w=>w.ticks<=75*HZ&&w.reserve>=0));
+      assert.equal(a.s.enemies.length,0);
+      const weak=scenario(i,'d1',[],true,mode);
+      assert.equal(weak.s.mode,'lost','a single idle Dart should lose');
+      const none=scenario(i,'',[],true,mode);
+      assert.equal(none.s.mode,'lost','no towers must lose');
+      assert.equal(none.s.wave,0);
+      assert.equal(none.s.life,0);assert.equal(stars(none.s.life),0);
+      const restored=Game.restore(none.s,undefined,mode);
+      assert.ok(restored);
+      assert.ok(restored.retry());assert.equal(restored.retry(),false);
+      assert.deepEqual(restored.s,{...new Game(i,undefined,mode).s,rewound:true});
+      for(const row of script.split('|')) {
+        for(const [op,site,arg] of orders(row))assert.ok(restored[op](site,arg));
+        assert.ok(restored.start());
+        while(restored.s.mode==='sail')restored.step();
+      }
+      assert.deepEqual(restored.s,a.s,'retry must produce the same outcome on '+mode);
+    }
+    const b=scenario(i,alternatives[i]);
     assert.equal(b.s.mode,'won','alternative route failed');
+    assert.equal(b.s.life,l.hearts||LIFE);
     assert.notEqual(routes[i].split('|')[0],alternatives[i].split('|')[0]);
-    for(const run of [a,b]) {
-      assert.equal(run.results.length,l.waves.length);
-      assert.ok(run.results.every(w=>w.ticks<=60*HZ&&w.reserve>=0));
-      assert.ok(run.s.life>0&&run.s.life<=LIFE);
-      assert.equal(run.s.enemies.length,0);
-    }
-    assert.equal(scenario(i,'d1').s.mode,'lost','a single idle Dart should lose');
-    const none=scenario(i);
-    assert.equal(none.s.mode,'lost','no towers must lose');
-    assert.equal(none.s.wave,0);
-    assert.equal(none.s.life,0);assert.equal(stars(none.s.life),0);
-    const restored=Game.restore(none.s);
-    assert.ok(restored);
-    assert.ok(restored.retry());assert.equal(restored.retry(),false);
-    assert.deepEqual(restored.s,new Game(i).s);
-    for(const row of routes[i].split('|')) {
-      for(const [op,site,arg] of orders(row))assert.ok(restored[op](site,arg));
-      assert.ok(restored.start());
-      while(restored.s.mode==='sail')restored.step();
-    }
-    assert.deepEqual(restored.s,a.s,'retry must produce the same outcome');
   });
 }
 
-test('final shell cracks open both gates and create two genuine opportunities to ring again',()=>{
-  const weak=routes[11].replace('y1','x1');
-  const unassisted=scenario(11,weak);
+test('the finale supports all six mastered towers for the last two waves',()=>{
+  const g=new Game(17);
+  for(const row of routes[17].split('|')){
+    for(const [op,i,arg] of orders(row))assert.ok(g[op](i,arg));
+    if(g.s.wave>=6){
+      const towers=g.s.towers.filter(Boolean);
+      assert.equal(towers.length,6);
+      assert.deepEqual(new Set(towers.map(t=>t.type)),new Set(Object.keys(gear)));
+      assert.ok(towers.every(t=>rank(t)===4));
+      assert.equal(towers.reduce((a,t)=>a+invested(t),0),2080);
+    }
+    g.start();while(g.s.mode==='sail')g.step();
+  }
+  assert.equal(g.s.mode,'won');
+});
+
+test('a late boss loss can be saved with three peals, one after each crack',()=>{
+  // Withhold Daybreak. The regular Sunspire needs the extra firing time.
+  const weak=routes[17].replace(' z2','');
+  const unassisted=scenario(17,weak);
   assert.equal(unassisted.s.mode,'lost');
-  assert.equal(unassisted.s.wave,4);
+  assert.equal(unassisted.s.wave,7);
   assert.ok(unassisted.s.leaks.includes('w'));
   const g=Game.restore(unassisted.s);
   assert.ok(g.retry());
-  assert.equal(g.s.wave,4);
+  assert.equal(g.s.wave,7);
   for(let i=0;i<g.s.towers.length;i++)if(g.s.towers[i])assert.equal(g.refund(i),invested(g.s.towers[i]));
   const cracks=[];
   g.emit=e=>{
@@ -105,7 +131,7 @@ test('final shell cracks open both gates and create two genuine opportunities to
   };
   g.start();
   while(g.s.mode==='sail') {
-    if([180,390,720].includes(g.s.tick)) {
+    if(g.s.tick>=92&&g.s.bell) {
       assert.equal(g.ring(),true);assert.equal(g.ring(),false);
     }
     g.step();

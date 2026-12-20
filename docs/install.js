@@ -19,6 +19,12 @@
       worker.postMessage('KELPCHIME_CHECK',[msg.port2]);
     });
   }
+  function claimed() {
+    // A slow first install can finish after the initial timeout. Recheck only
+    // when this game's worker takes control, even while the panel stays open.
+    const worker=navigator.serviceWorker.controller;
+    if(!cached&&worker?.scriptURL===new URL('./sw.js',location.href).href)prepare();
+  }
   async function prepare(force=false) {
     if(busy)return;
     if(!('serviceWorker' in navigator)||!isSecureContext) {
@@ -26,15 +32,18 @@
     }
     busy=true;changed();
     try {
+      navigator.serviceWorker.addEventListener('controllerchange',claimed);
       const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'});
-      registration=reg;
-      const watch=()=>{
-        const w=reg.installing;
-        if(w)w.addEventListener('statechange',()=>{
-          if(reg.waiting&&reg.active) {update=true;changed()}
-        });
-      };
-      reg.addEventListener('updatefound',watch);watch();
+      if(registration!==reg) {
+        registration=reg;
+        const watch=()=>{
+          const w=reg.installing;
+          if(w)w.addEventListener('statechange',()=>{
+            if(reg.waiting&&reg.active) {update=true;changed()}
+          });
+        };
+        reg.addEventListener('updatefound',watch);watch();
+      }
       if(force&&navigator.onLine&&!reg.installing)await reg.update();
       const ready=await Promise.race([navigator.serviceWorker.ready,
         new Promise((_,fail)=>setTimeout(()=>fail(new Error('Offline setup timed out')),15000))]);

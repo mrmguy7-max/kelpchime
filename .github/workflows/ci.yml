@@ -12,10 +12,11 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -24,12 +25,18 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Check the game, snapshots and offline shell
         run: npm run check
-      - name: Report the two campaign solutions
+      - name: Verify all three campaigns and alternate strategies
         run: npm run test:balance
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Shared controls and real win, loss and retry
         run: npm run test:browser
+      - name: Tower branches, keyboard commands and mode isolation
+        run: npm run test:expansion -- compact landscape keys modes ferry finale
+      - name: Drydock loss, retry, offline resume and final settlement
+        run: npm run test:drydock
+      - name: Migrate the original edition, roll back and upgrade again
+        run: npm run test:migration
       - name: Offline restart and update rollback
         run: npm run test:offline
       - name: Touch registration and responsive layout

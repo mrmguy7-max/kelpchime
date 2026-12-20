@@ -124,7 +124,7 @@ export class Board {
       ctx.restore();
     }
     for(let i=0;i<l.pads.length;i++) {
-      const p=l.pads[i],t=s.towers[i],isGold=l.gold.includes(i);
+      const p=l.pads[i],t=s.towers[i],isGold=g.gold.includes(i);
       if(isGold)oval(p.x,p.y,27,22,null,'#ffdb47',2.5);
       if(!t) {
         if(i!==index)pad(ctx,p,!!type,isGold);
@@ -167,13 +167,22 @@ export class Board {
       if(e.mark)oval(x,y,r+3,r*.97,null,'#fff28d',1.5);
       if(this.contrast)oval(x,y,r+2,r+1,'#ffffee',ink,1.7);
       swimmer(ctx,e.kind,x,y+bob,r,dir,this.motion&&(Math.floor(time*4+e.id)%2)?1:0);
+      if(e.burn)at(x-dir*r*.8,y+r*.35+bob,.85,()=>{
+        const h=13+Math.sin(time*9+e.id)*2;
+        path(`M0 4Q-9 2 -5 -7L-2 -4L1 ${-h}Q13 3 0 4Z`,'#ff6b31',ink,1.7);
+        oval(0,0,2.7,3.6,e.strip?'#f4fcff':'#ffe571');
+      });
       if(e.stun)sparkle(ctx,x+r*.73,y-r,4.3,'#ffe451');
-      if(e.hp<e.max||info.boss||this.contrast)arriving.push({e,x,y:y-r-8+bob,r});
+      if(e.hp<e.max||info.boss||this.contrast)arriving.push({e,x,y,r});
     }
     for(const z of arriving) {
       const {e,x,y,r}=z;
       const w=beasts[e.kind].boss?51:r*1.86;
-      const a=Math.min(WIDTH-w-2,Math.max(2,x-w/2)),b=y<5?y+r*2+16:y;
+      // Reserve space for the crown and shell. Anchor to the channel, so
+      // idle bobbing can never flip a bar between the top and bottom.
+      const above=y-(e.kind==='w'?39:e.kind==='h'?42:r+8);
+      const a=Math.min(WIDTH-w-2,Math.max(2,x-w/2));
+      const b=above<2-this.dy/this.zoom?y+r+8:above;
       rect(a-1,b-1,w+2,6,dark,2);
       rect(a,b,w,4,'#542936',1);
       rect(a,b,Math.max(1,w*e.hp/e.max),4,e.hp/e.max<=.25?'#ff825a':'#aeef62',1);
@@ -187,10 +196,31 @@ export class Board {
       if(e.kind==='shot') {
         const c=gear[e.type].color;
         if(e.type==='kelp')oval(p.x,p.y,e.range*(this.motion?.35+.65*f:1),e.range*(this.motion?.35+.65*f:1),c+'17',c,2.8);
+        else if(e.type==='arc') {
+          const trace=new Path2D();
+          let x=p.x,y=p.y-24;
+          trace.moveTo(x,y);
+          for(const q of e.targets) {
+            const dx=q.x-x,dy=q.y-y;
+            trace.lineTo(x+.36*dx+.065*dy,y+.36*dy-.065*dx);
+            trace.lineTo(x+.58*dx-.055*dy,y+.58*dy+.055*dx);
+            trace.lineTo(q.x,q.y);
+            x=q.x;y=q.y;
+            if(this.motion)sparkle(ctx,x,y,6*inv,'#dbffff');
+          }
+          line(trace,'#33abef',4.6);line(trace,'#dcffff',1.9);
+        }
         else for(const q of e.targets) {
           const x=p.x,y=p.y-9;
           const trace=`M${x} ${y}L${q.x} ${q.y}`;
           if(e.type==='lens') {line(trace,c,5);line(trace,'#fff',1.85)}
+          if(e.type==='ember') {
+            const a=this.motion?Math.min(1,f*1.8):1,b=Math.max(0,a-.28);
+            const xx=x+(q.x-x)*a,yy=y+(q.y-y)*a;
+            line(`M${x+(q.x-x)*b} ${y+(q.y-y)*b}L${xx} ${yy}`,'#ff6c31',5);
+            oval(xx,yy,4.1,4.1,'#fff3a3','#ff743f',1.5);
+            if(e.range<100&&a===1)oval(q.x,q.y,e.range*(this.motion?f:1),e.range*(this.motion?f:1),'#ff66311a','#ffbf6c',2.7);
+          }
           if(e.type==='dart') {
             const a=this.motion?Math.min(1,f*1.6):1,b=Math.max(0,a-.24);
             line(`M${x+(q.x-x)*b} ${y+(q.y-y)*b}L${x+(q.x-x)*a} ${y+(q.y-y)*a}`,c,3);

@@ -65,6 +65,9 @@ export async function controls(t,scan=false) {
     if(scan)await accessibility(t,stage);
   };
   await check('home');
+  await t.act('difficulty');await check('difficulty');
+  assert.equal(await t.button('selectMode').count(),3);
+  await t.act('dismiss');
   await t.act('audio');assert.equal((await t.log()).prefs.muted,true);
   await t.act('settings');
   await check('settings');
@@ -81,7 +84,7 @@ export async function controls(t,scan=false) {
   assert.match(setup,/Add to Home Screen/);assert.match(setup,/Chrome/);
   await t.act('dismiss');await t.act('dismiss');
   await t.act('guide');await check('rules');
-  for(const [id,count] of [[1,4],[2,9],[0,0]]){
+  for(const [id,count] of [[1,6],[2,10],[0,0]]){
     await t.act('chapter',`[data-id="${id}"]`);
     assert.equal(await t.panel('guide').locator('article').count(),count);
     if(id===2)await check('swimmers');
@@ -91,8 +94,8 @@ export async function controls(t,scan=false) {
   assert.deepEqual((await t.log()).prefs,{muted:false,music:false,reduced:true,contrast:true,speed:2});
   assert.ok(await p.locator('body.reduced.contrast').count());
   await t.act('chart');await check('chart');
-  assert.equal(await t.button('island').count(),12);
-  await t.act('island','[data-id="11"]');
+  assert.equal(await t.button('island').count(),18);
+  await t.act('island','[data-id="17"]');
   assert.equal(await t.button('sail').isEnabled(),false);
   await t.act('island','[data-id="0"]');await t.act('sail');
   await check('battle');await t.act('forecast');await check('forecast');
@@ -149,7 +152,7 @@ export async function background(t) {
   // Browser headless tabs may all remain 'visible'. Perform a real away/back
   // navigation and observe the application's pagehide handler, never fake hidden.
   await p.evaluate(()=>window.addEventListener('pagehide',()=>{
-    const saved=JSON.parse(localStorage.getItem('kelpchime.watch.0')).state;
+    const saved=JSON.parse(localStorage.getItem('kelpchime.v2.classic.watch.0')).state;
     sessionStorage.setItem('qa.leave',JSON.stringify({tick:saved.tick,paused:document.querySelector('dialog').open}));
   },{once:true}));
   await p.goto('about:blank');
@@ -195,6 +198,10 @@ export async function loss(t) {
 }
 export async function keyboard(t) {
   const p=t.p;
+  await p.keyboard.press('Tab');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'difficulty');
+  await p.keyboard.press('Enter');await t.panel('difficulty').waitFor();
+  await p.keyboard.press('Escape');await t.panel('difficulty').waitFor({state:'hidden'});
   await p.keyboard.press('Tab');
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'audio');
   await p.keyboard.press('Tab');await p.keyboard.press('Enter');await t.panel('settings').waitFor();

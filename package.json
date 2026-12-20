@@ -1,7 +1,7 @@
 {
   "name": "kelpchime",
-  "version": "1.0.0",
-  "description": "A twelve-island tower defense game for one thumb. Offline, local saves, no runtime dependencies.",
+  "version": "2.0.0",
+  "description": "An eighteen-island tower defense game for one thumb. Offline, local saves, no runtime dependencies.",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,9 @@
     "seal": "node tools/seal.mjs",
     "check": "node tools/seal.mjs --check && npm test",
     "test:browser": "node tests/play.mjs",
+    "test:drydock": "node tests/drydock.mjs",
+    "test:expansion": "node tests/expansion.mjs",
+    "test:migration": "node tests/migration.mjs",
     "test:campaign": "node tests/campaign.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:layout": "node tests/layout.mjs",

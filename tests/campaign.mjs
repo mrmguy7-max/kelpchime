@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,phone,desktop,iphone} from './ui.mjs';
-import {routes,alternatives} from './plans.mjs';
+import {campaigns,alternatives} from './plans.mjs';
+import {levels} from '../docs/levels.js';
 
 const local=process.env.KELP_URL?null:await serve();
 const url=local?.url||process.env.KELP_URL;
-const count=Number(process.env.KELP_LEVELS||12);
-assert.ok(Number.isInteger(count)&&count>0&&count<=12);
+const count=Number(process.env.KELP_LEVELS||levels.length);
+const mode=process.env.KELP_MODE||'classic';
+assert.ok(Object.hasOwn(campaigns,mode));
+assert.ok(Number.isInteger(count)&&count>0&&count<=levels.length);
 const profiles={
   phone:{size:phone},
   desktop:{size:desktop},
+  tablet:{size:{width:768,height:1024}},
   webkit:{size:iphone,engine:'webkit'}
 };
 async function voyage(name) {
@@ -18,7 +22,7 @@ async function voyage(name) {
   let game;
   try {
     const ctx=await contextFor(b,size);
-    const label=engine+'-'+name+'-'+size.width;
+    const label=engine+'-'+name+'-'+size.width+'-'+mode;
     game=await watchPage(ctx,url,label);
     console.log(label,'browser',b.version());
     await game.offlineReady();
@@ -26,19 +30,24 @@ async function voyage(name) {
       await ctx.setOffline(true);await game.p.reload();await game.ready();await game.offlineReady();
     }
     await game.screenshot('home');
+    if(mode!=='classic'){
+      await game.act('difficulty');await game.act('selectMode','[data-key="'+mode+'"]');
+      assert.equal((await game.log()).selected,mode);
+    }
     await game.act('chart');await game.screenshot('chart');
     await game.act('sail');
-    const plan=process.env.KELP_PLAN==='alternate'?alternatives:routes;
+    const plan=process.env.KELP_PLAN==='alternate'?alternatives:campaigns[mode];
     for(let i=0;i<count;i++) {
       await game.island(i,plan[i]);
       if(i+1<count)await game.act('next');
     }
     await game.act('chart');await game.screenshot('chart-after');
     const stars=(await game.log()).stars;
-    if(plan===routes)assert.deepEqual(stars.slice(0,count),Array(count).fill(3));
+    assert.deepEqual(stars.slice(0,count),Array(count).fill(3));
     await game.p.reload();await game.ready();
     assert.deepEqual((await game.log()).stars,stars);
-    if(count===12)assert.match(await game.button('go').innerText(),/Replay finale/);
+    assert.equal((await game.log()).selected,mode);
+    if(count===levels.length)assert.match(await game.button('go').innerText(),/Replay finale/);
     console.log(label,'passed with no console or page errors');
   } catch (e) {
     if(game)await game.screenshot('campaign-failure',true);

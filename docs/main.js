@@ -1,6 +1,6 @@
 import {levels} from './levels.js';
-import {gear,beasts,regions} from './catalog.js';
-import {Game,rank,aims,stars,titleOf,invested} from './game.js';
+import {gear,beasts,regions,difficulties} from './catalog.js';
+import {Game,rank,aims,titleOf,invested} from './game.js';
 import {WaveClock} from './clock.js';
 import {Board} from './board.js';
 import {plot} from './chart.js';
@@ -10,7 +10,7 @@ import {icon,number,ratingStars} from './icons.js';
 import {Sound} from './sound.js';
 import {openBook} from './storage.js';
 import {hud,controls,situation,quickUpdate} from './controls.js';
-import {control,minor,soundControl,topOfSheet,pauseView,optionsView,installView,guideView,forecastView,report} from './panels.js';
+import {control,minor,soundControl,topOfSheet,pauseView,optionsView,installView,guideView,forecastView,difficultyView,report} from './panels.js';
 
 const $=id=>document.getElementById(id);
 const book=openBook(),prefs=book.prefs,audio=new Sound(prefs);
@@ -38,14 +38,20 @@ const shortTips=[
   'Tap a + to build your first tower.',
   'New Kelp pulses slow whole shoals.',
   'Prisms pierce Ironclaw armor.',
-  'Watch which gate lights up.',
-  'Free refits between waves. Swap banks!',
-  'Jellypods split. Put a Mortar downstream.',
-  'Fixed pay. No kill income. Kelp stops dashes.',
-  'Set aim to Hunt to target Menders.',
+  'New Arc bolts jump between swimmers.',
+  'Banks alternate. Refit for free between waves.',
+  'New Ember bolts burn and block healing.',
+  'Fixed pay. +58 per wave. No kill income.',
+  'Hunt targets Menders. Burns block healing.',
   'Fast gold sites. Gate B takes a shortcut.',
   'Five sites. Upgrade for deeper reach.',
   'Three gates. Hunt picks Menders first.',
+  'Burn Pearlbacks to stop their healing.',
+  'Watch the fast sites move each wave.',
+  'One glass heart. No escapes!',
+  'Fixed pay plus interest on launch shells.',
+  'Two rings per wave. Save one for gate C.',
+  'Daybreak beams hit bosses 50% harder.',
   'The last boss calls escorts. Ring at each crack.'
 ];
 let tip='';
@@ -61,9 +67,13 @@ function layoutBanner() {
   fore.classList.toggle('withTip',useRow);
   fore.querySelector('.inlineTip').textContent=useRow?tip:'';
   if(!useRow&&game.s.mode==='plan') {
-    fore.classList.remove('compactForecast');
+    fore.classList.remove('compactForecast','shortForecast');
     const name=fore.querySelector('.waveName');
     if(name.scrollWidth>name.clientWidth+1)fore.classList.add('compactForecast');
+    if(fore.scrollWidth>fore.clientWidth+1) {
+      fore.classList.remove('compactForecast');
+      fore.classList.add('shortForecast');
+    }
   }
 }
 function banner(msg,delay=2400) {
@@ -85,9 +95,10 @@ function applyPrefs() {
 function homeButtons() {
   const id=book.current,l=levels[id],run=book.runs.get(id);
   const text=run?(run.mode==='lost'?'Try again':'Resume watch'):book.completed?'Replay finale':id?'Continue':'Set sail';
-  set('utility',soundControl(prefs)+control('settings','options','Settings'));
+  const mode=difficulties[book.difficulty].name;
+  set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${mode}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
   set('menu',`<button data-do="go" class="primary go">${icon('play')}<span>${text}<small>${number(id+1)} · ${l.name}${run?' · Wave '+(run.wave+1):''}</small></span></button>
-    <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/36</span></button>`);
+    <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/${levels.length*3}</span></button>`);
   set('extras',minor('guide','book','Field guide')+minor('install','install',window.harbor.status().installed?'Offline play':'Install'));
 }
 function switchScreen(name) {
@@ -104,9 +115,13 @@ function switchScreen(name) {
     poster($('poster'));homeButtons();
     if(!book.writable)notice('Storage is off. Progress lasts for this session.');
     else if(book.newer||book.bad.size)notice('Newer saves protected. Check Settings.');
+    else if(book.fresh) {
+      book.fresh=false;
+      notice('New campaign · Fresh chart, same settings. Your original saves are kept separately.');
+    }
   }
   if(name==='chart') {
-    set('chartHead',`${control('home','left','Main menu')}<h2>Sea chart</h2><span class="chartScore">${icon('star')}${book.total}/36</span>`);
+    set('chartHead',`${control('home','left','Main menu')}<div class="chartName"><span class="kicker">${difficulties[book.difficulty].name}</span><h2>Sea chart</h2></div><span class="chartScore">${icon('star')}${book.total}/${levels.length*3}</span>`);
     selected=book.current;showTrip(selected);
   }
 }
@@ -136,7 +151,7 @@ function renderWatch() {
   set('dockLinks',minor('guide','book','Guide')+soundControl(prefs)+control('settings','options','Settings'));
   for(let i=0;i<l.pads.length;i++) {
     const t=s.towers[i],post=$('posts').children[i];
-    const label='Site '+(i+1)+(l.gold.includes(i)?', fast':'')+(t?', '+titleOf(t)+', rank '+rank(t):', build tower');
+    const label='Site '+(i+1)+(game.gold.includes(i)?', fast':'')+(t?', '+titleOf(t)+', rank '+rank(t):', build tower');
     post.setAttribute('aria-label',label);post.title=label;
     post.setAttribute('aria-pressed',i===sel.index);
   }
@@ -151,8 +166,8 @@ function embark(id,restart=false) {
   // Finish persisting the prior island before looking up a continuation.
   switchScreen('battle');
   const state=!restart&&book.runs.get(id);
-  game=state?Game.restore(state,onEvent):null;
-  if(!game)game=new Game(id,onEvent);
+  game=state?Game.restore(state,onEvent,book.difficulty):null;
+  if(!game)game=new Game(id,onEvent,book.difficulty);
   book.last=id;book.save();book.checkpoint(game);
   const l=game.level;
   $('posts').innerHTML=l.pads.map((_,i)=>`<button type="button" class="post" data-do="site" data-id="${i}"></button>`).join('');
@@ -160,6 +175,7 @@ function embark(id,restart=false) {
   board.bind(game);renderWatch();
   if(game.s.mode==='lost')openPanel('report');
   else if(game.paused)openPanel('pause');
+  else if(game.s.rewound)banner('Wave rewound · Free refit until launch',2700);
   else if(!state&&l.intro&&l.id)banner(l.intro,5100);
   else if(!l.id&&!game.s.towers.some(Boolean)&&game.s.wave===0)banner('Tap a + to build your first tower',4200);
   announce(l.name+'. '+(l.intro||l.tip));
@@ -168,14 +184,17 @@ function onEvent(e) {
   board.emit(e);
   audio.play(e.kind,e.type);
   if(e.kind==='crack')banner('Shell cracked! Bell recharged · Gates B + C',2600);
-  if(e.kind==='leak')announce(beasts[e.what].name+' escaped. '+game.s.life+' hearts left.');
+  if(e.kind==='leak')announce(beasts[e.what].name+' escaped. '+game.s.life+(game.s.life===1?' heart left.':' hearts left.'));
   if(['won','lost','rest'].includes(e.kind)) {
     clock.reset();sel={};board.selection=sel;
-    if(e.kind==='won')book.finish(game.s.id,stars(game.s.life));else book.checkpoint(game);
+    if(e.kind==='won')book.finish(game);else book.checkpoint(game);
     renderWatch();
     if(e.kind==='rest') {
-      banner('Wave clear · +'+e.pay+' shells',2100);
-      announce('Wave clear. '+game.s.money+' shells. Next, '+game.wave.name);
+      const r=game.s.receipt;
+      const pay=game.level.interest?'Pay +'+r.award+' · Interest +'+r.interest:
+        game.level.contract?'Wave clear · +'+r.award+' shells':'Bounties +'+r.bounty+' · Clear +'+r.award;
+      banner(pay,2500);
+      announce(pay+'. Balance '+game.s.money+' shells. Next, '+game.wave.name);
     } else {
       if(e.kind==='won'&&game.s.id===levels.length-1)audio.play('chorus');
       banner('');openPanel('report')
@@ -224,7 +243,8 @@ function panelBody(keepScroll=false) {
   const html={
     report:()=>report(game,book),
     pause:()=>pauseView(game,book),
-    guide:()=>guideView(chapter),
+    difficulty:()=>difficultyView(book),
+    guide:()=>guideView(chapter,book.difficulty),
     settings:()=>optionsView(book,game),
     install:()=>installView(window.harbor.status()),
     forecast:()=>forecastView(game),
@@ -254,6 +274,15 @@ function handle(key,data) {
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
     case 'home':switchScreen('home');break;
+    case 'difficulty':if(screen==='home'&&!game)openPanel('difficulty');break;
+    case 'selectMode':
+      if(screen==='home'&&!game&&book.select(data.key)) {
+        closePanels();homeButtons();
+        const label=difficulties[book.difficulty].name+' · '+book.total+' stars';
+        announce(label);
+        $('utility').querySelector('.mode').focus({preventScroll:true});
+      }
+      break;
     case 'chart':switchScreen('chart');break;
     case 'island':showTrip(id);break;
     case 'sail':embark(selected);break;
@@ -281,7 +310,7 @@ function handle(key,data) {
     case 'pause':pause();break;
     case 'start':if(s.towers.some(Boolean))start();else openPanel('empty');break;
     case 'launch':closePanels();start();break;
-    case 'ring':if(game.ring()) {book.checkpoint(game);renderWatch();announce('Bell spent for this wave.')}break;
+    case 'ring':if(game.ring()) {book.checkpoint(game);renderWatch();announce(s.bell?'One bell charge left.':'Bell spent for this wave.')}break;
     case 'site':
       if(i===id)choose();
       else if(s.towers[id])choose({index:id});
@@ -341,7 +370,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&!sel.type&&sel.index==null) {
     e.preventDefault();handle(game.s.mode==='plan'?'start':'ring',{});
   }
-  if(/^[1-4]$/.test(e.key)) {
+  if(/^[1-6]$/.test(e.key)) {
     const type=game.level.open[+e.key-1];
     if(type) {handle('pick',{type});$('commands').querySelector('button[aria-pressed="true"]')?.focus()}
   }

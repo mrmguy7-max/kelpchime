@@ -6,7 +6,8 @@ import {beacon} from './sprites.js';
 export const palettes=[
   {water:['#137289','#168998','#08657c'],shallow:'#32b8af',light:'#99f2d8',lane:'#054c6b',foam:'#b9ffe4',rock:'#77483e',edge:'#bb7141',sand:'#ffd688',turf:'#9fb943',leaf:'#277557',pine:'#0a5250',tip:'#79bc55',flower:'#ff7b44',sky:'#ffd254'},
   {water:['#164c71','#257589','#245975'],shallow:'#369ca2',light:'#8edaca',lane:'#133757',foam:'#aaf1e9',rock:'#673951',edge:'#b75351',sand:'#ffae6b',turf:'#e6795d',leaf:'#a2424c',pine:'#762e50',tip:'#f77868',flower:'#ffe289',sky:'#ffac6b'},
-  {water:['#192955','#214b74','#102544'],shallow:'#316e91',light:'#75ddcb',lane:'#0a1c41',foam:'#92f9f1',rock:'#282743',edge:'#6c5a8c',sand:'#adc7e6',turf:'#7aa8ce',leaf:'#576cab',pine:'#2b3670',tip:'#8de8e3',flower:'#f5a0fb',sky:'#74efdf'}
+  {water:['#192955','#214b74','#102544'],shallow:'#316e91',light:'#75ddcb',lane:'#0a1c41',foam:'#92f9f1',rock:'#282743',edge:'#6c5a8c',sand:'#adc7e6',turf:'#7aa8ce',leaf:'#576cab',pine:'#2b3670',tip:'#8de8e3',flower:'#f5a0fb',sky:'#74efdf'},
+  {water:['#2d2152','#315070','#2a2249'],shallow:'#34628b',light:'#64c7d5',lane:'#120f32',foam:'#c1efe9',rock:'#361e47',edge:'#9c4973',sand:'#f49c8e',turf:'#d6759a',leaf:'#6c396b',pine:'#25214c',tip:'#6bdace',flower:'#ffdd7b',sky:'#ffb669'}
 ];
 export function sea(ctx,x,y,w,h,region=0,seed=1) {
   const {rect,grad,poly,oval}=brush(ctx),c=palettes[region],r=rng(33+seed);
@@ -43,9 +44,24 @@ function coral(ctx,x,y,h,c,t) {
   });
 }
 
+// Lantern Deep has luminous bladder kelp in place of conifers.
+function lantern(ctx,x,y,h,c) {
+  const {at,line,oval,path,glow}=brush(ctx);
+  at(x,y,h/36,()=>{
+    for(const side of [-1,1])at(0,0,side,()=>{
+      path('M0 0C-8 -5 -12 -4 -11 -20Q-4 -17 0 0Z',c.pine,c.rock,1);
+      line('M-3 -4Q-7 -10 -8 -15',c.tip,1.7);
+    },0,1);
+    line('M0 0Q-1 -15 3 -25',c.pine,4.3);
+    line('M1 -5Q-1 -15 3 -25',c.tip,1.2);
+    glow(3,-26,14,['#ffd37e97','#ffd37e00']);
+    path('M3 -18Q-6 -23 4 -35Q12 -24 3 -18Z',c.flower,c.pine,1.7);
+    oval(3,-26,2,3,'#fff6c4');
+  });
+}
 export function island(ctx,x,y,size,region,seed,post=false) {
   const {at,poly,oval,line,rect}=brush(ctx),r=rng(seed),c=palettes[region];
-  const shrub=(a,b,h)=>region===1?coral(ctx,a,b,h,c.pine,c.tip):pine(ctx,a,b,h,c.pine,c.tip);
+  const shrub=(a,b,h)=>region===3?lantern(ctx,a,b,h,c):region===1?coral(ctx,a,b,h,c.pine,c.tip):pine(ctx,a,b,h,c.pine,c.tip);
   at(x,y,size,()=>{
     const sh=contour(r,39,27,18);
     ctx.save();ctx.globalAlpha=.45;

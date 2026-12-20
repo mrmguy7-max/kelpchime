@@ -27,15 +27,20 @@ export function beacon(ctx,x,y,scale=1,lit=true) {
   });
 }
 export function tower(ctx,type,grade=0,angle=-.72,kick=0) {
-  const {oval,at,rect,poly,line,path,grad}=brush(ctx),c=gear[type].color;
-  const trim=grade>1?'#ffca55':grade===1?'#e7f6e2':'#d59e54';
+  const {oval,at,rect,poly,line,path,grad,glow}=brush(ctx),c=gear[type].color;
+  const master=grade>=4,split=grade===2||grade===4;
+  const trim=master?'#fff88f':grade>1?'#ffca55':grade===1?'#e7f6e2':'#d59e54';
   oval(1,11,21,9,'#012a3b80');
   poly([-20,9,-15,-9,15,-9,20,9,12,16,-12,16],grad(-18,2,16,5,ivory,'#ddb676','#876242'),ink,2.3);
   poly([-19,9,-6,12,6,12,19,9,14,14,6,17,-11,16],c,ink,1.7);
   rect(-3,2,6,10,ink,2);
   for(const s of [-1,1]){
     poly([s*13,-3,s*19,9,s*13,12,s*9,0],brass,ink,1.3);
-    if(grade>1) poly([s*16,5,s*23,-12,s*10,-7],gold,ink,1.6);
+    if(grade>1)poly([s*16,5,s*23,-12,s*10,-7],split?gold:'#90fff4',ink,1.6);
+    if(master){
+      poly([s*16,7,s*26,-1,s*23,7,s*13,13],gold,ink,1.5);
+      oval(s*18,6,2.9,3,split?'#e45532':'#156dbd',dark,1);
+    }
   }
   oval(0,-6,19,9,trim,ink,2.3);
   oval(0,-7,15,6,ink);
@@ -52,7 +57,7 @@ export function tower(ctx,type,grade=0,angle=-.72,kick=0) {
         poly([-4,8,0,4,4,8,4,14,0,11,-4,14],red,ink,1.3);
       });
     };
-    if(grade===2) {arrow(-4);arrow(4)} else arrow(0);
+    if(split) {arrow(-6);arrow(6);if(master)arrow(0)} else arrow(0);
   },facing);
   if(type==='bomb') at(0,-10,1,()=>{
     oval(0,2,14,13,'#d7512a',dark,2.3);
@@ -61,6 +66,8 @@ export function tower(ctx,type,grade=0,angle=-.72,kick=0) {
     rect(-12,-20+kick,24,9,grade>1?gold:c,2,dark,2);
     oval(0,-18+kick,11,5,red,dark,2);
     oval(0,-18+kick,7.5,3.5,dark);
+    if(split)line('M-10 -7H10','#ffbd4c',3);
+    if(master)oval(0,-18+kick,5,1.8,split?'#ff9740':'#88ecff');
     rect(-9,-3+kick,18,4,'#243c4d',1);
     oval(0,6,5,4,'#ffaf3c',dark,1.5);
   },facing);
@@ -69,7 +76,8 @@ export function tower(ctx,type,grade=0,angle=-.72,kick=0) {
       path('M0 3Q-12 -2 -8 -19L-3 -16Q-4 -27 6 -32Q4 -25 9 -16L11 -19Q13 -5 0 3Z',shade,dark,2.5);
       line('M0 0Q-3 -10 2 -21','#e4ffc6',1.7);
     },rot);
-    leaf(-4,-.85,.78,'#1fbb89');leaf(4,.77,.84,'#27db90');leaf(0,0,.97,c);
+    const blossom=grade>=3&&!split;
+    leaf(-4,-.85,.78,blossom?'#e75171':'#1fbb89');leaf(4,.77,.84,blossom?'#ff7995':'#27db90');leaf(0,0,.97,blossom?'#ffbacb':c);
     oval(0,-9,7,7,'#3bd9bc',ink,2);
     oval(-1,-11,3,3,ivory);
   }
@@ -80,10 +88,44 @@ export function tower(ctx,type,grade=0,angle=-.72,kick=0) {
     poly([-9,-21,0,-36,0,-19],'#fcf3ff');
     line('M-7 -21L0 -19 7 -21','#a86cd3',1.8);
     sparkle(ctx,7,-29,4.6,ivory);
-    if(grade===2)for(const s of [-1,1])poly([s*14,-8,s*10,-15,s*14,-22,s*18,-15],c,ink,1.6);
+    if(split)for(const s of [-1,1])poly([s*14,-8,s*10,-15,s*14,-22,s*18,-15],c,ink,1.6);
+    if(master&&!split)sparkle(ctx,0,-22,8,ivory);
+  }
+  if(type==='arc') {
+    // Two copper induction coils suspend a shard of ball lightning.
+    for(const s of [-1,1])at(0,0,s,()=>{
+      path('M6 -2Q21 -4 20 -26L13 -25Q14 -13 2 -11Z',brass,dark,2.3);
+      line('M7 -8Q17 -13 16 -23',gold,2.3);
+      line('M11 -16L21 -12 M13 -21L22 -18',dark,2.1);
+      oval(16,-26,5.2,5.2,split?cream:'#78edff',dark,2.2);
+      oval(14,-28,1.8,1.8,ivory);
+    },0,1);
+    rect(-8,-12,16,10,'#0f689e',3,dark,2);
+    line('M-6 -9H6 M-5 -5H5',c,2);
+    glow(0,-24,20,['#bffbff','#56c1ff77','#2491ff00']);
+    at(0,-22+kick*.46,master?1.16:1,()=>{
+      poly([0,-15,-9,3,0,1,-2,12,10,-5,2,-4,7,-15],c,dark,2.3);
+      line('M3 -12L-3 -1L4 -2L0 5',ivory,2.3);
+      if(split)for(const s of [-1,1])sparkle(ctx,s*10,-10,4,ivory);
+    });
+  }
+  if(type==='ember') {
+    // A sea-glass brazier with a pale wick and split flames for the Flare path.
+    path('M-17 -19L-11 -4Q0 2 11 -4L17 -19Z','#a7352b',dark,2.5);
+    for(const s of [-1,1])line(`M${s*8} -5L${s*10} -15`,gold,2.8);
+    oval(0,-18,18,6,brass,dark,2);
+    glow(0,-22,20,['#ffef7877','#ff841950','#ff622300']);
+    at(0,-15,1,()=>{
+      const flank=grade>=3&&!split;
+      path('M1 5Q-18 3 -12 -14L-7 -9C-10 -21 3 -18 0 -24Q11 -22 9 -11L14 -15Q17 2 1 5Z',flank?'#e34269':'#ff5a25',dark,2.2);
+      path('M0 3Q-10 -2 -4 -9L-1 -6Q1 -10 3 -16Q13 -2 0 3Z',flank?'#ffbf98':'#ffca41');
+      path('M0 2Q-3 -1 2 -7Q6 -1 0 2Z',ivory);
+      if(split)for(const s of [-1,1])oval(s*15,-18,2.2,3.5,gold,dark,1.5);
+    },0,1-kick*.055);
+    line('M-12 -12Q0 -8 12 -12',trim,2.3);
   }
   if(grade) {
-    const length=grade>1?3:2;
+    const length=master?4:grade>1?3:2;
     rect(-5*length,11,10*length,10,dark,4);
     for(let i=0;i<length;i++)sparkle(ctx,(i-(length-1)/2)*9,16,3.4,trim);
   }
@@ -116,8 +158,8 @@ function creature(ctx,k,frame) {
     oval(0,0,14,13,grad(0,-14,0,8,k==='w'?'#ae5cd5':'#6062ad','#232852','#101934'),dark,2);
     line('M-10 -6Q-8 -10 -3 -10','#a4a4f5',2.4);
     if(k==='w'){
-      poly([-11,-10,-11,-21,-4,-15,0,-23,5,-15,11,-19,10,-9],gold,dark,1.8);
-      oval(0,-12,2,2,red);
+      poly([-11,-9,-11,-17,-4,-13,0,-18,5,-13,11,-17,10,-9],gold,dark,1.8);
+      oval(0,-11.5,2,2,red);
     } else {
       line('M-2 -12Q0 -22 9 -17',dark,2);
       oval(10,-16,3.5,3.5,gold,dark,1.5);
@@ -173,6 +215,21 @@ function creature(ctx,k,frame) {
     eyes(1,.83,cream);
     rect(-8,-20,7,14,ivory,1.5,dark,2.2);rect(-11,-16,13,6,ivory,1,dark,2.2);rect(-6.5,-18,4,10,ivory);
   }
+  if(k==='o') {
+    // A half-open, fluted shell. The pearl reads even when the tiny fins fold.
+    for(let s of [-1,1])at(0,0,s,()=>{
+      path(`M8 6Q18 ${2+lift} 21 ${9+lift}L10 13Z`,'#ef78bf',dark,1.9);
+    },0,1);
+    path('M-14 5Q-23 -6 -15 -11Q-13 -18 -7 -16Q0 -24 7 -16Q14 -19 15 -11Q22 -7 14 5Z',
+      grad(0,-20,0,3,'#fff4cd','#cf83ed','#7145a8'),dark,2);
+    line('M-13 -10L-7 0 M-6 -14L-4 -5 M7 -14L4 -5 M14 -10L9 0','#774090',1.5);
+    oval(-1,-9,6.5,6.5,grad(-3,-15,1,-3,'#fffffb','#b2ffff','#71bcdb'),dark,1.7);
+    sparkle(ctx,-4,-12,3.7,ivory);
+    oval(0,5,14,9,'#8d4fa3',dark,2);
+    eyes(4,.78,'#a6ffff');
+    path('M-16 6Q-1 11 16 6Q9 21 -6 15Z','#ffabd4',dark,2);
+    line('M-9 10Q-5 13 2 12',ivory,1.6);
+  }
 }
 
 
@@ -193,6 +250,6 @@ export function swimmer(ctx,k,x,y,r,facing=1,frame=0) {
 export function portrait(canvas,key,grade=0) {
   const ctx=canvas.getContext('2d');
   canvas.width=canvas.height=160;
-  if(gear[key]) {ctx.translate(80,100);ctx.scale(2.53,2.53);tower(ctx,key,grade)}
+  if(gear[key]) {ctx.translate(80,103);ctx.scale(2.39,2.39);tower(ctx,key,grade)}
   else swimmer(ctx,key,80,87,46);
 }

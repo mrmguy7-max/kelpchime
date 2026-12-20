@@ -15,25 +15,25 @@ export function plot(container,cvs,book,selected) {
   const ctx=cvs.getContext('2d'),r=rng(631);
   const {line,at,poly,oval,rect}=brush(ctx);
   ctx.scale(dpr,dpr);
-  const cols=w>1.2*h?4:3,rows=12/cols;
-  const cw=Math.min(233,w/cols),rh=Math.min(182,h/rows);
+  const cols=w>h||h<323?6:3,rows=levels.length/cols;
+  const cw=Math.min(233,w/cols),rh=Math.min(182,(h-20)/rows);
   const scale=Math.min(1.68,cw/94,rh/98);
-  const path=[],seaColor=['#166b77','#25587b','#202f58'];
+  const path=[],seaColor=['#166b77','#25587b','#202f58','#292744'];
   sea(ctx,0,0,w,h,0);
   const layer=ctx.createLinearGradient(0,h,0,0);
-  seaColor.forEach((s,i)=>layer.addColorStop(i/2,s+'be'));rect(0,0,w,h,layer);
+  seaColor.forEach((s,i)=>layer.addColorStop(i/(seaColor.length-1),s+'be'));rect(0,0,w,h,layer);
   const corners=(w-cw*cols)/2;
-  for(let i=0;i<12;i++) {
+  for(let i=0;i<levels.length;i++) {
     const row=Math.floor(i/cols);
     const col=row%2?cols-1-i%cols:i%cols;
-    const x=corners+cw*(col+.5+Math.cos(i*5)*.084);
-    const y=(h+rh*rows)/2-rh*(row+.5+.074*Math.sin(1.6*i));
+    const x=corners+cw*(col+.5+Math.cos(i*5)*(cw<65?.023:.084));
+    const y=(h+rh*rows)/2-rh*(row+.5+(rh<70?.021:.074)*Math.sin(1.6*i));
     path.push({x,y});
   }
   for(let i=0;i<w*h/11800;i++) {
     const x=r()*w,y=r()*h;
     if(path.some(p=>Math.hypot(p.x-x,p.y-y)<74*scale))continue;
-    island(ctx,x,y,(.19+r()*.24)*scale,Math.min(2,Math.floor((1-y/h)*3)),220+i*10);
+    island(ctx,x,y,(.19+r()*.24)*scale,Math.min(3,Math.floor((1-y/h)*4)),220+i*10);
   }
   for(let i=1;i<path.length;i++) {
     const {x,y}=path[i-1],a=path[i],color=i<=book.unlocked?'#ffdb78':'#81becc';

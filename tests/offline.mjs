@@ -72,7 +72,7 @@ async function cold(url) {
     assert.equal(await t.p.evaluate(()=>navigator.onLine),false);
     await verifyWatch(t,saved);
     await t.act('guide');await t.act('chapter','[data-id="2"]');
-    assert.equal(await t.panel('guide').locator('article').count(),9);
+    assert.equal(await t.panel('guide').locator('article').count(),10);
     await t.screenshot('offline-guide');
     await t.p.reload();await t.ready();await t.offlineReady();
     await t.p.goto(url+'?from=bookmark');await t.ready();await t.offlineReady();
@@ -149,6 +149,35 @@ async function prompts(url) {
     await ios.screenshot('install');
     console.log('Install contract · delayed Android offer, dismissal, error, retry and acceptance, Apple help passed');
   } finally {await browser.close()}
+}
+
+async function delayedInstall() {
+  // Hold one nonessential icon past the UI's initial time limit. The browser
+  // can still finish the worker after the fallback message has appeared.
+  const {server,url}=await serve(0,shipped);
+  const [send]=server.listeners('request');
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  server.removeListener('request',send);
+  server.on('request',async(req,res)=>{
+    if(req.url.endsWith('/assets/maskable.png'))await gate;
+    await send(req,res);
+  });
+  const b=await launch();
+  try{
+    const t=await open(b,url,'delayed'),p=t.p;
+    await t.act('install');
+    await p.waitForFunction(()=>!window.harbor.status().busy,null,{timeout:25000});
+    assert.equal((await status(p)).cached,false);
+    assert.match(await t.panel('install').locator('.tip[role="status"]').innerText(),/incomplete/);
+    release();
+    await p.waitForFunction(()=>navigator.serviceWorker.controller,null,{timeout:20000});
+    await p.waitForFunction(()=>window.harbor.status().cached,null,{timeout:8000});
+    assert.match(await t.panel('install').locator('.tip[role="status"]').innerText(),/Ready offline/);
+    assert.equal(await t.button('retryCache').count(),0);
+    await t.p.context().setOffline(true);await p.reload();await t.ready();await t.offlineReady();
+    t.noErrors();console.log('Late first install · cache status recovered when the browser finished');
+  }finally{release();await b.close();server.close()}
 }
 
 async function repair(url) {
@@ -228,6 +257,7 @@ try {
   if(wanted('cold'))await cold(url);
   if(wanted('webkit'))await reopen(url,'webkit');
   if(wanted('prompts'))await prompts(url);
+  if(!run&&wanted('delayed'))await delayedInstall();
   if(!run&&wanted('repair'))await repair(url);
   if(!run&&wanted('editions'))await editions(url);
 } finally {

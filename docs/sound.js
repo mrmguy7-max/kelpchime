@@ -61,6 +61,8 @@ export class Sound {
         if(variant==='lens')this.note(82,.19,.037,0,'sine',.4);
         if(variant==='kelp')this.note(67,.23,.038,0,'sine',1.58);
         if(variant==='dart')this.note(72,.084,.027,0,'triangle',.35);
+        if(variant==='arc') {this.note(86,.092,.029,0,'triangle',.49);this.note(79,.076,.019,.028,'sine',1.5)}
+        if(variant==='ember')this.note(57,.21,.056,0,'triangle',.55);
         break;
       }
       case 'ring':

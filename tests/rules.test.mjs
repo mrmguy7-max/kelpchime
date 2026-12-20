@@ -22,9 +22,9 @@ test('wallet debits exactly once and rejects invalid, locked, occupied and unaff
   assert.ok(g.sell(1));assert.equal(s.money,81);
 });
 
-test('each of eight specialties is mutually exclusive, correctly priced and reversible until launch',()=>{
+test('each of twelve specializations stays on its chosen route through mastery',()=>{
   for (const type of types)for(const branch of [0,1]) {
-    const g=new Game(6),s=g.s,start=s.money,k=gear[type];
+    const g=new Game(16),s=g.s,start=s.money,k=gear[type];
     assert.ok(g.build(4,type));
     assert.ok(g.upgrade(4));assert.ok(g.upgrade(4,branch));
     const t=s.towers[4];
@@ -33,6 +33,16 @@ test('each of eight specialties is mutually exclusive, correctly priced and reve
     assert.equal(g.upgrade(4,1-branch),false);
     assert.equal(invested(t),k.cost+k.price[0]+k.price[1]);
     assert.equal(s.money,start-invested(t));
+    const before=stats(t);
+    assert.ok(g.upgrade(4,branch),'correct final route must be available');
+    assert.equal(rank(t),4);assert.equal(t.grade,4+branch);
+    assert.equal(titleOf(t),k.crowns[branch]);
+    assert.equal(stats(t),k.levels[4+branch]);
+    assert.ok(stats(t).power/stats(t).delay>before.power/before.delay);
+    assert.ok(stats(t).range>=before.range);
+    assert.equal(invested(t),k.cost+k.price[0]+k.price[1]+k.price[2]);
+    assert.equal(s.money,start-invested(t));
+    assert.equal(g.upgrade(4),false);
     assert.ok(g.sell(4));assert.equal(s.money,start);
   }
 });
@@ -119,5 +129,119 @@ test('swimmer rules cover armor, slowing, vulnerability, healing, splitting and 
   assert.deepEqual(g.s.enemies.map(e=>e.kind),['s','s','s']);
 });
 test('star cutoffs reward survival, at least three hearts and a full defense',()=>{
-  assert.deepEqual([0,1,2,3,4,5,6].map(stars),[0,1,1,2,2,2,3]);
+  assert.deepEqual([0,1,2,3,4,5,6].map(n=>stars(n)),[0,1,1,2,2,2,3]);
+  assert.equal(stars(1,1),3);
+});
+
+test('all branches respect ordinary sale rates, including right after a free refit ends',()=>{
+  for(const [mode,hp,charge] of [['classic',39,100],['surge',47,70],['tempest',55,50]]){
+    const first=new Game(0,undefined,mode);
+    assert.equal(first.health('b'),hp);
+    const final=new Game(17,undefined,mode);
+    assert.equal(final.health('w'),{classic:10800,surge:12960,tempest:15120}[mode]);
+    const rate=mode==='classic'?80:charge;
+    for(const type of types)for(const branch of [0,1])for(const level of [1,2,3,4]){
+      const g=new Game(16,undefined,mode);
+      assert.ok(g.build(0,type));
+      for(let step=1;step<level;step++)assert.ok(g.upgrade(0,step===1?0:branch));
+      const paid=450-g.s.money;
+      assert.equal(g.refund(0),Math.floor(paid*charge/100));
+      const stored=Game.restore(g.s);
+      assert.equal(stored.refund(0),Math.floor(paid*charge/100));
+      assert.ok(g.start());assert.equal(g.refund(0),Math.floor(paid*rate/100));
+      assert.ok(g.sell(0));assert.equal(g.sell(0),false);
+      assert.equal(g.s.money,450-paid+Math.floor(paid*rate/100));
+      while(g.s.mode==='sail')g.step();
+      assert.equal(g.s.mode,'lost');assert.ok(g.retry());
+      assert.equal(g.s.money,450-paid);
+      assert.ok(g.freeRefit);assert.equal(g.refund(0),paid,'free refit after rewind');
+      const refit=Game.restore(g.s);
+      assert.ok(refit.freeRefit);assert.equal(refit.refund(0),paid);
+      assert.ok(g.sell(0));assert.equal(g.s.money,450);assert.equal(g.sell(0),false);
+      assert.ok(refit.start());assert.equal(refit.freeRefit,false);
+      assert.equal(refit.refund(0),Math.floor(paid*rate/100),'normal rate after relaunch');
+    }
+    const ferry=new Game(4,undefined,mode);
+    assert.ok(ferry.build(1,'dart'));assert.ok(ferry.upgrade(1));assert.ok(ferry.upgrade(1));
+    assert.equal(ferry.refund(1),175);
+    ferry.start();assert.equal(ferry.refund(1),Math.floor(175*rate/100));
+    while(ferry.s.mode==='sail')ferry.step();
+    assert.equal(ferry.s.mode,'plan');assert.equal(ferry.refund(1),175);
+    const before=ferry.s.money;
+    assert.ok(ferry.sell(1));assert.equal(ferry.s.money,before+175);
+    assert.ok(ferry.build(5,'dart'));assert.ok(ferry.upgrade(5));assert.ok(ferry.upgrade(5));
+    assert.equal(ferry.s.money,before);
+    ferry.start();assert.equal(ferry.refund(5),Math.floor(175*rate/100));
+  }
+  assert.throws(()=>new Game(0,undefined,'easy'),RangeError);
+});
+
+test('Wrecker pierces armor, stuns its direct hit and leaves a weaker blast',()=>{
+  const g=new Game(16);
+  g.build(4,'bomb');g.upgrade(4);g.upgrade(4,1);g.upgrade(4,1);
+  const p=g.level.pads[4];
+  const d=g.level.routes[0].samples.findIndex(q=>Math.hypot(q.x-p.x,q.y-p.y)<95);
+  assert.ok(d>10);
+  const first=g.spawn('c',0,d),second=g.spawn('c',0,d-10);
+  g.fire(g.s.towers[4],4,[first,second]);
+  assert.deepEqual([first.max-first.hp,second.max-second.hp],[139,92]);
+  assert.deepEqual([first.stun,second.stun],[15,0]);
+});
+
+test('Arc jumps to nearest unseen swimmers beyond reach with stable ties and no repeats',()=>{
+  const g=new Game(6);
+  assert.ok(g.build(1,'arc'));
+  const t=g.s.towers[1],p=g.level.pads[1];
+  const r=g.level.routes[0].samples;
+  const d=r.findIndex(q=>Math.hypot(q.x-p.x,q.y-p.y)<98);
+  const a=g.spawn('c',0,d),b=g.spawn('b',0,d-44),c=g.spawn('r',0,d-98),far=g.spawn('b',0,d-186);
+  assert.ok(Math.hypot(g.point(b).x-p.x,g.point(b).y-p.y)>100);
+  assert.ok(Math.hypot(g.point(c).x-p.x,g.point(c).y-p.y)>100);
+  g.fire(t,1,g.s.enemies);
+  assert.deepEqual([a,b,c,far].map(e=>e.max-e.hp),[8,16,16,0]);
+  assert.ok(g.upgrade(1));assert.ok(g.upgrade(1,1));assert.ok(g.upgrade(1,1));
+  b.dash=15;t.cooldown=0;
+  g.fire(t,1,g.s.enemies);
+  assert.deepEqual([a,b,c].map(e=>e.stun),[12,12,12]);
+  assert.equal(a.max-a.hp,62);assert.equal(b.dash,0);
+  const solo=new Game(6);
+  solo.build(1,'arc');const lone=solo.spawn('b',0,d);
+  solo.fire(solo.s.towers[1],1,[lone]);assert.equal(lone.max-lone.hp,16);
+});
+
+test('Ember blocks both healers, strips plates and deals all six burn ticks',()=>{
+  const g=new Game(16);
+  g.build(4,'ember');g.upgrade(4);g.upgrade(4,1);g.upgrade(4,1);
+  g.build(1,'dart');
+  const pad=g.level.pads[4],route=g.level.routes[0];
+  const d=route.samples.findIndex(q=>Math.hypot(q.x-pad.x,q.y-pad.y)<95);
+  const pearl=g.spawn('o',0,d),m=g.spawn('m',0,d),normal=g.spawn('o',0,d);
+  normal.hp-=120;normal.age=89;pearl.age=89;m.age=59;
+  g.fire(g.s.towers[4],4,[pearl]);
+  assert.equal(pearl.max-pearl.hp,80);assert.equal(pearl.burn,60);
+  g.move(pearl);g.move(normal);g.move(m);
+  assert.equal(pearl.max-pearl.hp,80);assert.equal(normal.hp,normal.max);
+  for(let n=1;n<60;n++)g.move(pearl);
+  assert.equal(pearl.max-pearl.hp,200);assert.equal(pearl.burn,0);assert.equal(pearl.strip,0);
+  const claw=g.spawn('c',0,d);
+  g.s.towers[4].cooldown=0;g.fire(g.s.towers[4],4,[claw]);
+  const before=claw.hp;
+  g.fire(g.s.towers[1],4,[claw]);assert.equal(before-claw.hp,10,'Dart benefits from stripped armor');
+  claw.strip=0;g.s.towers[1].cooldown=0;
+  g.fire(g.s.towers[1],4,[claw]);assert.equal(before-claw.hp,12);
+});
+
+test('moving gold sites, two charges and launch interest match their forecasts',()=>{
+  const kiln=new Game(12);
+  assert.deepEqual(kiln.gold,[0,1]);
+  kiln.build(2,'kelp');kiln.upgrade(2);kiln.upgrade(2);kiln.upgrade(2);
+  kiln.build(1,'kelp');kiln.start();while(kiln.s.mode==='sail')kiln.step();
+  assert.equal(kiln.s.wave,1);assert.deepEqual(kiln.gold,[4,5]);
+  const echo=new Game(15);
+  echo.start();echo.step();assert.equal(echo.s.bell,2);
+  assert.ok(echo.ring());assert.ok(echo.ring());assert.equal(echo.ring(),false);
+  assert.equal(echo.s.uses,2);
+  const market=new Game(14);
+  assert.deepEqual([0,4,5,19,199,200,440].map(n=>market.interest(n)),[0,0,1,3,39,40,40]);
+  assert.equal(kiln.interest(100),0);
 });

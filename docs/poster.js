@@ -232,8 +232,8 @@ export function coda(canvas) {
   at(431,147,.396,()=>watcher(ctx));
   path('M0 160Q100 147 236 159T412 156Q484 146 528 156T600 159V180H0Z','#092c45');
   line('M337 161Q420 155 461 154T521 157T611 157','#8af5dc',2);
-  for(let i=0;i<12;i++){
-    const x=207+i*33,y=36+Math.sin(i*.65)*15+9*Math.cos(i*.4);
+  for(let i=0;i<18;i++){
+    const x=207+i*21,y=36+Math.sin(i*.65)*15+9*Math.cos(i*.4);
     glow(x,y,16,['#ffeba2bb','#ffc15500']);
     sparkle(ctx,x,y,i%3===2?8:5,ivory);
   }
