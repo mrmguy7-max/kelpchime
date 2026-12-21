@@ -2,8 +2,8 @@ import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop,iphone} from './ui.mjs';
 import {controls,loss,keyboard,background} from './controls.mjs';
 
-const local=process.env.KELP_URL?null:await serve();
-const url=local?.url||process.env.KELP_URL;
+const local=await serve();
+const url=local.url;
 const profiles={
   compact:{size:compact,scan:true,full:true},
   desktop:{size:desktop,keys:true},

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
-import {orders,scenario} from './scenario.mjs';
+
 import {levels} from '../docs/levels.js';
-import {routes} from './plans.mjs';
+import {trial} from './plans.mjs';
+import {runKey} from '../docs/storage.js';
+import {journey,finaleId} from '../docs/navigation.js';
 import {gear} from '../docs/catalog.js';
 export const phone={width:390,height:844};
 export const desktop={width:1366,height:768};
@@ -11,7 +13,7 @@ export const compact={width:320,height:568};
 export const iphone={width:375,height:667};
 export const launchOptions={executablePath:process.env.KELP_CHROME,args:['--disable-dev-shm-usage']};
 export async function launch(engine='chromium') {
-  return engine==='webkit'?webkit.launch():chromium.launch(launchOptions);
+  return engine==='webkit'?webkit.launch({executablePath:webkit.executablePath()}):chromium.launch(launchOptions);
 }
 export const options=(size,touch=size.width<900)=>({
   viewport:size,hasTouch:touch,isMobile:touch,deviceScaleFactor:1,
@@ -51,7 +53,12 @@ export class Player {
   async screenshot(name,force=false) {
     if(!this.capture&&!force)return;
     await mkdir('test-results',{recursive:true});
-    await this.p.screenshot({path:`test-results/${this.label}-${name}.png`,animations:'disabled'});
+    try{await this.p.screenshot({path:`test-results/${this.label}-${name}.png`,animations:'disabled'})}
+    catch(e){
+      if(!force)throw e;
+      // The original browser error remains the primary diagnostic.
+      console.error('Screenshot recovery failed',this.label,name,e.message,this.issues)
+    }
   }
   noErrors(){assert.deepEqual(this.issues,[],this.label+' page or console errors: '+this.issues.join('\n'))}
   button(key,attr='') {
@@ -71,23 +78,27 @@ export class Player {
   panel(name){return this.p.locator(`#sheet[open][data-panel="${name}"]`)}
   async money(){return Number(await this.p.locator('#wallet').innerText())}
   async life(){return Number(await this.p.locator('#life').innerText())}
-  async state(id=0,mode) {
-    return this.p.evaluate(([i,d])=>{
-      const selected=d||JSON.parse(localStorage.getItem('kelpchime.v2.keeper')).selected;
-      return JSON.parse(localStorage.getItem('kelpchime.v2.'+selected+'.watch.'+i))?.state;
-    },[id,mode]);
+  async state(id=0,mode,free=false) {
+    const key=runKey(id,mode||(await this.log()).selected,free);
+    return this.p.evaluate(k=>JSON.parse(localStorage.getItem(k))?.state,key);
   }
   async log(){
     return this.p.evaluate(()=>{
-      const book=JSON.parse(localStorage.getItem('kelpchime.v2.keeper'));
+      const book=JSON.parse(localStorage.getItem('kelpchime.v3.keeper'));
       return {...book,...book.charts[book.selected]};
     });
   }
   // Used by layout and focused late-map tests only. Never called from campaign.mjs.
   async unlock(id,mode='classic'){
-    await this.p.evaluate(([id,selected])=>localStorage.setItem('kelpchime.v2.keeper',JSON.stringify({
-      schema:2,selected,charts:{[selected]:{stars:Array(id).fill(3),last:id}},prefs:{muted:true}
-    })),[id,mode]);
+    const stars=levels.map(l=>l.ordinal<levels[id].ordinal?3:0);
+    const probes={};for(const l of levels)if(l.fixture){
+      (probes[l.fixture]??={stars:{}}).stars[l.id]=stars[l.id];stars[l.id]=0;
+    }
+    assert.equal(journey[levels[id].ordinal-1],id);
+    const chart={stars,probes,last:id,passage:{version:1,through:null}};
+    await this.p.evaluate(([id,selected,chart])=>localStorage.setItem('kelpchime.v3.keeper',JSON.stringify({
+      schema:3,selected,charts:{[selected]:chart},prefs:{muted:true}
+    })),[id,mode,chart]);
     await this.p.reload();await this.ready();
   }
   async speed(n) {
@@ -102,7 +113,8 @@ export class Player {
     const [op,i,arg]=order;
     await this.site(i+1);
     if(op==='build') {
-      if(arg!=='dart')await this.act('pick',`[data-type="${arg}"]`);
+      for(let n=0;n<4&&!await this.button('pick',`[data-type="${arg}"]`).isVisible();n++)await this.act('page');
+      await this.act('pick',`[data-type="${arg}"]`);
       assert.match(await this.button('build').innerText(),new RegExp(gear[arg].name));
       await this.act('build');
     } else if(op==='sell') {
@@ -123,39 +135,37 @@ export class Player {
   }
   // Real taps or clicks only. No page clock override or access to the running
   // game object. Compare each launch, settlement and displayed final receipt.
-  async island(id,script=routes[id]) {
-    const {p}=this,l=levels[id],plan=script.split('|');
-    const mode=(await this.log()).selected;
-    const expected=scenario(id,script,[],true,mode);
-    assert.equal(expected.s.mode,'won');
+  async island(id,script,settings={}) {
+    const {p}=this,l=levels[id];
+    const mode=(await this.log()).selected,expected=trial(id,mode,script);
+    assert(expected.win,l.name+' certificate fails on '+mode);
     assert.equal(await p.locator('#hud h2').innerText(),l.name);
     assert.equal(await this.life(),l.hearts||6);
     await this.speed(3);
-    const title='island-'+String(id+1).padStart(2,'0');
-    if([0,3,4,6,7,11,12,13,16,17].includes(id))await this.screenshot(title+'-map');
-    for(const [i,wave] of expected.results.entries()) {
-      const note=`${this.label} ${l.name} wave ${i+1}`;
-      assert.equal(await this.money(),wave.start,note+' starting budget');
+    const title='island-'+String(l.ordinal).padStart(2,'0');
+    await this.screenshot(title+'-map');
+    let wallet=l.bank;
+    for(const [i,wave] of expected.order.entries()) {
+      const note=this.label+' '+l.name+' wave '+(i+1),final=i===l.waves.length-1;
+      assert.equal(await this.money(),wallet,note+' starting budget');
       assert.match(await this.button('start').innerText(),new RegExp('wave '+(i+1)));
-      for(const command of orders(plan[i]))await this.issue(command);
-      assert.equal(await this.money(),wave.reserve,note+' planning budget');
-      if(id===17&&i===6&&mode==='classic'&&script===routes[17]){
-        const built=(await this.state(id)).towers.filter(Boolean);
-        assert.equal(built.length,6);assert.ok(built.every(t=>t.grade>=4));
-        assert.equal(await this.money(),28);
-        await this.site(8);
-        assert.equal(await p.locator('.towerName b').innerText(),'Bonfire');
-        assert.equal(await p.locator('.towerName small').innerText(),'IV');
+      for(const command of wave.acts)await this.issue(command);
+      assert.equal(await this.money(),wave.cash,note+' planning budget');
+      if(i+1===expected.master){
+        const built=(await this.state(id)).towers,slot=built.findIndex(t=>t&&t.grade>=4);
+        assert.ok(slot>=0);await this.site(slot+1);
         assert.equal(await this.button('upgrade').count(),0);
-        await this.screenshot(title+'-mastered-before-final');
+        await this.screenshot(title+'-mastery');
         await this.act('cancel');
-        console.log(this.label,'· Before wave 7 of 8, six rank IV towers including Bonfire. 28 shells remain.');
+        console.log(note,'·',gear[built[slot].type].name,'mastered,',wave.cash,'left.');
       }
+      if(settings.beforeWave)await settings.beforeWave(i,wave,this);
       await this.act('start');
       await this.button('ring').waitFor();
-      if(id===levels.length-1&&i===l.waves.length-1){
-        await p.waitForFunction(()=>document.querySelector('.forecast .waveName')?.textContent.includes('Soundless'));
-        await p.waitForTimeout(2250);
+      if(id===finaleId&&final&&settings.boss!==false){
+        const tick=l.waves.at(-1).queue.find(q=>q.kind==='w').tick;
+        const slot=(this.prefix||'kelpchime.v3.')+mode+'.watch.'+id;
+        await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.state?.enemies.some(e=>e.kind==='w'),slot,{timeout:20000+tick*1000/90});
         await this.screenshot(title+'-boss');
         await this.act('pause');
         const before=await this.state(id);
@@ -167,28 +177,34 @@ export class Player {
         assert.deepEqual(await this.state(id),before,'boss combat changed on reload');
         await this.act('resume');
         console.log(this.label,'· The Soundless retained',boss.hp,'of',hp,'health through reload');
-      }else if([0,3,4,6,7,10,11,12,14,16,17].includes(id)&&i===1&&this.capture){
-        await p.waitForTimeout(id===0?1210:2810);
-        await this.screenshot(title+'-action');
+      }else if((i===1||i===l.waves.length-2)&&this.capture){
+        await p.waitForTimeout(1780);await this.screenshot(title+'-action-'+i);
       }
-      await this.finishWave(i===l.waves.length-1);
-      assert.equal(await this.life(),wave.life,note+' outcome');
-      assert.equal(await this.money(),wave.money,note+' paid balance');
-      if(i+1<l.waves.length)assert.deepEqual((await this.state(id)).receipt,wave.receipt,note+' receipt');
+      await this.finishWave(final);
+      if(settings.afterWave)await settings.afterWave(i,wave,this);
+      wallet=wave.receipt.balance;
+      assert.equal(await this.life(),wave.hp,note+' outcome');
+      assert.equal(await this.money(),wallet,note+' paid balance');
+      if(!final)assert.deepEqual((await this.state(id)).receipt,wave.receipt,note+' receipt');
     }
     const finish=this.panel('report');
-    assert.equal(await finish.locator('#modalHeading').textContent(),id===levels.length-1?'The coast sings':'Bell restored');
+    assert.equal(await finish.locator('#modalHeading').textContent(),id===finaleId?'The coast sings':[8,19,20,21,22,23].includes(id)?'Bell towers defended':'Bell tower defended');
     assert.equal(await this.state(id),undefined);
     const log=await this.log();
     assert.equal(log.selected,mode);
-    assert.deepEqual(log.receipt,{id,...expected.s.receipt});
+    const record=l.fixture?log.probes[l.fixture]:log;
+    assert.deepEqual(log.receipt,{id,runId:record.wins[id].runId,...expected.game.s.receipt,...(l.fixture?{fixture:l.fixture}:{})});
     for(const key of ['bounty','award','balance','interest']){
       if(key==='interest'&&!log.receipt.interest)continue;
-      assert.equal(Number(await finish.locator(`[data-pay="${key}"]`).textContent()),log.receipt[key],key);
+      assert.equal(Number(await finish.locator('[data-pay="'+key+'"]').textContent()),log.receipt[key],key);
     }
-    assert.ok(log.stars[id]>0);
-    if([0,6,13,14,17].includes(id))await this.screenshot(title+'-won');
-    console.log(`${this.label} · ${id+1} ${l.name} · ${expected.s.life} ${l.hearts===1?'heart':'hearts'} · ${log.stars.reduce((a,b)=>a+b,0)} stars`);
+    // A recorded four-heart film defense is a two-star win. All ordinary
+    // campaign routes are separately required to earn the full three.
+    const earned=expected.hp===(l.hearts||6)?3:expected.hp>=3?2:1;
+    assert.equal(record.stars[id],earned);
+    assert.equal(record.wins[id].uses,0);assert.equal(record.wins[id].kills,expected.stops);
+    await this.screenshot(title+'-won');
+    console.log(this.label,'·',l.ordinal,l.name,l.waves.length,'waves',expected.hp,'hearts',expected.stops,'stops',wallet,'left, final bounty',log.receipt.bounty,'clear',log.receipt.award);
     this.noErrors();
   }
 }

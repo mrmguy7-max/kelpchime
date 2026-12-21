@@ -33,8 +33,8 @@ try{
   await t.offlineReady();
   assert.ok(await t.p.evaluate(async base=>(await navigator.serviceWorker.getRegistration()).scope===base,url));
   await t.screenshot('home');
-  await t.act('go');await t.site(2);await t.act('build');assert.equal(await t.money(),55);
-  await t.act('start');await t.act('ring');await t.act('pause');
+  await t.act('go');await t.site(2);await t.act('build');assert.equal(await t.money(),95);
+  await t.act('start');await t.button('ring',':enabled').waitFor();await t.act('ring');await t.act('pause');
   const saved=await t.state();assert.equal(saved.uses,1);assert.equal(saved.life,6);
   await ctx.setOffline(true);await t.p.reload();await t.ready();await t.offlineReady();
   await t.act('go');await t.panel('pause').waitFor();assert.deepEqual(await t.state(),saved);

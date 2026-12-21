@@ -1,72 +1,41 @@
-# Kelpchime verification
+# Kelpchime checks
 
-## Release 2 evidence
+Use Node 24 in CI. Install development dependencies with `npm ci --ignore-scripts --no-audit --no-fund` and install the browser binaries with `npx playwright install --with-deps --only-shell chromium webkit`. On a machine with a suitable Chromium binary already available, use `KELP_CHROME` to specify the path. All destructive test fixtures use disposable browser storage or disposable app copies. Never point them at an existing player profile.
 
-| Question | Observed result |
+## Checks before a release
+
+| Command | What to look for |
 | --- | --- |
-| Did the original Drydock skip its final pay? | Yes. The [original release](https://github.com/mrmguy7-max/kelpchime/commit/a3c4f99863ccafa7a4a885d8bfdfd805975b489e) finished with 154 stopped, six hearts and zero rings. The last wave started and ended at 19 shells. The first three had each paid 58. “0 peals” measured bell use. |
-| What does the fix pay? | The four-wave regression fixture ends at 77, up from 19. The expanded Drydock has the same first four waves and two new ones. Its last wave opens at 0 and ends at 58 with 283 stopped, zero bounties, 58 clear pay and zero rings. A failed attempt, rewind, offline resume, reload, replay and next island produce no duplicate credit. |
-| Do refunds follow the current watch? | On Tempest, an upgraded Dart that cost 95 returns 47 ordinarily, 95 after losing and rewinding, then 47 at launch. Three losses and 30 sell/rebuild cycles never create money. A 125-shell Arc on Ferry Switch returns 125 between waves and 62 deployed, even after reloading offline. |
-| Does difficulty apply to bosses too? | A starting Blink has 39, 47 or 55 HP. The Soundless has 10,800, 12,960 or 15,120. Saved and resumed battles retain current and maximum health. The last boss skips island strength but still takes the difficulty multiplier. |
-| Can you afford the upgrades? | On the Classic finale one route has all six towers at rank IV before wave 7 of 8. The player has spent 2,080 shells and has 28 left. Ember has become Bonfire at site 8. |
-| What survives an update? | An isolated Chromium profile played the original edition, then the new game, rolled back and upgraded again. Both had a win, preferences and a paused watch. Only the first new-edition launch started a fresh chart. Unrelated test storage and caches survived. |
+| `node tools/release-guard.cjs` | Tracked-file hygiene and attribution from the GitHub event in CI |
+| `npm audit --audit-level=high` | High-severity dependencies |
+| `npm run check` | Offline shell digests, campaign and save invariants, game economy, controls, worker identity, music and historical unit tests |
+| `npm run test:balance` | A reproducible win on every island at each difficulty, deliberate failures, mastery timing and exact settlement |
+| `npm run test:forks` | Matched branches and the effect of taking away a post or its last upgrade |
+| `npm run test:all-states` | Seeded Freeplay continuations on actual campaign-winning boards. Examine individual failures and alternative formations |
+| `npm run test:browser` | Real taps, pause and return, loss, retry, victory, settings, keyboard focus and page errors |
+| `npm run test:expansion -- compact landscape keys modes ferry finale` | All 30 masteries, two supports, keyboard purchases, isolated modes, refit versus ordinary sales, and a reload while The Soundless is present |
+| `npm run test:drydock` | Final receipt on both sides of a reload and storage failure. Require 68 opening shells plus zero bounty and 58 clear for exactly 126 |
+| `npm run test:migration` | Upgrade from v2, roll back to the exact earlier app, then upgrade again on the same origin |
+| `npm run test:offline` | Cold restarts, Android prompt outcomes, iOS instructions, late installation, interrupted cache repair and update activation |
+| `npm run test:layout` | Placement at multiple phone, tablet and desktop sizes. Verify the chart, camera margins, center and four offsets of each sampled site |
+| `npm run test:mutations` | Seeded defects must produce the intended diagnostic. Benign controls must stay green |
+| `KELP_LEVELS=3 npm run test:campaign` | Fresh phone and desktop journeys through Kitewater Reach, Gullhook and Slackwater Steps. Set KELP_LEVELS to 24 for all islands |
 
-## Findings and controls
+The workflow step labelled “three campaigns” runs the three difficulty profiles. Each profile has four chapters of six islands. The stable island IDs differ from chart order. Tests follow `journey` and store watches, receipts and stars by stable ID. The finale remains ID 17. The 25-wave Abyss is the current tuning choice.
 
-Six distinct real defects were reproduced and corrected in this pass, including the inherited payout bug. Different maps, sizes or browsers exposing the same issue count once.
+The migration suite uses a full checkout including `0e6257bc0dad6525f017e07d3ffeab29c2b2ac69`. It verifies the worker and every digest in that release. An isolated copy can also supply the exact earlier docs tree in `tests/released/static`. The manifest description changes to describe the new objective. All other manifest fields must match. The game keeps independent v2 and v3 storage keys. Never clear browser data to perform a rollback.
 
-| Finding | Check and fix |
-| --- | --- |
-| Missing last clear payment | Replayed Drydock. Settlement now happens before either victory or planning, and the result splits income from balance. |
-| Tower button labels conflicted with their visible text | An axe scan found a name mismatch. Buttons now use visible names and include shell units. |
-| A long mastery label overflowed in short landscape | A 568×320 workshop check flagged Broadside IV. Adjusted icon size, title spacing and stat wrapping. |
-| Saving settings in an older tab erased the last receipt | A two-tab test retained three stars but lost a balance of 167. The book now merges the latest receipt on non-victory saves. |
-| The boss health bar crossed its crown and could jump below it | Reviewed moving and still frames. Bars now anchor to the route and account for the crest and available space. |
-| A delayed first install could report incomplete after all 30 files arrived | Held an icon past the initial timeout. The app now rechecks when its worker takes control. The open panel updates and the game reopens offline. |
+## Focused regressions
 
-**Balance.** The same Wrecker build used to clear all eight late Classic islands perfectly. After concentrating the stun and strongest damage on the main target, it scores five perfect late defenses in Classic, two in Surge and one in Tempest. Mixed strategies remain perfect.
+- Run `npm run test:watch -- phone desktop` for a cancellable countdown, pause, background return, edit mode and live sale quotes. Run `npm run test:conflicts` to check stale tabs.
+- Use `npm run test:restart`, `npm run test:restart-win` and `node tests/save-clarity.mjs` for replacement failure, retry, durability and quota handling. A successful preference save cannot make an unsaved watch durable.
+- Use `npm run test:settings-keys` and `npm run test:panels` for focus, scroll and dialog changes. Use `npm run test:return-bars` for health bars on entering and leaving the bell tower foreground.
+- Run `node tests/chart-audio.mjs` to check island-to-track routing and `node tests/objective-chrome.mjs` to check the visible and accessible objective.
+- Run `node --test tests/ram-steering.test.mjs` for ordinary Tide Ram placements, old and new aim preferences, locked strokes, both masteries and the campaign artwork. Earlier watches retain their saved directions. On a phone, also test Auto → Gate → angle → Auto and a reload during a charge.
+- Render studies in the test fixtures can use different rules from the normal campaign. The normal Pages entry point has no study flags. Always exercise it for release acceptance.
 
-**Seeded regressions are separate.** The mutation check detected all 12 deliberate faults at the expected assertion. These affected launch scope, save identity, upgrade cost, wave speed, pause, boss balance, final pay, ordinary hard refunds, boss scaling, upgrade routes, touch aiming and mute. All five benign controls passed with zero false alarms. They changed wording, operand order, whitespace, a color and a comment. Each case uses a newly sealed disposable copy.
+Browser emulation does not verify physical phones, sound on actual speakers, OS storage eviction or install eligibility. Playback speed measurements depend on the host. Accessibility scans sample visible controls and do not replace full assistive-technology testing.
 
-One draft loss test made a mistaken assumption. Popping a Blink before selling allowed the other five to escape with one heart left. The corrected test uses an empty defense for a wave-one loss and a later wave for a loss with earned bounties.
+## Publication checks
 
-The [first-edition ledger](https://github.com/mrmguy7-max/kelpchime/blob/a3c4f99863ccafa7a4a885d8bfdfd805975b489e/QA.md) records the earlier six issues and separate 8-seed, 4-control exercise.
-
-## Reusable checklist
-
-- **Direct reuse** · Check startup, console errors, accessible names, keyboard focus, contrast, target sizes and screenshots of early and late play.
-- **Small adapters** · Exercise shared controls on each screen and theme. Leave, return, reload, reopen offline, delay or remove a cached file, update and roll back. Compare the app’s exact keys, active screen, worker scope and untouched unrelated data.
-- **Game rules** · Pair successful strategies with intentional failures. Check 30 Hz timing, placement against independent coordinates, prices, settlements and frozen combat during pause or backgrounding. Play genuine unlocks through the interface.
-- **Release** · Check CI and deployment separately, compare public bytes and use the live controls.
-
-## Reproduce
-
-Use the setup in [README](README.md). Browser profiles are disposable. The deterministic plans include spoilers.
-
-| Command | What to check |
-| --- | --- |
-| `npm run check` | Sealed files and 55 deterministic tests. All 339 wave settlements reconcile with a separate price and bounty ledger. Restored battles match uninterrupted combat in all 339 waves. Selling everything, losing, reloading, rewinding and rebuilding on every wave also matched uninterrupted wins, across 1,270 deployed sales and 1,270 free refit sales. |
-| `npm run test:balance` | 113 waves, 54 perfect island/difficulty combinations, 18 additional perfect Classic openings, 108 intentional losses with no towers or one idle Dart. Solutions use pre-wave actions and no bell timing. Classic takes about 52 minutes of combat at 1× or 17 at 3×, before planning. |
-| `npm run test:browser` | Compact Chromium, desktop keyboard and mobile WebKit. Shared controls, settings, high contrast, reduced motion, aiming, loss, retry, victory, pause, away/back and reload. |
-| `npm run test:drydock` | Actual phone-sized taps through the six-wave contract, final loss, retry, offline reload and payout. Use `KELP_ENGINE=webkit` to repeat on WebKit. |
-| `npm run test:expansion -- compact landscape tablet keys webkit modes webkitModes ferry finale surgeFinale tempestFinale` | All 12 mastery branches, aim, prices, sales, holding combat, isolated charts, special refits and the three final bosses across the selected profiles. |
-| `npm run test:layout` | 12 sizes from 320×568 to 1366×768, including simulated insets. Standard checks cover 600 site positions and 86 taps. `KELP_MATRIX=all` exercises 1,560 positions with five hit tests and a real tap at each. |
-| `npm run test:offline` | Persistent Chromium restart, WebKit offline tab, Android prompt events, iOS guidance, delayed activation, cache repair and worker rollback. |
-| `npm run test:migration` | Original Drydock, exact first-four-wave equivalence, cross-version update and rollback on one origin. Requires a clone containing commit `a3c4f99`. |
-| `npm run test:mutations` | Check deliberate regressions and benign edits in temporary copies. |
-| `npm run test:campaign` | Clean Chromium phone and desktop journeys from the first tap to the ending. Each launch balance, settlement, receipt and unlock is checked. The final watch includes a reload while fighting The Soundless. |
-| `npm run verify:live` | Verify the public worker, root and each sealed asset. Place a tower, launch, ring, pause and resume offline on the published URL. |
-
-Additional campaign profiles run from a POSIX shell.
-
-```sh
-KELP_SHOTS=1 KELP_MODE=surge node tests/campaign.mjs tablet
-KELP_SHOTS=1 KELP_MODE=tempest KELP_OFFLINE=1 node tests/campaign.mjs webkit
-KELP_SHOTS=1 KELP_OFFLINE=1 node tests/campaign.mjs phone desktop
-```
-
-Full campaigns use actual actions at the game’s 3× setting from empty storage. Focused late-map tests seed earlier unlocks only. They never inject combat, a win or clock advances. Use `KELP_LEVELS=3` to shorten the campaign, `KELP_PLAN=alternate` for alternate Classic routes, or `KELP_ENGINE=webkit` to repeat the layout checks. Screenshots go to ignored `test-results/`. Set `KELP_URL=https://mrmguy7-max.github.io/kelpchime/` for live campaign, contract, controls or offline checks. Live mode skips cache damage and deployment fixtures.
-
-CI uses a standard Linux runner with read-only repository access. It runs the deterministic suite, browser and offline checks, selected expansion profiles, migration, mutations and three opening islands on Chromium phone and desktop. Pages deployment from `main /docs` runs independently.
-
-**Limits.** Browser profiles do not establish physical Android or iPhone behavior, install eligibility, device storage retention, speaker quality or subjective difficulty. Prompt outcomes use browser-event doubles. Accessibility scans cover a sample of control states. Spatial play still depends on reading the board.
+Pages is served from `main /docs` and runs independently of the tests. Review all results before releasing. After an authorized rollout, `node tools/verify-live.mjs` checks the deployed worker, the root page and each resource digest, then exercises a fresh isolated profile. Verify the exact expected commit and worker, recheck a returning profile and close every game client to test update activation. For a rollback, restore the complete prior tree with its own worker. Keep every unrelated change and every local save.

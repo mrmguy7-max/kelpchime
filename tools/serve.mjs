@@ -4,7 +4,7 @@ import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
 const src=fileURLToPath(new URL('../docs/',import.meta.url));
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'};
+const mime={'.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.webmanifest':'application/manifest+json','.png':'image/png','.webp':'image/webp','.woff':'font/woff','.svg':'image/svg+xml','.txt':'text/plain; charset=utf-8'};
 export async function serve(port=0,folder=src,base='/kelpchime/') {
   const root=resolve(folder);
   const server=createServer(async(req,res)=>{

@@ -1,185 +1,122 @@
+// Persistence contracts. The original v2 cases remain frozen under released/.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Game} from '../docs/game.js';
-import {KEY,runKey,LEGACY,LogBook} from '../docs/storage.js';
-import {levels} from '../docs/levels.js';
-import {orders} from './scenario.mjs';
-import {campaigns} from './plans.mjs';
+import {KEY,runKey,LEGACY,PREVIOUS,LogBook} from '../docs/storage.js';
+import {trial} from './plans.mjs';
+import {clone,sail} from './scenario.mjs';
 
 class Store {
-  map=new Map();
-  getItem(k){return this.map.get(k)??null}
-  setItem(k,v){this.map.set(k,String(v))}
-  removeItem(k){this.map.delete(k)}
+  map=new Map(); fail=new Set(); offline=false; noDelete=false;
+  getItem(k){if(this.offline)throw Error('not readable');return this.map.get(k)??null}
+  setItem(k,v){if(this.fail.has(k))throw Error('not writable');this.map.set(k,String(v))}
+  removeItem(k){if(this.noDelete)throw Error('no cleanup');this.map.delete(k)}
   json(k){return JSON.parse(this.getItem(k))}
   put(k,s){this.setItem(k,JSON.stringify(s))}
 }
-
-function victory(id=0,mode='classic'){
-  const g=new Game(id,undefined,mode);
-  for(const wave of campaigns[mode][id].split('|')) {
-    for(const [action,i,arg] of orders(wave))assert.ok(g[action](i,arg));
-    assert.ok(g.start());
-    while(g.s.mode==='sail')g.step();
-  }
-  assert.equal(g.s.mode,'won');return g;
+function victory(book,id=0){
+  const g=trial(id,book.difficulty).game;assert.equal(g.s.mode,'won');
+  const intro=new Game(id,undefined,book.difficulty);
+  assert.ok(book.checkpoint(intro,true));g.s.runId=intro.s.runId;
+  return g
 }
-test('stable keys, independent island slots and end-of-watch score persistence',()=>{
-  const store=new Store(),b=new LogBook(store,true);
-  assert.equal(KEY,'kelpchime.v2.keeper');
-  assert.equal(LEGACY,'kelpchime.keeper');
-  assert.equal(runKey(0),'kelpchime.v2.classic.watch.0');
-  assert.equal(runKey(2,'surge'),'kelpchime.v2.surge.watch.2');
-  assert.equal(b.current,0);assert.equal(b.prefs.reduced,true);
-  assert.equal(b.finish(new Game()),false);
-  const cleared=victory();
-  assert.ok(b.finish(cleared));assert.ok(b.finish(cleared));
-  assert.equal(b.unlocked,1);assert.equal(b.total,3);
-  assert.equal(b.checkpoint(cleared),false);
-  assert.equal(b.chart.receipt.balance,167);
-  const a=new Game(),g=new Game(1);
-  a.build(1,'dart');g.build(0,'kelp');
-  b.checkpoint(a);b.checkpoint(g);b.last=0;
-  b.prefs.muted=true;b.prefs.speed=2;b.prefs.reduced=false;b.save();
-  const c=new LogBook(store,true);
-  assert.equal(c.current,0);assert.equal(c.total,3);
-  assert.deepEqual(c.prefs,b.prefs);
-  assert.deepEqual(c.runs.get(1),g.s);
-  assert.ok(c.finish(victory()));
-  assert.equal(store.getItem(runKey(0)),null);assert.equal(c.current,1);
-  for(const l of levels)assert.ok(c.finish(victory(l.id)));
-  assert.equal(c.completed,true);assert.equal(c.unlocked,17);assert.equal(c.total,54);
-  const loaded=new LogBook(store);
-  assert.equal(loaded.total,54);
-  assert.equal(loaded.chart.receipt.id,17);
-  assert.equal(loaded.runs.size,0);
+
+test('stable island and mode keys, independent ledgers and exact saved identity',()=>{
+  assert.deepEqual([KEY,PREVIOUS,LEGACY],['kelpchime.v3.keeper','kelpchime.v2.keeper','kelpchime.keeper']);
+  assert.equal(runKey(2,'surge'),'kelpchime.v3.surge.watch.2');
+  assert.equal(runKey(2,'surge',true),'kelpchime.v3.surge.free.2');
+  const s=new Store(),b=new LogBook(s,true);
+  assert.equal(b.prefs.reduced,true);assert.equal(b.finish(new Game()),false);
+  assert.equal(b.checkpoint(new Game(1)),false);
+  assert(b.finish(victory(b)));const watch=new Game(1);assert(b.checkpoint(watch));
+  const old=s.getItem(runKey(1)),score=b.total;
+  assert.equal(b.select('constructor'),false);assert.equal(b.select('surge'),true);
+  assert.equal(b.total,0);assert.equal(b.checkpoint(watch),false);
+  assert.ok(b.finish(victory(b)));assert.equal(b.freeWatch(1),null);
+  assert.equal(b.total,3);assert.equal(s.getItem(runKey(1)),old);
+  const loaded=new LogBook(s);loaded.select('classic');
+  assert.equal(loaded.total,score);assert.deepEqual(loaded.runs.get(1),watch.s);
+  assert.equal(loaded.wins.get(0).difficulty,'classic');
 });
 
-test('saving preferences in an older tab leaves the most recent win receipt intact',()=>{
-  const s=new Store(),a=new LogBook(s),b=new LogBook(s);
-  assert.ok(a.finish(victory()));
-  b.prefs.muted=true;b.save();
-  assert.deepEqual(new LogBook(s).chart.receipt,a.chart.receipt);
-  assert.ok(a.finish(victory(1)));b.prefs.speed=2;b.save();
-  assert.equal(new LogBook(s).chart.receipt.id,1);
-  assert.equal(new LogBook(s).total,6);
+test('future, unreadable and malformed slots never corrupt an unrelated watch',()=>{
+ const s=new Store();s.put(KEY,{schema:3,prefs:{speed:'x',musicVolume:102,pauseEdit:'yes'},selected:'toString'});
+ s.put(runKey(0),{schema:3,state:{runId:'old',difficulty:'classic',mode:'lost'}});
+ s.put(runKey(0,'classic',true),{schema:44,unknown:[1,2]});
+ const b=new LogBook(s);assert.equal(b.prefs.speed,1);assert.equal(b.prefs.musicVolume,42);
+ assert.equal(b.prefs.pauseEdit,true);assert.equal(b.difficulty,'classic');
+ assert.equal(b.runs.size,0);const g=new Game();assert.ok(b.checkpoint(g));
+ assert.deepEqual(s.json(runKey(0)).state,g.s);
+ s.offline=true;assert.equal(b.checkpoint(g),false);assert.equal(b.save(),false);
+ s.offline=false;assert.equal(b.protected(0),false);assert.equal(b.checkpoint(g),true);
+ const old=s.getItem(runKey(0,'classic',true));assert(b.finish(victory(b)));
+ assert.equal(b.freeWatch(0),null);assert.equal(s.getItem(runKey(0,'classic',true)),old);
+ const noStorage=new LogBook(null);assert.equal(noStorage.writable,false);
+ assert.equal(noStorage.checkpoint(g),false);assert.equal(noStorage.runs.get(0).runId,g.s.runId);
+ assert.equal(noStorage.freeWatch(0),null)
 });
 
-test('the new edition starts once, preserves legacy bytes and ignores old unlocks after a rollback',()=>{
-  const s=new Store();
-  const prefs={muted:true,speed:3,music:false,reduced:true,contrast:true};
-  s.put('kelpchime.keeper',{schema:1,prefs,stars:Array(12).fill(3),last:9,unknown:51});
-  s.setItem('kelpchime.watch.9','  {"schema":1, "state":{"wave":3}}');
-  s.setItem('unrelated','Leave alone');
-  const before=[...s.map.entries()];
-  const b=new LogBook(s);
-  assert.equal(b.fresh,true);assert.equal(b.total,0);assert.equal(b.current,0);
-  assert.equal(b.runs.size,0);assert.deepEqual(b.prefs,prefs);
-  assert.equal(s.json(KEY).schema,2);
-  assert.ok(b.finish(victory()));b.last=1;b.prefs.speed=2;b.save();
-  const g=new Game(1);g.build(0,'dart');g.start();g.step();
-  b.checkpoint(g);
-  for(const [k,v] of before)assert.equal(s.getItem(k),v);
-  const edition=s.getItem(KEY);
-  // Old edition writes its own scores and settings during a rollback.
-  s.put(LEGACY,{schema:1,prefs:{speed:1},stars:[3,1]});
-  for(let i=0;i<4;i++){
-    const c=new LogBook(s);
-    assert.equal(c.fresh,false);assert.equal(c.unlocked,1);assert.equal(c.total,3);
-    assert.equal(c.prefs.speed,2);assert.equal(c.prefs.muted,true);
-    assert.deepEqual(c.runs.get(1),g.s);
-    assert.equal(s.getItem(KEY),edition);
-  }
-  assert.equal(s.getItem('unrelated'),'Leave alone');
+test('same-run stale saves and obsolete victories cannot roll back a replay from another tab',()=>{
+ const s=new Store(),a=new LogBook(s),g=new Game();assert(a.checkpoint(g));
+ const b=new LogBook(s),old=Game.restore(b.runs.get(0));
+ assert(g.build(1,'dart'));assert(a.checkpoint(g));const snapshot=s.getItem(runKey(0));
+ assert.equal(b.checkpoint(old),false);assert.equal(b.conflict(0),true);
+ assert.equal(s.getItem(runKey(0)),snapshot);
+ const first=victory(a);assert(a.finish(first));
+ const stale=new LogBook(s),oldFree=stale.freeWatch(0);assert.ok(oldFree);
+ const second=victory(a);assert.notEqual(second.s.runId,first.s.runId);assert(a.finish(second));
+ const newer=s.getItem(KEY);assert.equal(stale.finish(first),false);
+ assert.equal(s.getItem(KEY),newer);assert.equal(s.getItem(runKey(0)),null);
+ assert.equal(stale.freeWatch(0,undefined,true),null);
+ const reload=new LogBook(s);assert.equal(reload.wins.get(0).runId,second.s.runId);
+ assert.equal(reload.freeWatch(0).s.runId,oldFree.s.runId);
+ const fresh=reload.freeWatch(0,undefined,true);assert.notEqual(fresh.s.seed,oldFree.s.seed);
+ assert.equal(stale.checkpoint(oldFree),false);assert.equal(s.json(runKey(0,'classic',true)).state.runId,fresh.s.runId);
 });
 
-test('a different difficulty cannot load the old watch, improve refunds or inherit stars',()=>{
-  const s=new Store(),b=new LogBook(s);
-  assert.ok(b.finish(victory()));
-  const classic=new Game(1);classic.build(0,'kelp');
-  b.last=1;b.checkpoint(classic);b.save();
-  assert.equal(classic.refund(0),55);
-  assert.equal(b.select('__proto__'),false);
-  assert.ok(b.select('tempest'));assert.equal(b.current,0);assert.equal(b.total,0);
-  assert.equal(b.checkpoint(classic),false);assert.equal(b.finish(victory()),false);
-  assert.equal(Game.restore(classic.s,undefined,'tempest'),null);
-  const temp=new Game(0,undefined,'tempest');temp.build(0,'dart');temp.upgrade(0);
-  assert.equal(temp.refund(0),47);b.checkpoint(temp);
-  assert.ok(b.select('surge'));assert.equal(b.total,0);assert.equal(b.runs.size,0);
-  assert.equal(b.finish(victory(1,'surge')),false,'locked island is ineligible');
-  assert.ok(b.finish(victory(0,'surge')));assert.equal(b.total,3);
-  assert.ok(b.select('classic'));assert.equal(b.total,3);assert.equal(b.current,1);
-  assert.deepEqual(b.runs.get(1),classic.s);
-  assert.equal(b.checkpoint(temp),false);
-  assert.ok(b.select('tempest'));
-  const loaded=new LogBook(s);
-  assert.equal(loaded.difficulty,'tempest');assert.equal(loaded.total,0);
-  const resumed=Game.restore(loaded.runs.get(0),undefined,'tempest');
-  assert.ok(resumed);assert.equal(resumed.refund(0),47);
-  assert.ok(resumed.sell(0));assert.equal(resumed.s.money,52);
-  s.put(runKey(0,'tempest'),{schema:2,state:new Game().s});
-  assert.equal(new LogBook(s).runs.size,0,'mismatched mode in a valid slot must be rejected');
+test('failed staging and keeper preserve the last verified watch, then retry only once',()=>{
+ const disk=new Store(),book=new LogBook(disk),g=victory(book);
+ const previous=disk.getItem(runKey(0));disk.fail.add(KEY);disk.fail.add(runKey(0));
+ assert.equal(book.finish(g),false);assert.equal(disk.getItem(runKey(0)),previous);
+ assert.equal(book.stars[0],0);assert.equal(book.freeWatch(0),null);
+ assert.equal(book.runs.get(0).receipt.balance,g.s.money);
+ assert.equal(new LogBook(disk).runs.get(0).mode,'plan');
+ disk.fail.clear();assert.ok(book.finish(g));const after=disk.getItem(KEY);
+ assert.equal(disk.getItem(runKey(0)),null);assert.ok(book.finish(g));assert.equal(disk.getItem(KEY),after)
 });
 
-test('two open clients merge high scores, unknown fields survive and future schemas stay untouched',()=>{
-  const s=new Store();
-  s.put(KEY,{schema:2,charts:{classic:{stars:[1],future:6}},prefs:{future:17},foil:'sea'});
-  const a=new LogBook(s),b=new LogBook(s);
-  assert.ok(a.finish(victory()));assert.ok(b.finish(victory(1)));a.save();
-  assert.deepEqual(s.json(KEY).charts.classic.stars.slice(0,2),[3,3]);
-  assert.equal(s.json(KEY).charts.classic.future,6);assert.equal(s.json(KEY).prefs.future,17);
-  assert.equal(s.json(KEY).foil,'sea');
-  s.put(runKey(1),{schema:8,state:{future:true}});
-  const saved=s.getItem(runKey(1));
-  assert.ok(b.checkpoint(new Game(1)));assert.ok(b.bad.has(1));
-  assert.ok(b.finish(victory(1)));assert.equal(s.getItem(runKey(1)),saved);
-  s.put(KEY,{...s.json(KEY),schema:77,more:'future'});
-  const before=[...s.map.entries()];
-  const rollback=new LogBook(s);
-  assert.ok(rollback.newer);assert.ok(rollback.bad.has(1));
-  rollback.prefs.speed=1;rollback.save();rollback.checkpoint(new Game());rollback.finish(victory());
-  rollback.select('surge');rollback.checkpoint(new Game(0,undefined,'surge'));
-  a.checkpoint(new Game());a.save();
-  assert.deepEqual([...s.map.entries()],before);
+test('failed free completion is retryable, successful terminal markers survive failed cleanup',()=>{
+ const disk=new Store(),b=new LogBook(disk),g=victory(b);assert.ok(b.finish(g));
+ const original=disk.getItem(KEY);
+ const bonus=b.freeWatch(0),key=runKey(0,'classic',true);
+ while(bonus.s.mode==='plan')sail(bonus,true);
+ assert.equal(bonus.s.mode,'won');const latest=disk.getItem(key);
+ disk.fail.add(key);assert.equal(b.finish(bonus),false);assert.equal(disk.getItem(key),latest);
+ assert.equal(b.freeRuns.get(0).mode,'won');assert.equal(disk.getItem(KEY),original);
+ disk.fail.clear();disk.noDelete=true;assert.ok(b.finish(bonus));
+ assert.equal(disk.json(key).state.mode,'won');assert.equal(disk.getItem(KEY),original);
+ const reload=new LogBook(disk);assert.equal(reload.freeRuns.has(0),false);
+ const extra=reload.freeWatch(0);assert.equal(extra.s.wave,0);assert.equal(extra.s.seed,bonus.s.seed);
+ assert.equal(extra.s.money,g.s.money);assert.equal(disk.getItem(KEY),original)
 });
 
-test('recover from invalid local data, wrong slots, unwritable storage and partial snapshots',()=>{
-  const s=new Store();
-  s.setItem(KEY,'not-json');s.setItem(runKey(0),'[');s.put(runKey(1),{schema:2,state:new Game(0).s});
-  const b=new LogBook(s);assert.equal(b.total,0);assert.equal(b.runs.size,0);
-  s.put(KEY,{schema:2,selected:'fake',charts:{classic:{stars:[4,-1,'2',null]}},prefs:{muted:'false',speed:20}});
-  const c=new LogBook(s);assert.equal(c.total,0);assert.equal(c.prefs.muted,false);assert.equal(c.prefs.speed,1);
-  const blocked=new LogBook({getItem(){throw Error('private')},setItem(){throw Error('quota')}});
-  blocked.checkpoint(new Game());blocked.save();assert.equal(blocked.writable,false);
-  blocked.select('surge');blocked.select('classic');
-  assert.ok(blocked.runs.has(0));assert.equal(new LogBook(null).writable,false);
-  const g=new Game();g.build(0,'dart');g.start();g.step();
-  for(const data of [null,undefined,{},'',[],{...g.s,id:20},{...g.s,mode:'won'},{...g.s,money:-100},
-    {...g.s,difficulty:'__proto__'},{...g.s,bounty:-1},{...g.s,receipt:{}},{...g.s,rewound:true},
-    {...g.s,enemies:[{...g.s.enemies[0],max:500}]},
-    {...g.s,towers:[{type:'foo'}]},{...g.s,enemies:[{...g.s.enemies[0],lane:-1}]},
-    {...g.s,enemies:[{...g.s.enemies[0],kind:'constructor'}]},
-    {...g.s,enemies:[{...g.s.enemies[0],burn:21,pulse:0}]},
-    {...g.s,next:200},{...g.s,checkpoint:null},{...g.s,life:0}])assert.equal(Game.restore(data),null);
+test('untrusted checkpoint cannot inject a duplicate tower, phantom enemy or illegal rewind',()=>{
+ const g=new Game(8);assert(g.build(1,'dart'));assert(g.build(3,'bomb'));g.start();g.step();
+ for(const damage of [
+  s=>{s.checkpoint.towers[3].uid=s.checkpoint.towers[1].uid},
+  s=>{s.checkpoint.uid=0},s=>{s.enemies[0].id=s.serial+1},s=>{s.enemies[0].phase=3},
+  s=>{s.enemies[0].traces=[{by:1,site:98,end:0,rate:60,left:2,debt:0}]},
+  s=>{s.checkpoint.kills=1},s=>{s.checkpoint.life=1},s=>{s.enemies[0].stun=99999}
+ ]){
+    const copy=clone(g.s);damage(copy);assert.equal(Game.restore(copy),null)
+ }
+ assert.ok(Game.restore(g.s))
 });
 
-test('serialized combat resumes paused, then repeats every outcome across all three campaigns',()=>{
-  let waves=0;
-  for(const [mode,plans] of Object.entries(campaigns))for(const l of levels) {
-    const g=new Game(l.id,undefined,mode);
-    for(const wave of plans[l.id].split('|')) {
-      for(const [action,i,arg] of orders(wave))assert.ok(g[action](i,arg));
-      assert.ok(g.start());
-      for(let n=0;n<151;n++)g.step();
-      const resumed=Game.restore(JSON.parse(JSON.stringify(g.s)),undefined,mode);
-      assert.ok(resumed?.paused);
-      resumed.step();assert.deepEqual(resumed.s,g.s);
-      resumed.paused=false;
-      while(g.s.mode==='sail'){g.step();resumed.step()}
-      assert.deepEqual(resumed.s,g.s);
-      waves++;
-    }
-    assert.equal(g.s.mode,'won');
-  }
-  assert.equal(waves,339);
+test('a Jellypod popped on the exit step produces a reloadable brood',()=>{
+ const g=new Game(8);g.start();g.step();
+ const end=g.level.routes[0].length;
+ const parent=g.spawn('j',0,end-.01);g.s.enemies.pop();g.move(parent);assert.ok(parent.d>end);
+ parent.hp=0;g.resolve(parent);
+ assert.equal(g.s.enemies.at(-3).d,end);assert.ok(Game.restore(g.s))
 });

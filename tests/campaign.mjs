@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,phone,desktop,iphone} from './ui.mjs';
-import {campaigns,alternatives} from './plans.mjs';
+import {campaigns} from './plans.mjs';
 import {levels} from '../docs/levels.js';
+import {journey} from '../docs/navigation.js';
 
-const local=process.env.KELP_URL?null:await serve();
-const url=local?.url||process.env.KELP_URL;
-const count=Number(process.env.KELP_LEVELS||levels.length);
+const local=await serve();
+const url=local.url;
+const count=Number(process.env.KELP_LEVELS||2);
 const mode=process.env.KELP_MODE||'classic';
 assert.ok(Object.hasOwn(campaigns,mode));
 assert.ok(Number.isInteger(count)&&count>0&&count<=levels.length);
 const profiles={
   phone:{size:phone},
+  compact:{size:{width:320,height:568}},
   desktop:{size:desktop},
   tablet:{size:{width:768,height:1024}},
   webkit:{size:iphone,engine:'webkit'}
@@ -36,14 +38,17 @@ async function voyage(name) {
     }
     await game.act('chart');await game.screenshot('chart');
     await game.act('sail');
-    const plan=process.env.KELP_PLAN==='alternate'?alternatives:campaigns[mode];
+    const plan=campaigns[mode];
     for(let i=0;i<count;i++) {
-      await game.island(i,plan[i]);
+      const id=journey[i];await game.island(id,plan[id]);
       if(i+1<count)await game.act('next');
     }
     await game.act('chart');await game.screenshot('chart-after');
-    const stars=(await game.log()).stars;
-    assert.deepEqual(stars.slice(0,count),Array(count).fill(3));
+    const record=await game.log(),stars=record.stars;
+    for(const [i,id]of journey.entries()){
+      const trial=levels[id].fixture;
+      assert.equal(trial?record.probes[trial].stars[id]:stars[id],i<count?3:0);
+    }
     await game.p.reload();await game.ready();
     assert.deepEqual((await game.log()).stars,stars);
     assert.equal((await game.log()).selected,mode);

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {recordedAssets,paintedAssets} from '../docs/media.js';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -36,9 +37,14 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
     .map(f=>join(f.parentPath,f.name).slice(docs.length).replaceAll('\\','/'))
     .filter(path=>!['.nojekyll','sw.js'].includes(path)).sort();
   assert.deepEqual(Object.keys(table),ls);
-  let size=0;
+  let size=0,core=0,audio=0;
   for(const file of ls) {
     const data=await asset(file);size+=data.length;
+    if(!/\.(webp|mp3)$/.test(file))core+=data.length;
+    if(file.endsWith('.mp3')){
+      audio+=data.length;
+      assert.ok(data.length<=1664*1024,'song exceeds 1.625 MiB budget '+file)
+    }
     assert.equal(createHash('sha256').update(data).digest('base64'),table[file],file);
     if(/\.(css|html|js)$/.test(file)) {
       const text=String(data);
@@ -49,5 +55,48 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
       }
     }
   }
-  assert.ok(size<512*1024,'asset budget over 512 KiB');
+  assert.ok(core<600*1024,'code, fonts and icons over 600 KiB');
+  // Preserve the original 13 MiB denominator for four scores, and account
+  // explicitly for each additional unique recording. No unbound media.
+  const songs=ls.filter(p=>p.endsWith('.mp3'));
+  assert.deepEqual(songs,[...recordedAssets].sort());
+  assert.equal(new Set(songs.map(song=>table[song])).size,songs.length);
+  assert.ok(size-audio<6*1024*1024,'game without audio exceeds 6 MiB');
+  assert.ok(size<13*1024*1024+(songs.length-4)*1664*1024,'offline budget exceeded');
+  assert.equal(ls.filter(p=>/^assets\/music[0-3]\.mp3$/.test(p)).length,4);
+  assert.equal(ls.filter(p=>/^assets\/guide\//.test(p)).length,25);
+  const paintings=ls.filter(p=>/^assets\/boards\//.test(p)).sort();
+  assert.deepEqual(paintings,[...paintedAssets].sort());
+  assert.equal(paintings.length,24);
+  for(const file of recordedAssets)assert.ok(ls.includes(file),file);
+  for(const [id,hash] of [
+   [0,'e7fc9a42e6f252473ac703d9b14a1e8b0f29cfbd7f30eecf7b2e6d275aae5223'],
+   [1,'34e8b69ec55c026a478519916a0ebdb7bfb36baa90d55fa55090b125e1bc9b6f'],
+   [2,'bdf47213620878398f7d728395de9f4e2b0b3fcb5aba6f9b22bbb0bf4ec2345c'],
+   [3,'f79ccceece7ba8a4fc3db348e2e952e3a7282e959eddbc546008d6c538b69e78'],
+   [4,'ee3b5c3f6078a94ccbf87fce6b1f9669d9405e64a03f4acb3dcfdb55362084b7'],
+   [5,'52846c29f9f1fc1f7c344ac431f249294bfb91e48d52ac0dad8edf4de59261c2'],
+   [6,'619670d7b43868c5c5e0f171b8d9eaf176a28df9981a6c9b08faec930391aa8c'],
+   [7,'7b62c915b129b8979424f8748c0c40b36df7e95e1fafeab76ef22ac57512c33d'],
+   [8,'5d3b2b4d0f683416c9b6b3818a9deaa1cb6d230efea87d1133b82754ddf146a4'],
+   [9,'773cb80c676e4e3782dc49a800830ebace7d2a00bfccef0d389fe7ded2dbfa1d'],
+   [10,'9c7d206ad69ff0d69fca8d9a3364348787ea32334786a941d9fec4d1cc064f18'],
+   [11,'21a150f826c9bb837c0cb27f26ccdaf7e13692465140de4e6bb547a8d418493c'],
+   [12,'b3bb130f6a221809109fe9f136d5093e6a40fba3ca2bf3a663f0df7f224f851e'],
+   [13,'378ac0c7e7c0f01b24870d54c59382129a88aeb085187d192901320dda1de464'],
+   [14,'dac30221a97cdae34334c4177f75b155b217495ed25d294bd7d54bb2b3f65e70'],
+   [15,'465695c3d224a65064c89fa69f1ae530ca61711746a4bbf587153025604ef43d'],
+   [16,'8124d06bae202c92c0391b71dd72c2ebab15e3eb7773de125c73113fb0db386a'],
+   [17,'4dd9fe1fa8ca9c9fb879b3c9c4ab8f9e2dd5a8b2d80b5bdc800d796e01b2bb3b'],
+   [18,'bc9ee17354ac10dee2515f1ec8ccef9bd60772446dc9326596c9e615e9adf490'],
+   [19,'b6bb68e2a2e5f25b5ca1554fcc65279f4093ce4013d09fa7e4de09a7e6c8b708'],
+   [20,'c2d0d508dcf840dda51622ab3c392203768ddece2ae0e56a6629d4184075d10b'],
+   [21,'f16eb5eb68e6fd7b48decd63a0cb7467b1073fc0a952d09e33b619bf6178e5c4'],
+   [22,'1b978042119a024b824784a3987272fdf2838efd4418444274e07fdcb8e1b44f'],
+   [23,'878fb9a1da0daab68713afca85415c04884ba17831de793b28ef009fe45fe3eb']
+  ]){
+    const bytes=await asset('assets/boards/'+id+'.webp');
+    assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,'reviewed painting '+id)
+  }
+  console.log(core,'bytes of application, fonts and icons,',size,'bytes including sound and art,',audio,'bytes for',songs.length,'recordings');
 });

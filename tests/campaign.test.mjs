@@ -1,141 +1,115 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {levels} from '../docs/levels.js';
-import {Game,invested,rank,stars} from '../docs/game.js';
-import {gear,beasts,LIFE,HZ} from '../docs/catalog.js';
-import {nearest,distance,WIDTH,HEIGHT} from '../docs/routes.js';
-import {scenario,orders} from './scenario.mjs';
-import {routes,alternatives,campaigns} from './plans.mjs';
+import {levels as registry,freeWaves} from '../docs/levels.js';
+// The original line-up has its own exact geometry and balance controls.
+// tests/passages.test.mjs covers the complete chart and every addition.
+const levels=registry.filter(l=>l.id<18);
+import {beasts,types,difficulties} from '../docs/catalog.js';
+import {Game,rank} from '../docs/game.js';
+import {orders,campaigns,trial} from './plans.mjs';
+import {plan,run} from '../tools/bench.mjs';
+import {clone,sail,spend,checkpoint} from './scenario.mjs';
 
-test('eighteen different maps with connected channels and usable build sites',()=>{
-  assert.equal(levels.length,18);
-  assert.equal(new Set(levels.map(l=>JSON.stringify(l.routes.map(r=>r.knots)))).size,18);
-  assert.equal(levels.reduce((n,l)=>n+l.waves.length,0),113);
-  assert.equal(new Set(levels.map(l=>l.name)).size,18);
-  const kinds=new Set();
-  for (const l of levels) {
-    assert.ok(l.waves.length>=5&&l.waves.length<=8);
-    assert.ok(l.region>=0&&l.region<4);
-    if(l.lights) {
-      assert.equal(l.lights.length,l.waves.length);
-      assert.ok(l.lights.every(row=>row.length===2&&row.every(i=>l.pads[i])));
-    }
-    assert.ok(l.routes.length>=1&&l.routes.length<=3);
-    assert.ok(l.pads.length>=5&&l.pads.length<=9);
-    for(const r of l.routes) {
-      assert.deepEqual(r.knots.at(-1),l.routes[0].knots.at(-1));
-      assert.ok(r.length>300);
-      for(let i=1;i<r.samples.length;i++) {
-        const p=r.samples[i];
-        assert.ok(p.x>=0&&p.x<=WIDTH&&p.y>=0&&p.y<=HEIGHT,l.name);
-        assert.ok(distance(r.samples[i-1],p)<=1.001,l.name+' teleports');
-      }
-    }
-    l.pads.forEach((p,i)=>{
-      const d=Math.min(...l.routes.map(r=>nearest(r,p)));
-      assert.ok(d>=42&&d<gear.dart.levels[0].range,l.name+' site '+(i+1)+' nearest current '+d);
-      assert.ok(p.x>=32&&p.y>=32&&p.x<=WIDTH-32&&p.y<=HEIGHT-32);
-      for(const q of l.pads.slice(i+1))assert.ok(distance(p,q)>=74,l.name+' adjacent targets');
-    });
-    for(const w of l.waves) {
-      assert.ok(w.queue.length>0);
-      assert.equal(w.queue[0].tick,0);
-      let prior=-1;
-      for(const e of w.queue) {
-        assert.ok(l.routes[e.lane]&&beasts[e.kind]&&Number.isInteger(e.tick)&&e.tick>=prior);
-        assert.ok(e.tick-prior<5*HZ,l.name+' empty spawn interval');
-        kinds.add(e.kind);prior=e.tick;
-      }
-    }
-  }
-  assert.deepEqual(kinds,new Set(Object.keys(beasts)));
+test('opening, surface, Reef and the provisional deep have authored routes and a bounded seedable encore',()=>{
+ assert.equal(levels.length,18);
+ const expected=[12,12,12,12,12,12,12,12,20,20,20,20,25,25,25,25,25,25];
+ assert.deepEqual(levels.map(l=>l.waves.length),expected);
+ assert.equal(new Set(levels.map(l=>JSON.stringify(l.routes.map(r=>r.knots)))).size,levels.length);
+ assert.equal(new Set(levels.map(l=>JSON.stringify(l.waves.map(w=>w.queue)))).size,levels.length);
+ assert.equal(new Set(levels.flatMap(l=>l.open)).size,15);
+ assert.equal(levels.reduce((v,l)=>v+l.routes.length,0),35);
+ assert.deepEqual(levels.map(l=>l.region),[0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,3,3]);
+ let waves=0;
+ for(const l of levels){
+   assert.equal(new Set(l.open).size,l.open.length);
+   assert.ok(l.open.every(k=>types.includes(k)));
+   assert.ok(l.open.filter(k=>l.pads.some((_,i)=>new Game(l.id).build(i,k))).length===l.open.length);
+   const extras=freeWaves(l.id,9);
+   assert.deepEqual(extras,freeWaves(l.id,9));assert.equal(extras.length,6);
+   const formations=seq=>seq.map(w=>w.queue.map(e=>e.kind+e.lane).join(''));
+   assert.ok([0,1,4,9,32,827,1519,98102].some(s=>formations(freeWaves(l.id,s)).join()!==formations(extras).join()),'seed must vary formation on '+l.name);
+   assert.notDeepEqual(formations(extras),formations(l.waves.slice(-6)));
+   for(const w of [...l.waves,...extras]) {
+     assert.ok(w.name&&w.cue&&w.queue.length&&w.scale>0);
+     assert.deepEqual(w.lanes,[...new Set(w.queue.map(q=>q.lane))].sort());
+     assert.ok(w.queue.every((q,i,a)=>beasts[q.kind]&&l.routes[q.lane]&&Number.isInteger(q.tick)&&q.tick>=0&&(!i||q.tick>=a[i-1].tick)));
+     if(w.queue.some(q=>q.kind==='w'))assert.equal(l.id,17);
+   }
+   waves+=l.waves.length;
+ }
+ assert.equal(waves,326)
 });
-test('any opening tower at any site can defend the first wave',()=>{
-  for(const type of levels[0].open)for(const i of levels[0].pads.keys()) {
-    const g=new Game(0);assert.ok(g.build(i,type));assert.ok(g.start());
-    for(let n=0;g.s.mode==='sail'&&n<60*HZ;n++)g.step();
-    assert.equal(g.s.wave,1);assert.equal(g.s.life,LIFE);
-  }
+test('54 full-health wins from exact legal no-bell orders with repeated watch serialization, plus 108 negative runs',()=>{
+ let wins=0,losses=0;
+ for(const mode of Object.keys(difficulties))for(const l of levels){
+   const name=l.name+' '+mode,queue=orders(l.id,mode);
+   const r=run(l.id,mode,queue,{restore:true,trace:true});
+   assert.ok(r.win,name+' defense failed on wave '+r.n);
+   assert.equal(r.game.s.uses,0,name);assert.equal(r.hp,l.hearts||6,name);
+   assert.ok(r.master>0&&r.master<=l.waves.length-4,name+' mastery runway');
+   assert.ok(r.order.every(w=>w.hp>0&&w.receipt?.balance===w.cash+w.receipt.bounty+w.receipt.award+w.receipt.interest));
+   const s=Game.restore(r.game.s)?.s;assert.ok(s&&s.mode==='won',name+' missing final restore');
+   wins++;
+   for(const q of [[],[['build',0,l.open[0]]]]){
+    const loss=run(l.id,mode,q,{trace:true});
+    assert.equal(loss.win,false,name+' should punish a missing defense');
+    assert.ok(loss.game.s.mode==='lost'&&loss.game.s.life===0);
+    if(q.length)assert.equal(loss.order[0].acts[0][0],'build');
+    const watch=Game.restore(loss.game.s);assert.ok(watch);
+    const cp=clone(watch.s.checkpoint);assert.ok(watch.retry());assert.equal(watch.s.money,cp.money);
+    assert.equal(watch.retry(),false);assert.equal(watch.s.life,cp.life);
+    assert.deepEqual(watch.s.towers,cp.towers);losses++
+   }
+ }
+ assert.equal(wins,54);assert.equal(losses,108)
 });
-
-for(const l of levels) {
-  test(`${l.name} · all difficulties, alternate win, deliberate losses and clean rewinds`,()=>{
-    const i=l.id;
-    for(const [mode,plans] of Object.entries(campaigns)){
-      const script=plans[i],full=l.hearts||LIFE;
-      assert.equal(script.split('|').length,l.waves.length);
-      const a=scenario(i,script,[],true,mode);
-      assert.equal(a.s.mode,'won','perfect route failed on '+mode);
-      assert.equal(a.s.life,full,'perfect route leaked on '+mode);
-      assert.equal(a.s.uses,0,'solution must not rely on frame-perfect peals');
-      assert.equal(a.results.length,l.waves.length);
-      assert.ok(a.results.every(w=>w.ticks<=75*HZ&&w.reserve>=0));
-      assert.equal(a.s.enemies.length,0);
-      const weak=scenario(i,'d1',[],true,mode);
-      assert.equal(weak.s.mode,'lost','a single idle Dart should lose');
-      const none=scenario(i,'',[],true,mode);
-      assert.equal(none.s.mode,'lost','no towers must lose');
-      assert.equal(none.s.wave,0);
-      assert.equal(none.s.life,0);assert.equal(stars(none.s.life),0);
-      const restored=Game.restore(none.s,undefined,mode);
-      assert.ok(restored);
-      assert.ok(restored.retry());assert.equal(restored.retry(),false);
-      assert.deepEqual(restored.s,{...new Game(i,undefined,mode).s,rewound:true});
-      for(const row of script.split('|')) {
-        for(const [op,site,arg] of orders(row))assert.ok(restored[op](site,arg));
-        assert.ok(restored.start());
-        while(restored.s.mode==='sail')restored.step();
-      }
-      assert.deepEqual(restored.s,a.s,'retry must produce the same outcome on '+mode);
-    }
-    const b=scenario(i,alternatives[i]);
-    assert.equal(b.s.mode,'won','alternative route failed');
-    assert.equal(b.s.life,l.hearts||LIFE);
-    assert.notEqual(routes[i].split('|')[0],alternatives[i].split('|')[0]);
-  });
-}
-
-test('the finale supports all six mastered towers for the last two waves',()=>{
-  const g=new Game(17);
-  for(const row of routes[17].split('|')){
-    for(const [op,i,arg] of orders(row))assert.ok(g[op](i,arg));
-    if(g.s.wave>=6){
-      const towers=g.s.towers.filter(Boolean);
-      assert.equal(towers.length,6);
-      assert.deepEqual(new Set(towers.map(t=>t.type)),new Set(Object.keys(gear)));
-      assert.ok(towers.every(t=>rank(t)===4));
-      assert.equal(towers.reduce((a,t)=>a+invested(t),0),2080);
-    }
-    g.start();while(g.s.mode==='sail')g.step();
-  }
-  assert.equal(g.s.mode,'won');
+test('two affordable Harpoon-free Reef clears and the signaled solo Caldera failure',()=>{
+ const a=trial(8),b=run(8,'classic',plan(8,'b2 k1 P4 a6 E9 r5',0),{trace:true});
+ for(const r of [a,b]){
+   assert.ok(r.win);assert.equal(r.hp,6);assert.equal(r.stops,799);
+   assert.equal(r.game.s.uses,0);assert.ok(r.master<=5);
+   assert.ok(r.game.s.towers.every(t=>t?.type!=='dart'));
+   assert.ok(r.order.slice(r.master).filter(w=>w.acts.length).length>=8)
+ }
+ assert.equal(a.cash,373);assert.equal(b.cash,278);
+ assert.deepEqual([a.master,b.master],[5,3]);
+ const first=r=>r.order[0].acts.filter(q=>q[0]==='build').map(q=>q[2]);
+ assert.deepEqual(first(a),['hook','arc']);assert.deepEqual(first(b),['bomb']);
+ const one=run(8,'classic',plan(8,'b4',0),{trace:true,bell:true});
+ assert.equal(one.win,false);assert.equal(one.n,8);
+ assert.equal(one.master,3);assert.equal(one.order.at(-1).rings.length,1);
+ assert.equal(one.game.s.towers.filter(Boolean).length,1);
+ assert.match(one.game.wave.cue,/Mender/);
+ assert.ok(one.game.wave.queue.some(q=>q.kind==='m'));
+ // Spending stops after the first mastery. The scripted plan needs real
+ // decisions later, even if the first crown is already strong.
+ for(const r of [a,b]){
+   const first=r.order.slice(0,r.master).flatMap(w=>w.acts);
+   assert.ok(!run(8,'classic',first).win)
+ }
 });
-
-test('a late boss loss can be saved with three peals, one after each crack',()=>{
-  // Withhold Daybreak. The regular Sunspire needs the extra firing time.
-  const weak=routes[17].replace(' z2','');
-  const unassisted=scenario(17,weak);
-  assert.equal(unassisted.s.mode,'lost');
-  assert.equal(unassisted.s.wave,7);
-  assert.ok(unassisted.s.leaks.includes('w'));
-  const g=Game.restore(unassisted.s);
-  assert.ok(g.retry());
-  assert.equal(g.s.wave,7);
-  for(let i=0;i<g.s.towers.length;i++)if(g.s.towers[i])assert.equal(g.refund(i),invested(g.s.towers[i]));
-  const cracks=[];
-  g.emit=e=>{
-    if(e.kind!=='crack')return;
-    assert.equal(g.s.bell,1);
-    assert.ok(g.s.enemies.some(q=>q.lane===1)&&g.s.enemies.some(q=>q.lane===2));
-    cracks.push(e.phase);
-  };
-  g.start();
-  while(g.s.mode==='sail') {
-    if(g.s.tick>=92&&g.s.bell) {
-      assert.equal(g.ring(),true);assert.equal(g.ring(),false);
-    }
-    g.step();
-  }
-  assert.deepEqual(cracks,[1,2]);assert.equal(g.s.uses,3);
-  assert.equal(g.s.mode,'won');assert.equal(g.s.life,LIFE);
+test('the complete clip watch wins with Tide Ram on Urchin site 3 and seven live roles',()=>{
+ const g=checkpoint(8,20,'classic',plan(8,'b4 k7 D8 P10 r3 S2 u1',0)).game;
+ const events=[];g.emit=e=>events.push(e);
+ assert.equal(g.s.money,42);assert.equal(g.s.towers[2].type,'ram');
+ assert.equal(g.s.towers[0].type,'urchin');assert.equal(g.s.towers[3].type,'bomb');
+ sail(g);
+ assert.deepEqual([g.s.mode,g.s.kills,g.s.life,g.s.receipt.balance],['won',797,4,306]);
+ assert.deepEqual(new Set(events.filter(e=>e.kind==='shot').map(e=>e.type)),new Set(['ram','bomb','urchin','lens','dart','shoal','kelp']));
+ assert.ok(events.filter(e=>e.kind==='surge'&&e.changes.length).length>=10)
+});
+test('campaign checkpoints resume at the same tick on both sides of a turn',()=>{
+ const {game:g}=checkpoint(8,20,'classic',plan(8,'b4 k7 D8 P10 r3 S2 u1',0));
+ assert.ok(g.start());const arms=new Set();let other;
+ for(let i=1;i<=822;i++){
+   g.step();other?.step();
+   if(i%17===0||[300,517,518].includes(i)){
+    const copy=Game.restore(g.s);assert.ok(copy&&copy.paused);
+    assert.deepEqual(copy.s,clone(g.s));copy.step();assert.deepEqual(copy.s,clone(g.s));
+    for(const f of copy.s.flights)arms.add(f.type);
+    if(other)assert.deepEqual(clone(other.s),clone(g.s));
+    other=copy;copy.paused=false
+   }
+ }
+ assert.deepEqual(arms,new Set(['bomb','ram']))
 });

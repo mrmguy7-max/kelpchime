@@ -12,30 +12,37 @@ import assert from 'node:assert/strict';
 import {serve} from './serve.mjs';
 import {launch,contextFor,phone,watchPage} from '../tests/ui.mjs';
 import {hit} from '../tests/controls.mjs';
+import {checkpoint,openWatch,clone} from '../tests/scenario.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const dir=await mkdtemp(join(tmpdir(),'kelpchime-check-'));
 const shell=join(dir,'docs');
 const cases=[
-  ['scope','manifest.webmanifest','"start_url": "./"','"start_url": "/"','package','project-relative identity','start_url must resolve'],
-  ['save identity','storage.js',"'kelpchime.v2.keeper'","'kelpchime.v2.keper'",'storage','stable keys','kelpchime.v2.keper'],
-  ['upgrade price','game.js','s.money-=price;','s.money+=price;','rules','wallet debits','105 !== 5'],
-  ['clock','clock.js','dt*speed*HZ/1000','dt*speed*HZ/2000','rules','real frame cadence','30 !== 60'],
-  ['pause','game.js',"if(this.paused||s.mode!=='sail') return;","if(s.mode!=='sail') return;",'rules','pause freezes combat','tick: 230'],
-  ['balance','catalog.js','hp:10800','hp:999999','campaign','The Last Peal','perfect route failed'],
-  ['skipped final pay','game.js','const award=this.level.stipend;','const award=s.wave+1===this.level.waves.length?0:this.level.stipend;','economy','Drydock pays exactly once over 4 waves','fixed pay missing or duplicated'],
-  ['ordinary hard sale','catalog.js','hp:140,refund:50','hp:140,refund:100','economy','ordinary Tempest sales','ordinary hard sale'],
-  ['wrong boss scale','game.js','*this.rules.hp/100','*(kind==="w"?100:this.rules.hp)/100','rules','all branches respect','10800 !== 12960'],
-  ['cross-branch upgrade','game.js','rank(t)===3&&branch!==branchOf(t)','false','rules','each of twelve specializations','true !== false'],
-  ['tap alignment','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','must hit exactly one site'],
-  ['sound control','main.js',"key==='audio'?'muted':data.key","key==='audio'?'music':data.key",'ui','audio','mute did not persist']
+ ['scope','manifest.webmanifest','"start_url": "./"','"start_url": "/"','package','project-relative identity','start_url must resolve'],
+ ['save identity','storage.js',"'kelpchime.v3.keeper'","'kelpchime.v3.keper'",'storage','stable island and mode keys','kelpchime.v3.keper'],
+ ['upgrade price','game.js','s.money-=price;','s.money+=price;','economy','all 30 masteries','437 !== 337'],
+ ['wave clock','clock.js','dt*speed*HZ/1000','dt*speed*HZ/2000','rules','fixed step','165 !== 330'],
+ ['manual pause','game.js',"if(this.paused||s.mode!=='sail') return;","if(s.mode!=='sail') return;",'rules','manual and system pause','tick: 2'],
+ ['skipped final pay','game.js','const award=this.level.stipend;','const award=s.wave+1===this.level.waves.length?0:this.level.stipend;','economy','Drydock twelve fixed','68 !== 126'],
+ ['ordinary hard sale','catalog.js','hp:140,refund:50','hp:140,refund:100','economy','all 30 masteries','45 !== 22'],
+ ['wrong boss scale','game.js','*this.rules.hp/100','*(kind==="w"?100:this.rules.hp)/100','rules','regular health and both phases','10800 !== 12960'],
+ ['cross-branch upgrade','game.js','rank(t)===3&&branch!==branchOf(t)','false','economy','all 30 masteries','true !== false'],
+ ['failed keeper cleanup','storage.js','if(!this.save(s))return false;','this.save(s);','custody','failed and silently discarded keeper','true !== false'],
+ ['Freeplay countdown','clock.js',"s.mode==='plan'&&!s.free&&s.wave>0","s.mode==='plan'&&s.wave>0",'rules','only an eligible intermission','true !== false'],
+ ['fixed side outlet','rig.js','return Math.atan2(point.y-p.y,point.x-p.x)','return point.x<p.x?Math.PI:0','motion','continuous projection','distance(anchor,pose.tip)'],
+ ['shove cap','tactics.js','maxShove(e.kind)-e.pushed','maxShove(e.kind)','rules','shared shove budget','46 !== 14'],
+ ['multiple Deepwell marks','tactics.js','m.by===t.uid||m.site===index','m.by===t.uid','specialties','Deepwell cannot stack','11 !== 1'],
+ ['touch registration','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','must hit exactly one site'],
+ ['sound control','main.js',"key==='audio'?'muted':data.key","key==='audio'?'music':data.key",'ui','audio','mute did not persist'],
+ ['touch through cancellation','main.js','consumeRelease&&e.detail','false&&e.detail','ui','cancel','canceled countdown launched']
 ];
 const controls=[
-  ['display copy','catalog.js','The strongest slow wins.','Only the strongest slow applies.','campaign','The Last Peal'],
-  ['equivalent payout','game.js','s.money+=award+interest;','s.money+=interest+award;','economy','Drydock pays exactly once over 4 waves'],
-  ['manifest whitespace','manifest.webmanifest','"scope": "./"','"scope":  "./"','package','project-relative identity'],
-  ['palette','style.css','#fa8252','#fa8650','ui','aim'],
-  ['comment','main.js','function applyPrefs() {','// Apply preferences\nfunction applyPrefs() {','ui','audio']
+ ['display copy','catalog.js','The strongest slow wins.','Only the strongest slow applies.','campaign','two affordable Harpoon-free'],
+ ['equivalent payout','game.js','s.money+=award+interest;','s.money+=interest+award;','economy','Drydock twelve fixed'],
+ ['manifest whitespace','manifest.webmanifest','"scope": "./"','"scope":  "./"','package','project-relative identity'],
+ ['palette','style.css','#fa8252','#fa8650','ui','aim'],
+ ['comment','main.js','function applyPrefs() {','// Apply preferences\nfunction applyPrefs() {','ui','audio'],
+ ['identical delay','clock.js','delay=3000','delay=3*1000','ui','cancel']
 ];
 let browser;
 async function probe(file,task) {
@@ -52,7 +59,15 @@ async function probe(file,task) {
     const t=await watchPage(ctx,url,'probe');
     await t.offlineReady();
     if(task==='aim') {
-      await t.act('go');await hit(t,0,2);
+      await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});await hit(t,0,2);
+    }else if(task==='cancel'){
+      const {game}=checkpoint(0,1);game.start();
+      let prior;
+      while(game.s.mode==='sail'){prior=clone(game.s);game.step()}
+      await openWatch(t,prior,{autoNext:true});await t.act('resume');
+      await t.act('stopAuto');await t.p.waitForTimeout(320);
+      assert.equal((await t.state()).mode,'plan','canceled countdown launched');
+      assert.equal(await t.button('start').count(),1,'no launch button after cancellation')
     }else {
       await t.act('audio');assert.equal((await t.log()).prefs.muted,true,'mute did not persist');
     }
@@ -79,8 +94,11 @@ async function run(row,benign) {
 }
 try {
   for(const item of ['docs','tests','tools','package.json'])await cp(join(root,item),join(dir,item),{recursive:true});
-  for(const c of controls)await run(c,true);
-  for(const s of cases)await run(s,false);
+  const failures=[];
+  for(const group of [controls,cases])for(const row of group) {
+    try{await run(row,group===controls)}catch(e){failures.push([row[0],e.message.slice(0,520)])}
+  }
+  assert.deepEqual(failures,[],'every mutation needs its intended diagnostic');
   console.log(cases.length,'targeted defects detected,',controls.length,'benign controls passed');
 } finally {
   await browser?.close();

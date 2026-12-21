@@ -1,44 +1,74 @@
-// The same player actions drive both deterministic simulations and real button tests.
-// d/b/k/p/a/e build Dart/Mortar/Kelp/Prism/Arc/Ember, + upgrades, x/y
-// specialize, z masters the chosen branch, - sells,
-// f/s/h choose First/Strong/Hunt. Pad numbers are one-based in this file and in the UI.
+// A legal checkpoint reached through public game commands. Focused browser
+// tests seed this *before* opening the UI. The clean campaign test never does.
 import {Game} from '../docs/game.js';
-
-export function orders(text='') {
-  return text.split(' ').filter(Boolean).map(token=>{
-    const m=token.match(/^([dbkpae+xyzfsh-])(\d+)$/);
-    if(!m) throw new Error('Unrecognized instruction '+token);
-    const [,key,pad]=m,i=Number(pad)-1;
-    if('dbkpae'.includes(key)) return ['build',i,{d:'dart',b:'bomb',k:'kelp',p:'lens',a:'arc',e:'ember'}[key]];
-    if(key==='-') return ['sell',i];
-    if('fsh'.includes(key)) return ['aim',i,{f:'First',s:'Strong',h:'Hunt'}[key]];
-    return ['upgrade',i,key==='z'?undefined:key==='y'?1:0];
-  });
+import {levels} from '../docs/levels.js';
+import {orders} from './plans.mjs';
+import assert from 'node:assert/strict';
+import {KEY,runKey} from '../docs/storage.js';
+export const clone=o=>JSON.parse(JSON.stringify(o));
+export function spend(g,queue) {
+ const acted=[];
+ while(queue.length){
+  const [f,i,k]=queue[0];
+  if(!g[f](i,k))break;
+  acted.push(queue.shift())
+ }
+ return acted
 }
-export function scenario(id,script='',rings=[],strict=true,difficulty='classic') {
-  const steps=script.split('|'), results=[];
-  const game=new Game(id,undefined,difficulty);
-  const s=game.s;
-  while(s.mode==='plan') {
-    const start=s.money;
-    for(const [action,i,arg] of orders(steps[s.wave])) {
-      if(!game[action](i,arg)&&strict) throw new Error(`Island ${id+1} wave ${s.wave+1}, ${s.money} shells left, cannot ${action} ${i+1} ${arg}`);
-    }
-    const reserve=s.money;
-    const peals=rings[s.wave]||[];
-    const n=s.wave;
-    game.start();
-    let ticks=0,pressure=1;
-    while(s.mode==='sail') {
-      if(peals.includes(ticks)) {
-        if(!game.ring()&&strict) throw Error('Bell unavailable at tick '+ticks);
-      }
-      game.step();
-      if(++ticks>4200) throw new Error('Wave timeout');
-      for(const e of s.enemies) pressure=Math.min(pressure,game.left(e)/game.level.routes[e.lane].length);
-    }
-    results.push({n,start,reserve,ticks,pressure,life:s.life,leaks:s.leaks.join(''),
-      receipt:s.receipt,money:s.money,kills:s.kills});
-  }
-  return {results,s};
+export function sail(g,ring=false){
+ assert(g.start());
+ while(g.s.mode==='sail'){
+  if(ring&&g.s.bell&&g.s.enemies.some(e=>g.left(e)<(e.kind==='w'?150:62)))g.ring();
+  g.step();if(g.s.tick>7200)throw Error('Watch stalled')
+ }
+ return g.s
+}
+export function checkpoint(id,wave,mode='classic',sequence=null,buy=true){
+ const q=sequence||orders(id,mode);
+ const game=new Game(id,undefined,mode);game.s.runId='qa-'+id+'-'+mode;
+ for(let i=1;i<wave;i++){
+   spend(game,q);sail(game);
+   assert.equal(game.s.mode,'plan','lost before snapshot at '+id+' wave '+i)
+ }
+ if(buy)spend(game,q);
+ assert.equal(game.s.wave+1,wave);assert.ok(Game.restore(game.s));
+ return {game,state:clone(game.s),queue:q}
+}
+export async function loadWatch(t,state,prefs={},wins={}){
+ const {id,difficulty:mode,free}=state;
+ const stars=levels.map((l,i)=>l.ordinal<levels[id].ordinal||wins[i]?3:0);
+ const keeper={schema:3,selected:mode,charts:{[mode]:{stars,last:id,wins,passage:{version:1,through:null}}},prefs:{muted:true,...prefs}};
+ await t.p.evaluate(({keeper,KEY,key,state})=>{
+   localStorage.setItem(KEY,JSON.stringify(keeper));
+   localStorage.setItem(key,JSON.stringify({schema:3,state}))
+ },{keeper,KEY,key:runKey(id,mode,free),state});
+ await t.p.reload();await t.ready();await t.offlineReady()
+}
+export async function openWatch(t,state,prefs={},wins={}){
+ await loadWatch(t,state,prefs,wins);
+ if(state.free){
+  await t.act('chart');await t.act('island','[data-id="'+state.id+'"]');await t.act('free')
+ }else await t.act('go');
+ await t.p.locator('#seabed').waitFor({state:'hidden'});
+ assert.equal(await t.p.locator('#hud h2').innerText(),levels[state.id].name);
+ assert.deepEqual(await t.state(state.id,state.difficulty,state.free),state);
+}
+
+// JS engines may differ by an ulp in Math.hypot. Only ephemeral flight
+// coordinates and patrol coordinates get tolerance, never distances, tick,
+// damage, inventory, upgrades, HP, identity, payout or count.
+export function sameState(actual,expected,path='watch'){
+ if(actual===expected)return;
+ const point=/\.(?:flights\.\d+\.(?:start|end)|towers\.\d+\.patrol\.(?:pos|base))\.(?:x|y)$/.test(path);
+ if(point&&Number.isFinite(actual)&&Number.isFinite(expected)){
+   assert.ok(Math.abs(actual-expected)<1e-10,path+' projection differs ('+actual+', '+expected+')');
+   return
+ }
+ if(actual&&expected&&typeof actual==='object'&&typeof expected==='object'){
+   assert.equal(Array.isArray(actual),Array.isArray(expected),path);
+   assert.deepEqual(Object.keys(actual).sort(),Object.keys(expected).sort(),path);
+   for(const k of Object.keys(actual))sameState(actual[k],expected[k],path+'.'+k);
+   return
+ }
+ assert.equal(actual,expected,path)
 }

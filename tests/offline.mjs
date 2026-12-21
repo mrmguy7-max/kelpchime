@@ -4,15 +4,16 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {chromium} from 'playwright';
+import {chromium,webkit} from 'playwright';
 import {serve} from '../tools/serve.mjs';
+import {recordedAssets} from '../docs/media.js';
 import {phone,iphone,launchOptions,launch,options,contextFor,watchPage} from './ui.mjs';
 
 const temp=await mkdtemp(join(tmpdir(),'kelpchime-pwa-'));
 const root=fileURLToPath(new URL('../',import.meta.url));
 const shipped=join(root,'docs');
 const dir=join(temp,'docs');
-const run=process.env.KELP_URL;
+const run=null; // Never point the fault-injection cases at a remote copy.
 const selected=process.argv.slice(2);
 const wanted=name=>selected.length===0||selected.includes(name);
 const status=p=>p.evaluate(()=>window.harbor.status());
@@ -25,7 +26,7 @@ async function firstWatch(t){
   await t.site(2);await t.act('build');await t.speed(2);await t.act('start');
   await t.p.waitForTimeout(630);await t.act('pause');
   const saved={prefs:(await t.log()).prefs,run:await t.state()};
-  assert.ok(saved.run.tick>0);assert.equal(saved.run.money,55);
+  assert.ok(saved.run.tick>0);assert.equal(saved.run.money,95);
   assert.equal(saved.prefs.muted,true);assert.equal(saved.prefs.reduced,true);assert.equal(saved.prefs.speed,2);
   t.noErrors();return saved;
 }
@@ -39,9 +40,11 @@ async function verifyWatch(t,saved) {
   t.noErrors();
 }
 
-async function cold(url) {
-  const profile=join(temp,'cold-profile');
-  const launchProfile=()=>chromium.launchPersistentContext(profile,{...launchOptions,...options(phone)});
+async function cold(url,coldServer,engine='chromium') {
+  const profile=join(temp,'cold-profile-'+engine);
+  const launchProfile=()=>engine==='webkit'
+    ?webkit.launchPersistentContext(profile,{executablePath:webkit.executablePath(),...options(iphone)})
+    :chromium.launchPersistentContext(profile,{...launchOptions,...options(phone)});
   let ctx=await launchProfile();
   let saved;
   try {
@@ -60,24 +63,47 @@ async function cold(url) {
     assert.equal(sw.cache,'kelpchime-shell@'+url+'#'+release);
     assert.deepEqual(sw.keys.sort(),Object.keys(table).map(path=>url+path).sort());
     console.log('Verified',sw.keys.length,'offline files in',sw.cache);
-    // Drop only this disposable profile’s HTTP cache. Service worker storage stays.
-    const cdp=await ctx.newCDPSession(p);
-    await cdp.send('Network.clearBrowserCache');await cdp.detach();
+    // Chromium permits explicitly clearing just its HTTP cache here. WebKit
+    // uses the stopped origin, no-store headers and fresh bookmark request.
+    if(engine==='chromium'){
+      const cdp=await ctx.newCDPSession(p);
+      await cdp.send('Network.clearBrowserCache');await cdp.detach()
+    }
   } finally {await ctx.close()}
+  // Stop the origin too. Some headless processes still advertise a network
+  // interface with context.setOffline(true), so use an independent negative
+  // control: an uncached request to our own server must be impossible.
+  coldServer.closeAllConnections();
+  await new Promise(ok=>coldServer.close(ok));
+  await assert.rejects(fetch(url+'offline-negative-control'));
   // New browser process. There has been precisely one online app navigation.
   ctx=await launchProfile();
   try {
     await ctx.setOffline(true);
     const t=await watchPage(ctx,url,'pwa-restarted');
-    assert.equal(await t.p.evaluate(()=>navigator.onLine),false);
+    console.log('Offline cold origin stopped. Browser online hint',await t.p.evaluate(()=>navigator.onLine));
     await verifyWatch(t,saved);
     await t.act('guide');await t.act('chapter','[data-id="2"]');
     assert.equal(await t.panel('guide').locator('article').count(),10);
+    await t.panel('guide').locator('article img').first().evaluate(img=>img.decode());
     await t.screenshot('offline-guide');
+    await t.act('chapter','[data-id="1"]');
+    assert.equal(await t.panel('guide').locator('article').count(),15);
+    const proof=await t.p.evaluate(async(files)=>{
+      const images=Array.from(document.querySelectorAll('dialog article img'));
+      for(const img of images){img.loading='eager';await img.decode()}
+      const tracks=[];
+      for(const file of files){
+        const r=await fetch(file);
+        tracks.push(r.ok&&(await r.arrayBuffer()).byteLength>1e6)
+      }
+      return [images.filter(i=>i.naturalWidth).length,...tracks]
+    },recordedAssets);
+    assert.deepEqual(proof,[15,...recordedAssets.map(()=>true)]);
     await t.p.reload();await t.ready();await t.offlineReady();
     await t.p.goto(url+'?from=bookmark');await t.ready();await t.offlineReady();
     t.noErrors();
-    console.log('Full Chromium restart offline after one load · saved combat, settings, guide, reload and bookmark passed');
+    console.log(engine,'full restart offline after one load · saved combat, settings, guide, reload and bookmark passed');
   } finally {await ctx.close()}
 }
 
@@ -254,7 +280,14 @@ try {
     local=await serve(0,dir,'/another/path/kelpchime/');
   }
   const url=run||local.url;
-  if(wanted('cold'))await cold(url);
+  if(wanted('cold')){
+    const isolated=await serve(0,dir,'/isolated/kelpchime/');
+    try{await cold(isolated.url,isolated.server)}finally{isolated.server.close()}
+  }
+  if(wanted('webkit-cold')){
+    const isolated=await serve(0,dir,'/isolated/kelpchime/');
+    try{await cold(isolated.url,isolated.server,'webkit')}finally{isolated.server.close()}
+  }
   if(wanted('webkit'))await reopen(url,'webkit');
   if(wanted('prompts'))await prompts(url);
   if(!run&&wanted('delayed'))await delayedInstall();
