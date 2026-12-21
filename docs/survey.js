@@ -1,13 +1,11 @@
-// A deliberately diagrammatic nautical survey for independent tests
-// while paintings are being made. Draw only the actual pads, channels,
-// gates and distinct goals. Never pair an unrelated painting to a course.
+// Draw actual routes and goals for test islands without a painting.
 import {WIDTH,HEIGHT} from './routes.js';
 import {palettes,sea} from './terrain.js';
-import {brush,tau,grain} from './ink.js';
+import {brush,tau,grain,raster} from './ink.js';
 
 export function survey(level){
  const w=WIDTH,h=level.height||HEIGHT;
- const layer=document.createElement('canvas');
+ const layer=raster();
  layer.width=w*2;layer.height=h*2;
  const ctx=layer.getContext('2d'),p=palettes[level.region]||palettes[0];
  ctx.scale(2,2);ctx.lineCap='round';ctx.lineJoin='round';

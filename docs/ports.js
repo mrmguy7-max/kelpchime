@@ -1,6 +1,5 @@
-// Board-specific perspective, in logical coordinates at the immutable
-// terminal. Shore/Surface use these same transforms at export and at play.
-// Reef and Abyss use authored landmarks in their finished paintings.
+// Shore and Surface share export transforms. Reef and Abyss use painted landmarks.
+import {raster} from './ink.js';
 export function portFor(level,lane){
  const end=level.routes[lane].samples.at(-1),{id,region}=level;
  let family,x=end.x,y=end.y,sx=1,sy=1,trim=false;
@@ -77,9 +76,7 @@ export function gatesFor(level){
  }
  return gates
 }
-// Bake one small foreground per physical bell at device resolution.
- // Rasterize the faces independently. A reflected side wall winds in the
- // opposite direction and can punch a hole in a combined nonzero path.
+// Bake faces separately so reflected walls cannot cancel each other.
 export function liftPorts(base,gates){
  if(!gates.length)return;
  const m=base.getContext('2d').getTransform();
@@ -90,7 +87,7 @@ export function liftPorts(base,gates){
    const w=Math.min(base.width-left,Math.ceil(m.a*(84*p.sx+outer))+2);
    const h=Math.min(base.height-top,Math.ceil(m.d*(outer?74:58*p.sy))+2);
    if(w<=0||h<=0)continue;
-   const face=p.face||document.createElement('canvas');
+   const face=p.face||raster();
    face.width=w;face.height=h;
    const g=face.getContext('2d');
    g.setTransform(m.a,0,0,m.d,m.e-left,m.f-top);

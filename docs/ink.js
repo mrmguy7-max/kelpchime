@@ -57,11 +57,17 @@ export function brush(ctx) {
   const tools={path,oval,line,poly,rect,grad,glow,at};
   brushes.set(ctx,tools);return tools;
 }
-// A small, stable texture tile keeps large flat areas tactile without per-frame noise.
 let flecks;
+export let epoch=0;
+export function raster(){
+ const c=document.createElement('canvas'),id=epoch;
+ c.addEventListener('contextlost',()=>{if(epoch===id)raster.lost?.()});
+ return c
+}
+export function resetRasters(){flecks=null;epoch++}
 export function grain(ctx,w,h,alpha=.085) {
   if(!flecks) {
-    flecks=document.createElement('canvas');flecks.width=flecks.height=153;
+    flecks=raster();flecks.width=flecks.height=153;
     const f=flecks.getContext('2d'),b=f.createImageData(153,153),rnd=rng(941);
     for(let i=0;i<b.data.length;i+=4) {
       const v=rnd()>.5?255:0;

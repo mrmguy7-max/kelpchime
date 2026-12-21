@@ -2,6 +2,8 @@ import {levels} from './levels.js';
 import {gear,beasts,regions,difficulties} from './catalog.js';
 import {Game,rank,aims,titleOf,invested} from './game.js';
 import {WaveClock,NextWave,sailing,editing,quote,confirm} from './clock.js';
+import {raster,resetRasters} from './ink.js';
+import {resetArt} from './artwork.js';
 import {Board,preview} from './board.js';
 import {plot} from './chart.js';
 import {chapters,stop,preceding,following,finaleId} from './navigation.js';
@@ -62,8 +64,14 @@ function stopNext(render=true){
 }
 board.onRelease=e=>audio.event(e);
 board.onLoading=waiting=>{
-  $('seabed').hidden=!waiting;
-  if(!waiting)clock.reset();
+  if(!waiting){
+    clock.reset();decorate(document);
+    if(picker&&!picker.root.isConnected)decorate(picker.root);
+    if(stack.at(-1)==='failedArt'){
+      stack.pop();if(stack.length)panelBody();else closePanels()
+    }
+  }
+  $('seabed').hidden=!waiting
 };
 board.onError=()=>{if(game&&!stack.includes('failedArt'))openPanel('failedArt')};
 audio.onError=()=>notice('Music unavailable. Sound effects still work. Toggle music to retry.');
@@ -431,7 +439,7 @@ function panelBody(keepScroll=false) {
   const before=sheet.contains(document.activeElement)?document.activeElement.dataset:{};
   const html={
     report:()=>report(game,book,acknowledged),
-    failedArt:()=>topOfSheet('Artwork unavailable','Chart download',null)+'<section class="inset stack"><p>Check your connection and retry. Your game is paused.</p><button class="primary" data-do="retryArt">Retry artwork</button>'+minor('home','home','Main menu')+'</section>',
+    failedArt:()=>topOfSheet('Artwork unavailable','Game paused',null)+'<section class="inset stack"><p>Retry to redraw the island and towers.</p><button class="primary" data-do="retryArt">Retry artwork</button>'+minor('home','home','Main menu')+'</section>',
     pause:()=>pauseView(game,book),
     difficulty:()=>difficultyView(book),
     guide:()=>guideView(chapter,book.difficulty),
@@ -490,7 +498,7 @@ function handle(key,data) {
       }
       break;
     case 'retryArt':
-      closePanels();board.bind(game);renderWatch();if(s.mode==='sail')pause();break;
+      stale=true;recover();break;
     case 'replay':embark(s.id,true,s.free);break;
     case 'retry':if(game.retry()) {
       closePanels();book.checkpoint(game);board.bind(game);choose();
@@ -715,19 +723,43 @@ window.addEventListener('keydown',e=>{
     if(type) {handle('pick',{type});$('commands').querySelector('button[aria-pressed="true"]')?.focus()}
   }
 });
+let stale=false;
 function movedAway() {
-  stopNext();clock.suspend();audio.hush();
+  stale=true;stopNext();clock.suspend();audio.hush();
   if(game) {
     book.checkpoint(game);
     if(!sheet.open&&game.s.mode==='sail')pause();
   }
 }
+function recover(){
+  clock.suspend();
+  if(!stale||document.hidden)return;
+  stale=false;resetArt();resetRasters();
+  delete $('poster').dataset.painted;
+  if(game)board.bind(game);
+  else{
+    decorate(sheet);
+    if(screen==='home')poster($('poster'));
+    else resize()
+  }
+}
+raster.lost=()=>{
+  if(stale||stack.includes('failedArt'))return;
+  movedAway();requestAnimationFrame(recover)
+};
+document.addEventListener('contextlost',raster.lost,true);
+document.addEventListener('contextrestored',()=>{
+  if(stale)return;
+  if(game&&board.bg){board.draw(0);decorate(document)}
+  else{stale=true;requestAnimationFrame(recover)}
+},true);
 window.addEventListener('pagehide',movedAway);
 document.addEventListener('freeze',movedAway);
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)movedAway();else clock.suspend();
+  if(document.hidden)movedAway();else recover()
 });
-window.addEventListener('pageshow',()=>clock.suspend());
+document.addEventListener('resume',recover);
+window.addEventListener('pageshow',recover);
 window.addEventListener('harborchange',()=>{
   if(stack.at(-1)==='install')panelBody(true);
   if(screen==='home')homeButtons();
@@ -746,6 +778,7 @@ window.addEventListener('resize',resize);
 function animate(now) {
   requestAnimationFrame(animate);
   if(screen!=='battle'||!game||document.hidden||sheet.open||!board.bg)return;
+  if(board.ctx.isContextLost?.())return raster.lost();
   const was=nextWave.countdown;
   if(nextWave.update(game,prefs,!!sel.sell,now))start();
   else if(was!==nextWave.countdown){

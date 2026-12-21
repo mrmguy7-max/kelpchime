@@ -1,5 +1,5 @@
-// Presentation for the private Lace Reef branch review. All contact points
-// and atlas anchors are expressed in the original 3-D model's units.
+// Contacts and atlas anchors use the original 3D model units.
+import {raster} from './ink.js';
 import {ramKit} from './ramkit.js';
 const atlas=globalThis.KELP_CRAFT||ramKit;
 export const equipped=!!globalThis.KELP_CRAFT;
@@ -50,9 +50,7 @@ export function socketRack(pose,grade,targets=[]){
  }
  return {parts,from}
 }
-// Allocate exactly one backing canvas per active part. The cache lives
-// with a real tower or preview and is released with it. Drawing a stable
-// pose never samples the full source again.
+// Each head owns one tile per active part. Reuse until the pose changes.
 const saved=new WeakMap();
 function cache(head){
  let c=saved.get(head);
@@ -68,7 +66,7 @@ function stamp(c,art,tiles,id,key,i,dx=0,dy=0){
  const width=scale===2?box[7]:w,height=scale===2?box[8]:h;
  let t=tiles[id];
  if(!t||t.tile.width<width||t.tile.height<height){
-    const tile=document.createElement('canvas');
+    const tile=raster();
     tile.width=Math.ceil(Math.max(width,t?.tile.width||0)/32)*32;
     tile.height=Math.ceil(Math.max(height,t?.tile.height||0)/32)*32;
     const g=tile.getContext('2d',{alpha:true,willReadFrequently:true});

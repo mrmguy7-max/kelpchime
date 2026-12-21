@@ -1,4 +1,4 @@
-import {brush,sparkle,tau,grain} from './ink.js';
+import {brush,sparkle,tau,grain,raster} from './ink.js';
 import {paintWorks} from './mechanisms.js';
 import {project,swivel} from './rig.js';
 import {artwork,actors,filtered} from './artwork.js';
@@ -302,14 +302,11 @@ function rotor(ctx,t,foot,head,still){
  })
 }
 
-// Each painted housing and its branch fittings stay in their own local
-// frame. Rasterize once at tower-atlas resolution. Keep the small cache
-// bounded even when browsing the guide or repeatedly refitting on one pad.
-const metalCache=new Map();
+// Cache housings at atlas resolution for this set of images only.
 const tile={x:96,y:164,u:1};
 const W=204,H=200,res=1.5;
 function plate(t,region,part) {
- const src=document.createElement('canvas');src.width=W*res;src.height=H*res;
+ const src=raster();src.width=W*res;src.height=H*res;
  const g=src.getContext('2d');g.scale(res,res);g.lineCap=g.lineJoin='round';
  if(part===0)rigging(g,t,tile,false);
  else{
@@ -328,6 +325,7 @@ function plate(t,region,part) {
  return {image:src,frame:[0,0,src.width,src.height]}
 }
 function cast(t,region){
+ const metalCache=artwork().plates;
  const key=t.type+'-'+t.grade+'-'+region;
  let value=metalCache.get(key);
  if(value)metalCache.delete(key);
@@ -343,14 +341,12 @@ function imprint(ctx,foot,src){
  ctx.drawImage(q.image,...q.frame,foot.x-tile.x*foot.u,foot.y-tile.y*foot.u,W*foot.u,H*foot.u)
 }
 
-// Give each mounted mechanism a small, reusable backing tile. Repeated
-// draws at the same heading need no new sample of the large source image.
-// The holder is a WeakMap key, so selling or restarting drops its cache.
+// Each new head gets a fresh tile, including after a redraw.
 const deckTiles=new WeakMap();
 function assembly(head,image,i,cols,w,h){
  let tile=deckTiles.get(head);
  if(!tile){
-   const frame=document.createElement('canvas');
+   const frame=raster();
    frame.width=w;frame.height=h;
    const g=frame.getContext('2d',{alpha:true,willReadFrequently:true});
    g.globalCompositeOperation='copy';
