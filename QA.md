@@ -12,6 +12,7 @@ Use Node 24 in CI. Install development dependencies with `npm ci --ignore-script
 | `npm run test:balance` | A reproducible win on every island at each difficulty, deliberate failures, mastery timing and exact settlement |
 | `npm run test:forks` | Matched branches and the effect of taking away a post or its last upgrade |
 | `npm run test:all-states` | Seeded Freeplay continuations on actual campaign-winning boards. Examine individual failures and alternative formations |
+| `node tests/tower-picker.mjs` | Native swipes across a wave clear, Auto-start and edit holds, full and restricted rosters, keys, no-drag controls and offline purchases |
 | `npm run test:browser` | Real taps, pause and return, loss, retry, victory, settings, keyboard focus and page errors |
 | `npm run test:expansion -- compact landscape keys modes ferry finale` | All 30 masteries, two supports, keyboard purchases, isolated modes, refit versus ordinary sales, and a reload while The Soundless is present |
 | `npm run test:drydock` | Final receipt on both sides of a reload and storage failure. Require 68 opening shells plus zero bounty and 58 clear for exactly 126 |

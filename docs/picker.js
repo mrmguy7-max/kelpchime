@@ -1,0 +1,82 @@
+import {gear} from './catalog.js';
+import {coin,icon,sprite} from './icons.js';
+
+export const hotkeys='1234567890QWERT';
+const brief={buoy:'Buoy',urchin:'Urchin',shoal:'Shoal',loom:'Loom',kiln:'Kiln',ram:'Ram'};
+
+// Browsing and focus never select a tower or hold a wave.
+export function towerPicker(open){
+  const root=document.createElement('div');
+  root.className='kit';
+  const arrow=(dir,label)=>`<button class="browse" type="button" data-do="browse" data-id="${dir}"
+    aria-label="Show ${label} towers" title="Show ${label} towers">${icon('chevron')}</button>`;
+  const choices=open.map((type,i)=>{
+    const k=gear[type],hot=hotkeys[i];
+    return `<button class="pick" type="button" style="--tone:${k.color}" data-do="pick" data-type="${type}"
+      aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
+      ${sprite(type)}<span class="tier"><b>${brief[type]||k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span>
+      <span class="sr"> shells${brief[type]?' · '+k.name:''} · ${i+1} of ${open.length}</span>
+      <span class="hotkey" aria-hidden="true">${hot}</span></button>`
+  }).join('');
+  root.innerHTML=arrow(-1,'previous')+`<div class="towerStrip" role="group" aria-label="Available towers">${choices}</div>`+arrow(1,'next');
+  const [back,strip,next]=root.children,cards=[...strip.children];
+  let anchor=0,step,visible,width;
+  function position(){
+    if(root.clientWidth!==width)return;
+    const total=strip.scrollWidth,w=strip.clientWidth;
+    if(total<=w)return;
+    const x=Math.max(0,Math.min(total-w,strip.scrollLeft)),end=x+w>=total-1;
+    // Remember the card (or far end) across rotations and workshop visits.
+    anchor=end?open.length:x/step;
+    back.setAttribute('aria-disabled',x<1);
+    next.setAttribute('aria-disabled',end);
+    root.style.setProperty('--fade',end?'left':'right');
+    root.style.setProperty('--from',x/total*100+'%');
+    root.style.setProperty('--to',(x+w)/total*100+'%')
+  }
+  function layout(mount=false){
+    if(!root.isConnected||!mount&&width===root.clientWidth)return;
+    width=root.clientWidth;
+    root.classList.toggle('narrow',width<280);
+    if(!root.classList.toggle('scrollable',open.length>4&&width<open.length*77-5))return;
+    // Allow a sliver of the next card, or fit two whole cards in landscape.
+    const space=strip.clientWidth+(width<280?5:-16);
+    visible=Math.max(2,Math.floor(space/74));
+    step=Math.floor(space/visible);
+    root.style.setProperty('--card',step-5+'px');
+    strip.scrollLeft=anchor*step;position();
+    if(strip.contains(document.activeElement))reveal(document.activeElement.dataset.type)
+  }
+  function browse(dir){
+    if((dir<0?back:next).getAttribute('aria-disabled')==='true')return;
+    const start=dir<0?Math.ceil(strip.scrollLeft/step):Math.floor(strip.scrollLeft/step);
+    strip.scrollLeft=(start+dir*visible)*step;
+    position()
+  }
+  function reveal(type){
+    const card=cards[open.indexOf(type)];
+    if(!card||!root.classList.contains('scrollable'))return;
+    const left=card.offsetLeft-strip.scrollLeft;
+    if(left<0||left+card.offsetWidth>strip.clientWidth)strip.scrollLeft=card.offsetLeft;
+    position()
+  }
+  strip.addEventListener('scroll',position,{passive:true});
+  strip.addEventListener('focusin',e=>{
+    if(e.target.matches(':focus-visible'))reveal(e.target.dataset.type)
+  });
+  strip.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const i=cards.indexOf(e.target);
+    const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:cards.length-1}[e.key];
+    if(index===undefined)return;
+    e.preventDefault();
+    cards[index]?.focus({preventScroll:true})
+  });
+  function update(type,money){
+    for(const card of cards){
+      card.setAttribute('aria-pressed',String(card.dataset.type===type));
+      card.classList.toggle('dim',gear[card.dataset.type].cost>money)
+    }
+  }
+  return {root,layout,browse,reveal,update}
+}

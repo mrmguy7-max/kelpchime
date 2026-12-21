@@ -8,7 +8,7 @@ import {fits,accessibility} from './controls.mjs';
 import {levels} from '../docs/levels.js';
 import {campaigns} from './plans.mjs';
 import {gear,types} from '../docs/catalog.js';
-import {hotkeys} from '../docs/controls.js';
+import {hotkeys} from '../docs/picker.js';
 import {invested} from '../docs/game.js';
 const {server,url}=await serve();
 const profiles={modes:phone,ferry:compact,finale:phone,keys:desktop,compact,desktop,iphone,phone,landscape:{width:568,height:320},tablet:{width:768,height:1024}};
@@ -78,7 +78,6 @@ async function familyWalk(t,name){
     await site()
    }else{
     await site();
-    for(let n=0;n<4&&!await t.button('pick','[data-type="'+key+'"]').isVisible();n++)await fire('page');
     await fire('pick','[data-type="'+key+'"]')
    }
  };

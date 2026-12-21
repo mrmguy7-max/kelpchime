@@ -32,9 +32,15 @@ export async function fits(t,stage) {
       const label=btn.ariaLabel||btn.innerText||btn.title||btn.dataset.do;
       if(!btn.ariaLabel&&!btn.innerText.trim()&&!btn.title)errors.push('unnamed '+label);
       if(r.width<43.9||r.height<43.9)errors.push('small '+label+' '+r.width+'×'+r.height);
-      if(r.left<-.51||r.right>innerWidth+.51||(!dialog&&(r.top<-.51||r.bottom>innerHeight+.51)))errors.push('clipped '+label);
+      // Offscreen cards must stay inside the native horizontal scroller.
+      // Check the visible part of a peeking card instead of its hidden center.
+      const strip=btn.closest('.towerStrip'),clip=strip?.getBoundingClientRect();
+      const left=clip?Math.max(r.left,clip.left):r.left,right=clip?Math.min(r.right,clip.right):r.right;
+      if(clip&&(clip.left<-.51||clip.right>innerWidth+.51||r.top<clip.top-.51||r.bottom>clip.bottom+.51))errors.push('bad strip bounds '+label);
+      if(left<-.51||right>innerWidth+.51||(!dialog&&(r.top<-.51||r.bottom>innerHeight+.51)))errors.push('clipped '+label);
+      if(clip&&right-left<2)continue;
       if(!dialog&&!btn.disabled) {
-        const center=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        const center=document.elementFromPoint((left+right)/2,r.y+r.height/2);
         if(!btn.contains(center))errors.push('covered '+label);
       }
     }

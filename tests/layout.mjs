@@ -77,10 +77,8 @@ try {
       for(const num of numbers) {
         await hit(t,l.id,num,11);taps++;
         if(l.id===finaleId&&num===l.pads.length) {
-          if(!await t.button('pick','[data-type="arc"]').isVisible())await t.act('page');
           await t.act('pick','[data-type="arc"]');
           await fits(t,frame+' Arc preview');
-          if(!await t.button('pick','[data-type="ember"]').isVisible())await t.act('page');
           await t.act('pick','[data-type="ember"]');
           await fits(t,frame+' Ember preview');
           if([568,844,390,1280].includes(w))await t.screenshot('preview');
