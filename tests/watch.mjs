@@ -37,6 +37,7 @@ async function autoControl(t,action){
  if(action==='pause'){await t.act('pause');await t.act('resume')}
  if(action==='quote'){
   await t.site(2);await t.act('sell');assert.equal(await t.button('confirmSell').count(),1);
+  assert.match(await p.locator('.confirmSell').innerText(),/Auto-start cancelled/);
   await t.act('unsell');await t.act('cancel')
  }
  if(action==='escape')await p.keyboard.press('Escape');
@@ -71,6 +72,7 @@ async function reprice(t){
  assert.match(await t.button('confirmSell').innerText(),new RegExp(Math.floor(full/2)));
  await t.p.waitForFunction(n=>document.querySelector('[data-do="confirmSell"]')?.innerText.includes(n),String(full),{timeout:9000});
  assert.equal(await t.button('stopAuto').count(),0);
+ assert.match(await t.p.locator('.confirmSell').innerText(),/All \d+ shells back\. Auto-start cancelled\./);
  await fits(t,'live requote');
  const money=await t.money();assert.equal(money,after.money);
  await t.act('confirmSell');assert.equal(await t.money(),money);
@@ -89,7 +91,7 @@ async function editingFlow(t){
  await t.act('pause');const firstPause=await t.state(17);
  await t.act('resume');await p.waitForTimeout(720);await t.act('pause');
  assert.deepEqual(await t.state(17),firstPause);
- await t.act('settings');await toggle('pauseEdit');await toggle('autoNext');
+ await t.act('settings');await toggle('pauseEdit');await t.pace('delay');
  const prefs=(await t.log()).prefs;assert.equal(prefs.pauseEdit,false);assert.equal(prefs.autoNext,true);
  await t.act('dismiss');await p.waitForTimeout(360);assert.deepEqual(await t.state(17),firstPause);
  await t.act('resume');await p.waitForTimeout(430);await t.act('upgrade','[data-id="0"]');

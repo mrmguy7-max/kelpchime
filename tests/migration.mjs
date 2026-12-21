@@ -82,7 +82,7 @@ try{
  assert.equal(log.prefs.contrast,true);assert.equal(log.prefs.autoNext,false);assert.equal(log.prefs.pauseEdit,true);
  assert.equal(log.stars.reduce((n,x)=>x+n,0),0);
  assert.equal(await t.state(),undefined);
- await t.act('settings');await t.act('toggle','[data-key="autoNext"]');
+ await t.act('settings');await t.pace('delay');
  await t.act('toggle','[data-key="pauseEdit"]');await t.act('dismiss');
  await t.act('go');await t.issue(['build',3,'urchin']);assert.equal(await t.money(),80);
  await t.act('start');await t.p.waitForTimeout(860);await t.act('pause');

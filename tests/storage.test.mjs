@@ -21,6 +21,19 @@ function victory(book,id=0){
   return g
 }
 
+test('old Auto-start keeps its three seconds. Only an explicit zero selects Instant',()=>{
+ for(const saved of [undefined,null,'0',false,0,3,99]){
+   const disk=new Store();disk.put(KEY,{schema:3,prefs:{autoNext:true,autoDelay:saved,pauseEdit:false}});
+   const book=new LogBook(disk);
+   assert.equal(book.prefs.autoDelay,saved===0?0:3);assert.equal(book.prefs.autoNext,true);
+   assert.equal(book.prefs.pauseEdit,false)
+ }
+ const disk=new Store(),book=new LogBook(disk);
+ assert.equal(book.prefs.autoDelay,3);assert.equal(book.prefs.autoNext,false);assert.equal(book.prefs.pauseEdit,true);
+ book.prefs.autoDelay=0;book.prefs.autoNext=true;assert(book.save());
+ assert.equal(new LogBook(disk).prefs.autoDelay,0)
+});
+
 test('stable island and mode keys, independent ledgers and exact saved identity',()=>{
   assert.deepEqual([KEY,PREVIOUS,LEGACY],['kelpchime.v3.keeper','kelpchime.v2.keeper','kelpchime.keeper']);
   assert.equal(runKey(2,'surge'),'kelpchime.v3.surge.watch.2');
@@ -69,11 +82,56 @@ test('same-run stale saves and obsolete victories cannot roll back a replay from
  assert.equal(s.getItem(KEY),newer);assert.equal(s.getItem(runKey(0)),null);
  assert.equal(stale.freeWatch(0,undefined,true),null);
  const reload=new LogBook(s);assert.equal(reload.wins.get(0).runId,second.s.runId);
- assert.equal(reload.freeWatch(0).s.runId,oldFree.s.runId);
- const fresh=reload.freeWatch(0,undefined,true);assert.notEqual(fresh.s.seed,oldFree.s.seed);
+ assert.equal(reload.freeRuns.has(0),false);
+ assert.equal(stale.checkpoint(oldFree),false,'new victory protects the existing slot before opt-in');
+ const fresh=reload.freeWatch(0);assert.notEqual(fresh.s.runId,oldFree.s.runId);
+ assert.notEqual(fresh.s.seed,oldFree.s.seed);
  assert.equal(stale.checkpoint(oldFree),false);assert.equal(s.json(runKey(0,'classic',true)).state.runId,fresh.s.runId);
 });
 
+test('a replay only supersedes its own Freeplay after the new victory is durable',()=>{
+ const disk=new Store(),book=new LogBook(disk);
+ assert(book.finish(victory(book)));const first=book.freeWatch(0);
+ assert(first.start());first.step();assert(book.checkpoint(first));
+ const key=runKey(0,'classic',true),original=disk.getItem(key);
+ assert(book.finish(victory(book,1)));assert(book.freeWatch(1));
+ const island=runKey(1,'classic',true),neighbour=disk.getItem(island);
+ assert(book.select('surge'));assert(book.finish(victory(book)));assert(book.freeWatch(0));
+ const surge=runKey(0,'surge',true),harder=disk.getItem(surge);
+ assert(book.select('classic'));
+ const second=victory(book);
+ assert.deepEqual(new LogBook(disk).freeWatch(0).s,first.s,'unfinished replay');
+ disk.fail.add(KEY);assert.equal(book.finish(second),false);
+ assert.deepEqual(book.freeRuns.get(0),first.s);
+ assert.equal(disk.getItem(key),original);
+ disk.fail.clear();assert(book.finish(second));
+ assert.equal(book.freeRuns.has(0),false);assert.equal(book.checkpoint(first),false);
+ const fresh=new LogBook(disk);assert.equal(fresh.freeRuns.has(0),false);
+ assert.equal(disk.getItem(key),original,'no eager deletion');
+ disk.fail.add(key);assert.equal(fresh.freeWatch(0),null);
+ assert.equal(fresh.freeRuns.has(0),false);assert.equal(disk.getItem(key),original);
+ disk.fail.clear();const next=fresh.freeWatch(0);
+ assert.notEqual(next.s.runId,first.s.runId);assert.equal(next.s.wave,0);
+ assert.equal(disk.json(key).campaignRunId,second.s.runId);
+ assert.equal(disk.getItem(island),neighbour);assert.equal(disk.getItem(surge),harder)
+});
+
+test('legacy Freeplay uses the existing seed, new envelopes require the actual winning run',()=>{
+ const disk=new Store(),book=new LogBook(disk),key=runKey(0,'classic',true);
+ assert(book.finish(victory(book)));const first=book.freeWatch(0);
+ assert(first.start());first.step();assert(book.checkpoint(first));
+ const legacy={schema:3,state:clone(first.s)};disk.put(key,legacy);
+ const reopened=new LogBook(disk),resumed=reopened.freeWatch(0);
+ assert.deepEqual(resumed.s,first.s);assert.deepEqual(disk.json(key),legacy,'read only');
+ assert(reopened.checkpoint(resumed));
+ assert.equal(disk.json(key).campaignRunId,reopened.wins.get(0).runId);
+ const tagged=disk.json(key);tagged.campaignRunId='a different win with the same seed';disk.put(key,tagged);
+ assert.equal(new LogBook(disk).freeRuns.has(0),false);
+ disk.put(key,legacy);
+ const replay=new LogBook(disk),next=victory(replay);assert(replay.finish(next));
+ assert.equal(new LogBook(disk).freeRuns.has(0),false,'legacy seed belongs to prior win');
+ assert.deepEqual(disk.json(key),legacy);
+});
 test('failed staging and keeper preserve the last verified watch, then retry only once',()=>{
  const disk=new Store(),book=new LogBook(disk),g=victory(book);
  const previous=disk.getItem(runKey(0));disk.fail.add(KEY);disk.fail.add(runKey(0));

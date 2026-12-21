@@ -28,7 +28,7 @@ test('only an eligible intermission may arm the three-second cancellable launch'
  assert.equal(clock.update(s,prefs,false,9000),false);
  assert.equal(clock.rest(s,prefs,true,0),false);
  assert.equal(clock.rest(s,{autoNext:false},false,0),false);
- for(const [key,value] of [['free',true],['rewound',true],['mode','won'],['mode','sail'],['mode','lost'],['receipt',null],['wave',0]]){
+ for(const [key,value] of [['rewound',true],['mode','won'],['mode','sail'],['mode','lost'],['receipt',null],['wave',0]]){
    const old=s.s[key];s.s[key]=value;assert.equal(clock.rest(s,prefs,false,0),false);s.s[key]=old
  }
  const saved=s.s.towers;s.s.towers=[];assert.equal(clock.rest(s,prefs,false,0),false);s.s.towers=saved;
@@ -48,6 +48,54 @@ test('only an eligible intermission may arm the three-second cancellable launch'
    assert.equal(clock.update(ptr,block==='prefs'?{autoNext:false}:prefs,block==='view',4100),false);
    assert.equal(clock.claim,null);assert.equal(clock.seconds,0)
  }
+});
+test('Freeplay gives three seconds between its six waves, never before or after',()=>{
+ const g=new Game(0,undefined,'classic',{free:true}),clock=new NextWave(),prefs={autoNext:true};
+ const won=checkpoint(0,12).game;sail(won);assert.equal(won.s.mode,'won');
+ const {towers,life,money,uid}=won.s;
+ Object.assign(g.s,{towers,life,money,uid,runId:'extra'});
+ assert.equal(clock.rest(g,prefs,false,0),false);
+ for(let i=1;i<=6;i++){
+   sail(g);
+   if(i===6){assert.equal(g.s.mode,'won');assert.equal(clock.rest(g,prefs,false,0),false);break}
+   assert.equal(g.s.wave,i);assert.equal(clock.rest(g,{autoNext:false},false,0),false);
+   assert.equal(clock.rest(g,prefs,false,0),true);
+   assert.equal(clock.update(g,prefs,false,2999),false);
+   assert.equal(clock.update(g,prefs,false,3000),true)
+ }
+});
+test('Instant consumes exactly one fresh clear and discards an invalidated launch',()=>{
+ const cleared=checkpoint(0,2).state,settings={autoNext:true,autoDelay:0};
+ for(const action of ['allow','hold','cancel','off','delay','background','pause','retry','restore','last tower','stale','mode']){
+   const clock=new NextWave(),prefs={...settings},g=Game.restore(cleared);
+   assert.equal(clock.update(g,prefs,false,1),false,'restored waves stay manual');
+   assert.equal(clock.rest(g,prefs,false,1),true);assert.equal(clock.countdown,0);
+   if(action==='hold'||action==='cancel'){
+     clock.hold(true,2);assert.equal(clock.update(g,prefs,false,5000),false);
+     if(action==='cancel')clock.cancel();clock.hold(false,5000)
+   }
+   if(action==='off')prefs.autoNext=false;
+   if(action==='delay')prefs.autoDelay=3;
+   if(action==='pause')g.paused=true;
+   if(action==='retry')g.s.rewound=true;
+   if(action==='last tower')g.s.towers.fill(null);
+   if(action==='stale')g.s.runId='new-game';
+   if(action==='mode')g.s.free=true;
+   const subject=action==='restore'?Game.restore(cleared):g;
+   assert.equal(clock.update(subject,prefs,action==='background',5001),action==='allow'||action==='hold',action);
+   assert.equal(clock.claim,null);assert.equal(clock.update(g,settings,false,5002),false)
+ }
+});
+test('an editor holds a pending launch, never a first, restored or cancelled wave',()=>{
+ const g=checkpoint(0,2).game,prefs={autoNext:true},clock=new NextWave();
+ clock.hold(true,10);clock.hold(false,20);assert.equal(clock.claim,null);
+ assert.ok(clock.rest(g,prefs,false,0));
+ clock.hold(true,2999);assert.ok(clock.held);assert.equal(clock.update(g,prefs,false,30000),false);
+ clock.hold(false,30001);assert.equal(clock.seconds,3);
+ clock.hold(false,31001);assert.equal(clock.update(g,prefs,false,33000),false);
+ assert.ok(clock.update(g,prefs,false,33001));assert.equal(clock.claim,null);
+ assert.ok(clock.rest(g,prefs,false,0));clock.hold(true,1);clock.cancel();
+ clock.hold(false,15000);assert.equal(clock.update(g,prefs,false,20000),false);
 });
 test('manual and system pause outrank live edits, targeting, buying and ringing',()=>{
  const g=checkpoint(8,1).game;g.start();g.step();

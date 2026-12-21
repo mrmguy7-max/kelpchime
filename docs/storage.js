@@ -27,6 +27,13 @@ const validId=id=>Number.isInteger(id)&&!!stop(id)&&levels[id]?.id===id;
 const shelf=(chart,id)=>levels[id].fixture?chart?.probes?.[levels[id].fixture]:chart;
 const credit=(chart,id)=>rating(shelf(chart,id)?.stars?.[id]);
 const storedWin=(chart,id)=>shelf(chart,id)?.wins?.[id];
+// Earlier v3 Freeplay slots only carry the seed derived from the winning
+// run. Retain that seed and record the exact campaign ID on new writes.
+const freeSeed=win=>[...win.runId].reduce((a,k)=>(Math.imul(a,33)+k.charCodeAt(0))>>>0,5381);
+function fromVictory(slot,win){
+  return !!win&&slot.state.seed===freeSeed(win)&&
+    (slot.campaignRunId===undefined||slot.campaignRunId===win.runId)
+}
 const validMode=id=>typeof id==='string'&&Object.hasOwn(difficulties,id);
 let serial=0;
 function identity() {
@@ -39,7 +46,7 @@ function settings(v,reduced) {
   return {
     muted:bool(v?.muted),music:bool(v?.music,true),reduced:bool(v?.reduced,reduced),
     contrast:bool(v?.contrast),speed:[1,2,3].includes(v?.speed)?v.speed:1,
-    pauseEdit:bool(v?.pauseEdit,true),autoNext:bool(v?.autoNext),still:bool(v?.still),
+    pauseEdit:bool(v?.pauseEdit,true),autoNext:bool(v?.autoNext),autoDelay:v?.autoDelay===0?0:3,still:bool(v?.still),
     musicVolume:volume(v?.musicVolume,42),sfxVolume:volume(v?.sfxVolume,70)
   };
 }
@@ -134,7 +141,7 @@ export class LogBook {
           const g=(raw.schema===schema||raw.schema===slotVersion(id))&&Game.restore(raw.state,undefined,mode);
           if(!g||g.s.id!==id||g.s.free!==free)continue;
           if(!free&&chart.wins.get(id)?.runId===g.s.runId)continue;
-          if(free&&(!chart.wins.has(id)||g.s.mode==='won'))continue;
+          if(free&&(g.s.mode==='won'||!fromVictory(raw,chart.wins.get(id))))continue;
           (free?chart.freeRuns:chart.runs).set(id,g.s)
         }
       }
@@ -207,7 +214,16 @@ export class LogBook {
     this.lastPrefs={...this.prefs};
     this.chart.receipt=chart.receipt;
     this.chart.stars=levels.map(({id})=>credit(chart,id));
-    if(win)this.wins.set(win.id,storedWin(chart,win.id));
+    if(win){
+      // Abandoning a replay or failing to save it leaves the prior run
+      // available. A verified new win retires only its own older Freeplay.
+      // Replace those bytes only on explicit opt-in after a conflict check.
+      if(this.wins.get(win.id)?.runId!==win.runId){
+        this.freeRuns.delete(win.id);
+        this.pending.delete(runKey(win.id,selected,true));
+      }
+      this.wins.set(win.id,storedWin(chart,win.id))
+    }
     return true;
   }
   // Compare the last verified slot, including the exact state within a run.
@@ -222,16 +238,22 @@ export class LogBook {
     if(this.newer||this.readFailure||this.bad.has(key))return true;
     const changed=JSON.stringify(slot)!==(this.observed.get(key)??'null');
     const win=storedWin(ledger?.charts?.[this.difficulty],id);
-    if(changed||!free&&(win?.runId||this.wins.get(id))&&win?.runId!==this.wins.get(id)?.runId){
+    if(changed||win?.runId!==this.wins.get(id)?.runId){
       this.conflicts.add(key);return true
     }
     return false;
   }
   conflict(id,free=false){return this.conflicts.has(runKey(id,this.difficulty,free))}
-  belongs(game){
-    const s=game.s;
+  belongs(game,replace=false){
+    const s=game.s,win=this.wins.get(s.id);
     return s.difficulty===this.difficulty&&game.rules===difficulties[this.difficulty]&&
-      s.id===game.level.id&&this.canPlay(s.id)&&(!s.free||this.wins.has(s.id));
+      s.id===game.level.id&&this.canPlay(s.id)&&(!s.free||!!win&&s.seed===freeSeed(win)&&
+        (replace||this.freeRuns.get(s.id)?.runId===s.runId));
+  }
+  slot(s){
+    const value={schema:slotVersion(s.id),state:s};
+    if(s.free)value.campaignRunId=this.wins.get(s.id).runId;
+    return value
   }
   // Preserve the last private v1-layout slot before its first replacement.
   // Reading an old file alone must never write, convert, or delete a watch.
@@ -250,7 +272,7 @@ export class LogBook {
   }
   checkpoint(game,replace=false){
     const {s}=game;
-    if(!this.belongs(game)||s.mode==='won')return false;
+    if(!this.belongs(game,replace)||s.mode==='won')return false;
     this.readFailure=false;
     const key=runKey(s.id,this.difficulty,s.free);
     if(this.protected(s.id,s.free)){
@@ -274,7 +296,7 @@ export class LogBook {
     // chart or move the old watch's unsaved flag until readback agrees.
     const pending=this.pending.has(key),writable=this.writable;
     if(!replace)watches.set(s.id,s);
-    const saved=this.preserveCourse(key,s,existing)&&this.write(key,{schema:slotVersion(s.id),state:s});
+    const saved=this.preserveCourse(key,s,existing)&&this.write(key,this.slot(s));
     if(replace){
       if(saved)watches.set(s.id,s);
       else{
@@ -300,7 +322,7 @@ export class LogBook {
     if(s.free){
       // No write to campaign credit, even if the separate slot fails.
       this.freeRuns.set(s.id,s);
-      if(!this.write(key,{schema:slotVersion(s.id),state:s}))return false;
+      if(!this.write(key,this.slot(s)))return false;
       // A verified terminal marker also retires the slot on reload. A
       // storage provider that refuses cleanup cannot resurrect a last wave.
       this.freeRuns.delete(s.id);
@@ -315,7 +337,7 @@ export class LogBook {
       // If keeper persistence fails, retain the settled watch for retry. When
       // staging also fails the last *previous* working checkpoint stays intact.
       this.runs.set(s.id,s);
-      this.write(key,{schema:slotVersion(s.id),state:s});
+      this.write(key,this.slot(s));
       if(!this.save(s))return false;
     }
     this.runs.delete(s.id);
@@ -332,7 +354,7 @@ export class LogBook {
     if(this.readFailure||!saved||saved.runId!==win.runId)return null;
     const active=!restart&&this.freeRuns.get(id);
     if(active)return Game.restore(active,emit,this.difficulty);
-    const seed=[...win.runId].reduce((a,k)=>(Math.imul(a,33)+k.charCodeAt(0))>>>0,5381);
+    const seed=freeSeed(win);
     const g=new Game(id,emit,this.difficulty,{free:true,seed});
     const {life,money,towers,uid}=copy(win);
     Object.assign(g.s,{life,money,towers,uid,runId:identity()});

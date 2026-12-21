@@ -80,7 +80,8 @@ try{
    await t.act('sail');
    await p.locator('#seabed').waitFor({state:'hidden'});
    assert.equal(await p.locator('#hud h2').innerText(),l.name);
-   assert.equal(await p.evaluate(()=>decodes.length),report.play.length,'planning preloaded the next song');
+   const planning=await inspect(p,id);
+   await p.evaluate(()=>window.planningSource=captain.song.source);
    if(again)await t.act('resume');
    else {
      await t.issue(orders(id)[0]);
@@ -98,7 +99,8 @@ try{
    if(stems.has(s.url))assert.equal(s.pcm,stems.get(s.url));else stems.set(s.url,s.pcm);
    report.play.push(s);
    await p.waitForTimeout(150);await t.act('pause');
-   await p.waitForFunction(()=>!captain.song);
+   assert.equal(s.offset,planning.offset);
+   assert.ok(await p.evaluate(()=>captain.song?.source===planningSource),'same music in planning, sailing and pause');
    await t.act('settings');
    const music=t.button('toggle','[data-key="music"]');
    const label=await music.innerText();
@@ -106,7 +108,9 @@ try{
    assert.equal(label.includes('Regional preview'),false);
    assert.equal(label.includes('Audition'),s.status==='audition');
    if(!again&&[1,2,20,22].includes(id))await t.screenshot('map-'+id,true);
+   assert.ok(await p.evaluate(()=>captain.song?.source===planningSource),'same music in Settings');
    await t.act('dismiss');await t.act('chart');
+   assert.ok(await p.evaluate(()=>!captain.running&&!captain.song),'leaving the island stops its music');
    t.noErrors();
    console.log('island',id,s.title,s.status,s.offset.toFixed(3),s.duration.toFixed(3),s.edge.toFixed(5))
  }

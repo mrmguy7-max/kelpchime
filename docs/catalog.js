@@ -11,8 +11,8 @@ export const difficulties={
 };
 export function saleRule(id) {
   const d=difficulties[id];
-  return d.planCredit?'100% on new spending before launch and '+d.refund+'% on deployed spending.':
-    d.refund+'% on ordinary sales, even before launch.';
+  return d.planCredit?'100% back on new purchases while planning, '+d.refund+'% on all other costs.':
+    d.refund+'% back on towers and upgrades.';
 }
 export const gear = {
   dart: {

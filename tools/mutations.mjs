@@ -28,7 +28,7 @@ const cases=[
  ['wrong boss scale','game.js','*this.rules.hp/100','*(kind==="w"?100:this.rules.hp)/100','rules','regular health and both phases','10800 !== 12960'],
  ['cross-branch upgrade','game.js','rank(t)===3&&branch!==branchOf(t)','false','economy','all 30 masteries','true !== false'],
  ['failed keeper cleanup','storage.js','if(!this.save(s))return false;','this.save(s);','custody','failed and silently discarded keeper','true !== false'],
- ['Freeplay countdown','clock.js',"s.mode==='plan'&&!s.free&&s.wave>0","s.mode==='plan'&&s.wave>0",'rules','only an eligible intermission','true !== false'],
+ ['Freeplay countdown','clock.js',"s.mode==='plan'&&s.wave>0","s.mode==='plan'&&!s.free&&s.wave>0",'rules','Freeplay gives three seconds','false !== true'],
  ['fixed side outlet','rig.js','return Math.atan2(point.y-p.y,point.x-p.x)','return point.x<p.x?Math.PI:0','motion','continuous projection','distance(anchor,pose.tip)'],
  ['shove cap','tactics.js','maxShove(e.kind)-e.pushed','maxShove(e.kind)','rules','shared shove budget','46 !== 14'],
  ['multiple Deepwell marks','tactics.js','m.by===t.uid||m.site===index','m.by===t.uid','specialties','Deepwell cannot stack','11 !== 1'],

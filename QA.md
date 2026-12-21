@@ -27,6 +27,11 @@ The migration suite uses a full checkout including `0e6257bc0dad6525f017e07d3ffe
 
 ## Focused regressions
 
+- Run `node tests/phone-polish.mjs` for compact and standard touch, landscape, keyboard and WebKit. Covers pace switches, both edit modes, focus, upgrade branches and countdown holds.
+- Run `node tests/instant.mjs` for next-frame wave order, held and live edits, cancellation, mode changes, visibility and all six Freeplay waves with Instant.
+- Run `npm run test:freeplay -- compact phone webkit` for the opt-in and all six waves with manual and automatic starts. Run `node tests/free-lineage.mjs` for a two-star win, a saved Freeplay game, a three-star replay, stale-tab protection and an offline resume.
+- Run `node tests/music-flow.mjs compact webkit` for the Web Audio output level with effects off, playback position, mute, foregrounding and menu changes.
+
 - Run `npm run test:watch -- phone desktop` for a cancellable countdown, pause, background return, edit mode and live sale quotes. Run `npm run test:conflicts` to check stale tabs.
 - Use `npm run test:restart`, `npm run test:restart-win` and `node tests/save-clarity.mjs` for replacement failure, retry, durability and quota handling. A successful preference save cannot make an unsaved watch durable.
 - Use `npm run test:settings-keys` and `npm run test:panels` for focus, scroll and dialog changes. Use `npm run test:return-bars` for health bars on entering and leaving the bell tower foreground.

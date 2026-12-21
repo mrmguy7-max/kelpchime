@@ -3,12 +3,19 @@ import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam} from './tactics.js';
 import {preview} from './board.js';
-import {control,minor,price} from './panels.js';
+import {control,minor,price,autoChoice} from './panels.js';
 
-export function hud(g,prefs) {
+function cancelAuto(seconds,editorWave,held){
+  const left=`<span id="autoLeft">${seconds}</span>s`;
+  if(editorWave)return `<button class="minor stopAuto" data-do="stopAuto"><span>Wave ${editorWave} ${held?'on hold':seconds?'in '+left:'next'}</span>Cancel auto-start</button>`;
+  if(!seconds)return '<button data-do="stopAuto" class="primary stopAuto">Cancel auto-start</button>';
+  return `<button data-do="stopAuto" class="primary stopAuto">${icon('close')}Cancel<span class="sr"> auto-start in </span> <span>${left}</span></button>`
+}
+export function hud(g,prefs,editorSeconds=null,held=false) {
   const s=g.s,l=g.level;
-  return `<div class="heading"><span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
-    <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2></div>
+  const heading=editorSeconds!==null?cancelAuto(editorSeconds,s.wave+1,held):`<span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
+    <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2>`;
+  return `<div class="heading">${heading}</div>
     <div class="assets">
       <span class="life" aria-label="${s.life} ${s.life===1?'heart':'hearts'}">${icon('heart')}<b id="life">${s.life}</b></span>
       <span class="wallet" aria-label="${s.money} shells">${icon('shell')}<b id="wallet">${s.money}</b></span>
@@ -22,8 +29,8 @@ export function situation(g,sel,prefs) {
   if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Start the wave. Use Ring Bell to push swimmers back.';
   if(s.mode==='sail') {
     text=g.wave.queue.some(q=>q.kind==='w')?'The shell cracks twice. Each crack brings escorts and recharges Ring Bell.':
-      'Use Ring Bell '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. '+(prefs.pauseEdit?'Select a post to hold time while you build.':'Live construction is on.');
-    label='On watch';
+      'Use Ring Bell '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. '+(prefs.pauseEdit?'Tap a site to pause and build.':'The wave keeps moving while you edit.');
+    label='Wave in progress';
   }
   if(building) {
     const t=s.towers[sel.index];
@@ -33,7 +40,7 @@ export function situation(g,sel,prefs) {
     if(t?.grade>=4) {
       const total=invested(t),back=g.refund(sel.index);
       label=gear[type].name+' · Mastered';
-      text=total+' shells invested. '+(g.freeRefit?'Free refit until launch.':
+      text=total+' shells invested. '+(g.freeRefit?'Full refunds until the wave starts.':
         back===total?'Sell before launch for a full refund.':'Sell now to recover '+back+' shells.');
     }
   }
@@ -107,12 +114,13 @@ function workshop(g,t,i,sel) {
   const s=g.s,k=gear[t.type],refund=g.refund(i),cash=s.money,next=k.levels[1],full=invested(t)===refund,b=branchOf(t);
   if(sel.aiming)return compassView(g,t,i);
   if(sel.sell)return `<div class="inspectRow"><strong>Sell ${titleOf(t)}?</strong>${coin(refund)}</div>
-    <div class="confirmSell">${sprite(t.type,t.grade)}<span>${full?'Full refund':g.rules.refund+'% of '+(t.credit?'deployed cost':'total cost')}<small>${t.credit?'New spending returned in full. ':''}Lose ${invested(t)-refund} shells.</small></span></div>
+    <div class="confirmSell">${sprite(t.type,t.grade)}<span>${full?'Full refund':g.rules.refund+'% of '+(t.credit?'earlier costs':'total cost')}<small>${full?'All '+refund+' shells back.':(t.credit?'New spending returned in full. ':'')+'Lose '+(invested(t)-refund)+' shells.'}${sel.autoCancelled?' Auto-start cancelled.':''}</small></span></div>
     <div class="orders">${minor('unsell','left','Keep')}<button class="primary" data-do="confirmSell">Sell for ${coin(refund)}</button></div>`;
+  const target=b=>`data-id="${b}" data-uid="${t.uid}" data-grade="${t.grade}"`;
   const upgrade=rank(t)===1?
-    price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step','data-id="0"'):
-    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch','data-id="'+b+'"')).join(''):
-    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${k.perks[b]}</small></span>`,k.price[2],cash,'step crown','data-id="'+b+'"'):
+    price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step',target(0)):
+    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch',target(b))).join(''):
+    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${k.perks[b]}</small></span>`,k.price[2],cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
   return `<div class="inspectRow"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>${['I','II','III','IV'][rank(t)-1]}</small></span>
       ${summary(t,g,i)}</div>
@@ -123,7 +131,7 @@ function workshop(g,t,i,sel) {
       <button data-do="cancel" class="primary">Done</button>
     </div>`;
 }
-export function controls(g,sel,prefs,page=0,seconds=0) {
+export function controls(g,sel,prefs,page=0,seconds=null) {
   const s=g.s,i=sel.index,t=s.towers[i],type=sel.type;
   if(sel.aiming)return compassView(g,t||preview(g,sel).t,i);
   if(t)return workshop(g,t,i,sel);
@@ -140,9 +148,9 @@ export function controls(g,sel,prefs,page=0,seconds=0) {
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
   } else {
-    const launch=seconds?`<button data-do="stopAuto" class="primary stopAuto">${icon('close')}Cancel auto · <span id="autoLeft">${seconds}</span>s</button>`:`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
+    const launch=seconds!==null?cancelAuto(seconds):`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
     const peal=`<button class="primary peal" data-do="ring" aria-label="Ring Bell, ${s.bell} ${s.bell===1?'charge':'charges'} left. Push swimmers back." ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring Bell'+(g.peals>1?' · '+s.bell:''):'Ring Bell · 0'}</button>`;
-    action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${s.mode==='plan'?launch:peal}`;
+    action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${autoChoice(prefs)}${s.mode==='plan'?launch:peal}`;
   }
   return title+kit(g,sel,page)+`<div class="orders">${action}</div>`;
 }

@@ -6,16 +6,16 @@
 
 Guard the bell towers of four seas. Every island changes the route, the available towers or the way you spend shells. You can play offline after the first full load. Progress stays in this browser. There are no accounts, purchases, ads or analytics.
 
-## First watch
+## First game
 
 Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover two stretches of the current from the same post. Check the highlighted path, confirm the price and start the wave. The lettered gates mark entrances. Watch the arrows to see which bell tower each lane threatens.
 
 - Open the forecast to see the next wave. **Ring Bell** briefly pushes the school back so your towers get another shot. The ability recharges each wave.
-- Pick a tower to upgrade, change its target or sell. Choose one of two specialties at rank III and master it at rank IV. Gold sites shorten reloads by 20%.
+- Pick a tower to upgrade, change its target or sell. It stays selected after each upgrade. Choose one of two specialties at rank III and master it at rank IV. Gold sites shorten reloads by 20%.
 - Try Kelp against a rush and Prism against armor. Tide Ram aims ahead of swimmers on its own. To hold a lane, tap **Auto-aim** and choose a gate or set an angle. Tap that angle and choose **Auto** to track swimmers again. Chorus and Aiming Buoy need a nearby attacker to support.
 - Bounties pay as swimmers fall. Clear pay arrives after every wave, including the last. Drydock and Tollwater use contracts and pay no kill bounties.
-- Keep at least one heart to unlock the next island. Rewinding a lost wave restores your towers and budget at the start of that wave. You can refit for free until launch after a rewind and between waves at Ferry Switch.
-- After a saved victory, choose six extra Freeplay waves or sail on. Freeplay starts with your surviving formation, hearts and balance. It has its own checkpoint and cannot change your campaign stars.
+- Keep at least one heart to unlock the next island. Retrying a lost wave restores your towers and budget at the start of that wave. All difficulties give full refunds while preparing a retry or planning any wave at Ferry Switch.
+- After a saved victory, choose six extra Freeplay waves or sail on. Freeplay starts with your surviving formation, hearts and balance. Resume Freeplay from the sea chart until you replay that island on the same difficulty. Win again for a fresh Freeplay run. Freeplay never changes your campaign stars.
 
 ## Four seas
 
@@ -30,7 +30,7 @@ Each chart has six islands, each with its own recorded score. The campaign inclu
 
 ## Choose a difficulty
 
-Each difficulty has its own chart. Switching from the main menu preserves your other watches. Sales round down. The sale quote shows the actual amount before a partial refund.
+Each difficulty has its own chart. Switching from the main menu preserves your progress on other difficulties. Sales round down. The sale quote shows the actual amount before a partial refund.
 
 | Mode | Enemy health | Ordinary refund |
 | --- | ---: | --- |
@@ -40,7 +40,12 @@ Each difficulty has its own chart. Switching from the main menu preserves your o
 
 ## Controls
 
-Selecting a post holds the wave by default. You can switch off **Pause while editing** to issue live orders. **Auto-next wave** is separate and starts off. Its short countdown can be canceled. Use Settings to change game speed, adjust music and sound effects, reduce motion or increase contrast.
+Change both pace controls on the main menu, in **Pause** or in **Pause → Settings**.
+
+- **Pause while editing** starts on. Selecting a post holds the wave or countdown while you build or upgrade. Close the editor to resume. Cancel a held auto-start before closing the editor to keep waiting. Turn this setting off to keep playing during edits.
+- **Auto-start** starts off. Choose **3 seconds** or **Instant** beside **Start wave**. Tap **Cancel** during a countdown to wait. Instant advances as soon as the wave ends. Start the first campaign and Freeplay waves yourself, along with retries and restored waves.
+
+Use Settings to change game speed, adjust music and sound effects, reduce motion or increase contrast.
 
 Use Tab to reach a site and Enter to select it. Tower shortcuts follow the displayed order with 1–9, 0, Q, W, E, R and T. Arrows adjust a selected bearing. Escape cancels or pauses. P pauses and resumes. With the board focused, Space launches a wave or uses Ring Bell.
 
