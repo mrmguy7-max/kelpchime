@@ -161,7 +161,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #destination button{min-height:46px}
 }
 /* Controls and top rail */
-#hud .heading{flex:1;min-width:0;white-space:nowrap}
+#hud .heading{flex:1;min-width:0;white-space:nowrap;container-type:inline-size}
 #hud .heading h2{font-size:clamp(19px,5.5vw,27px);margin-top:3px;overflow:hidden;text-overflow:ellipsis}
 #hud .kicker{font-size:10px;letter-spacing:.1em}
 .assets{display:flex;gap:14px;align-items:center;font-size:18px}
@@ -354,7 +354,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #battle,#chart{grid-template-columns:minmax(0,1fr) calc(clamp(250px,43vw,336px) + var(--r))}
  .topbar{padding:calc(7px + var(--t)) calc(9px + var(--r)) 8px 10px;gap:7px}
  #hud .heading{width:auto;flex:1}
- #hud .heading h2{font-size:18px}
+ #hud .heading h2{font-size:clamp(14px,2.55vw,18px)}
  #hud .kicker{font-size:9px;letter-spacing:.06em}
  .assets{flex-direction:column;order:0;gap:2px;align-items:start;font-size:14px;width:auto}
  .wallet{border:0;padding:0;min-width:40px}
@@ -395,6 +395,8 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 }
 /* Dialog panels */
 dialog{background:linear-gradient(150deg,#124151,#082937 49%,#082734);color:var(--paper);border:2px solid #8abaad;border-radius:24px;max-width:calc(100% - 26px - var(--l) - var(--r));width:448px;max-height:calc(100% - 28px - var(--t) - var(--b));padding:0;overscroll-behavior:contain;box-shadow:0 6px 0 #031923,0 18px 80px #021a2a70;scrollbar-color:var(--soft) transparent;scrollbar-width:thin}
+/* Keep the full setting and its keyboard outline clear of the sticky title. */
+#sheet[data-panel="settings"]{scroll-padding-block:96px 10px}
 dialog[open]{animation:surface .19s ease-out}
 dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 @keyframes surface{from{transform:translateY(9px);opacity:.8}}
@@ -496,3 +498,175 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 .reduced *,.reduced *:before,.reduced *:after{animation:none!important;transition:none!important}
 .reduced button:not(:disabled):active{filter:brightness(.87)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Private v3 deck. Four named cards and one paging action fit thumb widths. */
+.moreKit{color:var(--paper);border-radius:14px;background:linear-gradient(#214e61,#0b3446);border:1px solid #82bcbd9a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.moreKit .icon{width:24px;height:24px;color:var(--gold)}
+.moreKit b{font-size:13px}.moreKit small{font-size:12px;color:var(--foam)}
+.kit .pick{min-width:0}.kit[data-count="5"] .pick b{font-size:clamp(11px,3vw,14px);line-height:1.12}
+.kit .pick b,.kit .pick small{white-space:nowrap}
+.inspecT{min-width:0}
+.inspectRow .minor{padding:4px 12px;gap:6px;min-height:44px;box-shadow:none;font-size:14px}
+.inspectRow .minor .icon{width:16px}
+.dial{display:grid;justify-items:center;align-content:center;font-size:14px;gap:2px;color:var(--foam)}
+.dial input,.levelControl input{width:100%;height:44px;min-width:44px;accent-color:var(--gold);cursor:pointer;touch-action:pan-y;margin:0}
+.dial input:focus-visible,.levelControl input:focus-visible{outline:2px solid var(--gold);outline-offset:-1px}
+#degrees{color:var(--gold);font-weight:bold}
+.levelControl{display:grid;grid-template-columns:6.7rem auto 3em;align-items:center;color:var(--paper);gap:7px;text-align:left;padding:4px 2px;font-size:14px;font-weight:700;border-bottom:1px solid var(--rule)}
+.levelControl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--foam)}
+.chartActions{display:flex;gap:9px;width:100%}
+#destination .chartActions button{min-width:0;width:auto;font-size:16px;padding:6px 10px}
+#destination .chartActions .primary{flex:1}
+.chartActions .minor{flex-shrink:0}
+.report .waveExtra{width:100%;color:var(--foam);min-height:46px}
+.stopAuto{gap:4px!important}.stopAuto .icon{width:1.1em}.stopAuto span{font-variant-numeric:tabular-nums}
+.saveAlert{color:#ffdf86;margin-bottom:6px}
+.entry.chapterArt{display:grid;grid-template-columns:minmax(0,41%) 1fr;align-items:start;gap:18px;padding:22px 0}
+.chapterArt img{width:100%;height:auto;min-width:0;object-fit:contain;background:var(--navy);border:1px solid #ad855f;border-radius:14px}
+.entry.chapterArt .guideLabel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.entry.chapterArt .guideLabel h3{margin:0}
+.entry.chapterArt .guideLabel .sprite{width:48px;height:48px;flex-shrink:0}
+.entry.chapterArt p{margin:6px 0}
+.entry.chapterArt div{min-width:0}
+.entry.chapterArt strong{line-height:1.5}
+@media(max-width:570px){
+ .entry.chapterArt{display:block;padding:20px 0}
+ .chapterArt img{max-height:50vh;object-fit:contain;display:block;margin-bottom:12px;background:#031922}
+ .entry.chapterArt .guideLabel .sprite{width:44px;height:44px}
+}
+@media(max-width:370px){
+ .pick b{font-size:12px}.kit[data-count="5"] .pick small{font-size:10px}
+ .kit[data-count="5"] .pick b{font-size:11.2px}
+ .kit[data-count="5"] .pick[data-type="well"] b,.kit[data-count="5"] .pick[data-type="hook"] b{font-size:10.8px}
+ .inspectRow .towerName b,.inspectRow .stats{max-width:40vw}
+ .dial{font-size:12px}
+ #destination .chartActions button{font-size:14px;padding:5px 8px}
+ .orders .primary.stopAuto{font-size:14px}
+}
+@media(min-aspect-ratio:11/10) and (min-width:600px),(orientation:landscape) and (max-height:600px){
+ .kit[data-count="5"] .moreKit{grid-column:1/3;flex-direction:row;gap:12px}
+ .kit[data-count="3"] .moreKit{grid-column:1/3;flex-direction:row;gap:8px}
+ .kit .moreKit{gap:3px}.orders .primary.stopAuto{font-size:15px}
+ .kit[data-count="2"] .moreKit{grid-row:1/3}
+}
+@media(orientation:landscape) and (max-height:600px){
+ .kit[data-count="5"] .moreKit{grid-column:2/4;gap:6px}
+ .kit[data-count="5"] .pick{gap:1px}
+ .kit[data-count="5"] .pick b{font-size:11.6px}
+ .kit[data-count="5"] .pick .sprite{width:27px;height:27px}
+ .kit[data-count="5"] .pick .coins{font-size:11.8px}
+ .moreKit .icon{width:18px}
+ .kit:not([data-count="5"]) .pick .sprite{width:32px;height:32px}
+ #destination .chartActions{gap:6px}
+ #destination .chartActions button{font-size:13px;padding:6px 8px}
+ .dial{font-size:12px}
+ .inspectRow .minor{min-height:44px;font-size:12px}
+ .orders .primary.stopAuto{font-size:13px}
+ .orders .speed{min-width:48px}
+}
+
+#seabed{position:absolute;inset:0;z-index:4;background:radial-gradient(ellipse at 50% 25%,#155569,#041925);color:var(--paper);font-weight:700;display:grid;place-items:center}
+#stage.pointing,#stage.pointing .post{touch-action:none;cursor:crosshair}
+.scout{margin:12px 0;border:1px solid #79c1c6;border-radius:13px;padding:0 13px;background:#082c39}
+.scout summary{padding:13px 0;min-height:44px;cursor:pointer;color:var(--paper);font-weight:700}
+.scout summary:focus-visible{outline:2px solid var(--gold)}
+.scout p{font-size:14px;line-height:1.36;color:var(--foam)}
+
+/* Field paintings keep the complete original frame and their native aspect. */
+#sheet[data-panel="painting"]{width:610px}
+.fullPainting{margin:0;padding:12px 12px 0;background:#06222d}
+.fullPainting img{display:block;object-fit:contain;width:100%;height:calc(100vh - 220px);height:calc(100dvh - 220px - var(--t) - var(--b));min-height:175px;max-height:790px}
+.artNav{display:flex;justify-content:space-between;padding:12px;gap:10px;background:#06222d;position:sticky;bottom:0}
+.artNav button{flex:1;padding-inline:4px}
+.guideFind{display:flex;align-items:center;gap:10px;margin:12px 18px 0;font-weight:700;font-size:14px;color:var(--gold)}
+.guideFind select{min-height:44px;min-width:0;border:1px solid #69969d;color:var(--paper);background:#092c39;padding:5px 10px;border-radius:12px;font:700 16px "DM Sans",sans-serif;flex:1}
+.guideFind select:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+button.plate{display:block;position:relative;overflow:hidden;width:min(100%,var(--plateWidth));background:#031922;margin:0 auto 12px;border:1px solid #b59870;border-radius:14px}
+.plate span{position:absolute;bottom:0;left:0;padding:5px 9px 6px;display:flex;align-items:center;justify-content:center;font-size:12px;min-width:34%;min-height:9.7%;color:#ffeca5;background:#072736;border-top:1px solid #e3c18e;border-right:1px solid #e3c18e;border-radius:0 12px 0 0}
+.chapterArt .plate img{display:block;max-height:none;width:100%;height:auto;border:0;margin:0;border-radius:0}
+@media(max-height:390px){
+ .artNav{padding:6px 12px}.fullPainting{padding:7px 0}
+ .fullPainting img{height:calc(100dvh - 178px)}
+}
+
+/* Four-chart private itinerary. Navigation remains outside the canvas. */
+#chart{--sea-ink:#214752;--sea-hi:#ffe393;--surface:#0b3540}
+#chart[data-sea=surface]{--sea-ink:#195372;--sea-hi:#8ff4ee;--surface:#0c324c}
+#chart[data-sea=reef]{--sea-ink:#214761;--sea-hi:#91f4e8;--surface:#102842}
+#chart[data-sea=abyss]{--sea-ink:#3a3558;--sea-hi:#edc0ff;--surface:#191834}
+#chartHead{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;column-gap:4px;row-gap:10px;padding-bottom:10px;background:linear-gradient(140deg,var(--sea-ink),var(--surface));box-shadow:none}
+#chartHead>.round{justify-self:start}
+#chartHead h2{font-size:clamp(22px,6vw,28px);margin-top:3px;white-space:nowrap;line-height:1.05}
+#chartHead .chartName .kicker{color:var(--sea-hi);font-size:10px;letter-spacing:.12em}
+#chartHead .chartScore{display:flex;gap:4px;align-items:center;justify-self:end;white-space:nowrap;font-size:14px}
+#chartHead .chartScore .icon{color:var(--gold);font-size:17px}
+#chartHead .seas{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);padding:3px;background:#061c2a75;border:1px solid #b1e5e345;border-radius:15px;gap:3px}
+#chartHead .seas button{font:700 14px/1 'DM Sans',sans-serif;color:#e0f4ef;border:1px solid transparent;border-radius:11px;min-height:44px;min-width:0}
+#chartHead .seas button[aria-pressed=true]{background:var(--sea-hi);border-color:#ffffe5;color:#102936;box-shadow:0 1px 0 #fffdc9 inset,0 1px 3px #05162b99}
+#chartHead .seas button:focus-visible{outline-offset:-3px}
+#chartHead .seas button[aria-pressed=true]:focus-visible{outline-color:#145266}
+#pins .pin:active{transform:translate(-50%,-50%) scale(.97)}
+#pins .pin i{display:grid;place-items:center;position:absolute;bottom:4px;right:0;width:22px;height:22px;background:#042434;border:1px solid #90cacf;border-radius:50%;font-size:13px;color:#dfefed}
+#pins .pin.locked strong{color:#d5efed}
+#pins .pin.locked[aria-pressed=true] strong{color:#302a1b;background:var(--gold)}
+#pins .pin b{top:1px;right:1px}
+#chart #destination{background:linear-gradient(145deg,var(--surface),#061c2c);padding-top:13px}
+#destination .waypoint{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;gap:6px;align-items:center}
+#destination .round{min-width:44px;min-height:44px;width:45px;height:45px;border-radius:15px}
+#destination .round:disabled{opacity:.32;box-shadow:none}
+#destination .trip{display:block;margin:0;text-align:center}
+#destination .kicker{font-size:10px;letter-spacing:.12em;color:var(--sea-hi)}
+#destination .trip h2{font-size:clamp(19px,5.5vw,25px);margin-top:3px;line-height:1.1;text-wrap:balance}
+#destination .seaProgress{font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:12px;margin-top:9px;color:#c4ebeb}
+#destination .seaProgress .stars{font-size:13px}
+#chart #destination p{max-width:47ch;margin:9px auto 13px;font-size:14px;line-height:1.34;text-align:center;text-wrap:pretty}
+#destination .chartActions .minor{flex-shrink:1}
+#destination .chartActions .primary:disabled{color:#c1dad9}
+#destination .chartActions .icon{flex-shrink:0}
+@media (max-height:690px),(max-width:360px) {
+ #chartHead{padding-top:calc(6px + var(--t));padding-bottom:6px;row-gap:6px}
+ #chartHead h2{font-size:21px}
+ #chartHead .chartName .kicker{font-size:9px;letter-spacing:.08em}
+ #chartHead .chartScore{font-size:13px}
+ #chartHead .seas{padding:1px}
+ #chartHead .seas button{font-size:13px}
+ #chart #destination{padding-top:8px;padding-bottom:calc(var(--b) + 10px)}
+ #destination .seaProgress{font-size:12px;margin-top:4px}
+ #chart #destination p{font-size:13px;margin:5px auto 9px}
+}
+@media (orientation:landscape) and (min-width:700px),(min-width:930px) {
+ #chartHead{padding-left:13px;padding-right:calc(13px + var(--r));padding-top:calc(12px + var(--t))}
+ #chartHead .seas button{font-size:13px}
+ #chartHead h2{font-size:23px}
+ #chart #destination{padding:13px calc(15px + var(--r)) calc(17px + var(--b)) 15px}
+ #destination .trip h2{font-size:21px}
+ #chart #destination p{font-size:14px;margin:11px auto 22px}
+}
+@media (orientation:landscape) and (max-height:520px) {
+ #chartHead{padding:calc(5px + var(--t)) calc(9px + var(--r)) 5px 9px;row-gap:5px}
+ #chartHead h2{font-size:20px}
+ #chartHead .seas button{font-size:12px}
+ #chartHead .seas{gap:1px;padding:1px}
+ #chartHead .chartScore{font-size:12px}
+ #chartHead .chartScore .icon{font-size:14px}
+ #chart #destination{padding:6px calc(10px + var(--r)) calc(8px + var(--b)) 10px;overflow:auto}
+ #destination .trip h2{font-size:18px}
+ #chart #destination p{font-size:13px;margin:7px auto 10px}
+ #destination .kicker{font-size:9px}
+}
+@media (orientation:landscape) and (max-height:350px) {
+ #chart #destination p{font-size:12px;line-height:1.25;margin:4px auto 7px}
+ #destination .seaProgress{font-size:11px;margin-top:2px}
+ #destination .chartActions button{min-height:44px}
+}
+
+/* The title fits its share of the toolbar as the shell balance changes.
+   The pressed area and numeric counters retain their original dimensions. */
+@supports (font-size:1cqi){
+ #hud .heading h2.longTitle{font-size:clamp(14px,9.8cqi,26px);white-space:normal;line-height:1.02;text-wrap:balance}
+ #hud .heading .kicker{font-size:clamp(9px,6.3cqi,10px)}
+ @container (max-width:172px){
+  #hud .heading h2{font-size:clamp(14px,12.5cqi,20px);white-space:normal;line-height:1.02;text-wrap:balance}
+  #hud .heading .kicker{letter-spacing:.04em}
+ }
+}

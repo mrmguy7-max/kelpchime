@@ -1,95 +1,101 @@
-// A phone-size test of the shipped entry point. Only the six earlier island
-// unlocks are fixtures in this disposable profile. Play all six waves, including
-// a genuine loss, rewind, interrupted final wave, offline win and return.
+// Runs through visible controls from an earned final-wave checkpoint. The
+// separate 24-map clean voyage and focus.mjs exercise every prior wave.
 import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
-import {launch,options,watchPage,iphone} from './ui.mjs';
-import {accessibility,fits} from './controls.mjs';
-import {orders} from './scenario.mjs';
-const engine=process.env.KELP_ENGINE||'chromium';
-const local=process.env.KELP_URL?null:await serve();
-const browser=await launch(engine);
-const android=engine==='chromium';
-const profile=android?{
-  ...options({width:412,height:892},true),
-  userAgent:'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36'
-}:options(iphone);
-let t;
-try {
-  const ctx=await browser.newContext(profile);
-  t=await watchPage(ctx,local?.url||process.env.KELP_URL,'contract-'+engine);
-  const {p}=t;
-  await t.offlineReady();await t.unlock(6);await t.offlineReady();
-  await t.act('chart');
-  assert.equal(await t.button('island','[data-id="6"]').getAttribute('aria-pressed'),'true');
-  await t.act('sail');await t.speed(3);
-  assert.equal(await p.locator('#hud h2').innerText(),'Drydock');
-  assert.equal(await t.money(),370);
-  const rows=['b2 b6 +6 x6 d1','d7','+7','x7','','z6'];
-  const reserves=[20,33,41,19,77,0];
-  for(const [w,row] of rows.entries()){
-    for(const cmd of orders(row))await t.issue(cmd);
-    assert.equal(await t.money(),reserves[w]);
-    if(w===5)break;
-    await t.act('start');await t.finishWave(false);
-    assert.equal(await t.money(),reserves[w]+58);
-    assert.equal(await t.life(),6);
-    const state=await t.state(6);
-    assert.deepEqual(state.receipt,{wave:w+1,bounty:0,award:58,interest:0,balance:reserves[w]+58});
-    if(w===3){assert.equal(state.kills,154);assert.equal(state.uses,0)}
-  }
-  await t.act('forecast');
-  assert.match(await t.panel('forecast').innerText(),/Final wave · Clear pay \+58 shells/);
-  await t.act('dismiss');await t.screenshot('before-final');
-  await t.speed(1);await t.act('start');await t.button('ring').waitFor();
-  for(const cmd of orders('-6 -7 -1 -2'))await t.issue(cmd);
-  assert.equal(await t.money(),528,'80% of 660 deployed on Classic');
-  await t.speed(3);await t.finishWave(true);
-  const lost=await t.state(6);
-  assert.equal(lost.mode,'lost');assert.equal(lost.checkpoint.money,0);
-  assert.equal(lost.money,528);assert.equal(lost.receipt,null);
-  assert.equal((await t.log()).stars[6],0);
-  assert.equal(await t.panel('report').locator('.receipt').count(),0);
-  await t.screenshot('loss');await p.reload();await t.ready();await t.act('go');
-  await t.act('retry');assert.equal(await t.money(),0);
-  const rewind=await t.state(6);
-  assert.equal(rewind.kills,213);assert.equal(rewind.receipt.wave,5);
-  assert.equal(rewind.towers[5].grade,4);
-  await t.site(6);assert.match(await t.button('sell').innerText(),/370/);await t.act('cancel');
-  await t.act('start');await p.waitForTimeout(680);await t.act('pause');
-  const mid=await t.state(6);
-  assert.ok(mid.tick>0&&mid.next>0);assert.equal(mid.money,0);
+import {launch,contextFor,watchPage,iphone,phone,desktop} from './ui.mjs';
+import {checkpoint,openWatch} from './scenario.mjs';
+import {fits,accessibility} from './controls.mjs';
+import {KEY,runKey} from '../docs/storage.js';
+
+const {server,url}=await serve(),start=checkpoint(6,12).state;
+assert.equal(start.money,68);
+async function paid(t){
+ const finish=t.panel('report');await finish.waitFor();
+ assert.equal(await finish.locator('#modalHeading').textContent(),'Bell tower defended');
+ assert.match(await finish.innerText(),/267 stopped/);
+ for(const [name,text]of Object.entries({bounty:'+0',award:'+58',balance:'126'})){
+  assert.equal((await finish.locator('[data-pay="'+name+'"]').innerText()).trim(),text)
+ }
+ assert.equal(await t.money(),126);assert.equal(await t.life(),6)
+}
+async function testCase(name){
+ const engine=name==='webkit'?'webkit':'chromium';
+ const profile={phone,desktop,webkit:iphone}[name];
+ const browser=await launch(engine);
+ let t;
+ try{
+  const ctx=await contextFor(browser,profile);t=await watchPage(ctx,url,'dry-'+name);
   await t.offlineReady();await ctx.setOffline(true);
+  const {p}=t;await openWatch(t,start,{speed:1,autoNext:true});
+  const held=start.towers.map((x,i)=>x?i:-1).filter(i=>i>=0);
+  await t.act('forecast');assert.match(await t.panel('forecast').innerText(),/58/);await t.act('dismiss');
+  // Lose at sea after selling every tower. Reload the lost watch before
+  // taking the offered rewind, undoing the sale income and all casualties.
+  await t.act('start');
+  for(const i of held)await t.issue(['sell',i]);
+  await t.speed(3);await t.finishWave(true);
+  assert.match(await t.panel('report').innerText(),/Retry wave 12/);
+  const lost=await t.state(6);
+  assert.equal(lost.mode,'lost');assert.equal(lost.checkpoint.money,68);
+  await p.reload();await t.ready();await t.offlineReady();await t.act('go');
+  await t.act('retry');await t.button('start').waitFor();
+  const restored=await t.state(6);
+  assert.equal(restored.money,68);assert.equal(restored.life,6);
+  assert.equal(restored.kills,start.kills);assert.deepEqual(restored.towers,start.towers);
+  assert.ok(restored.rewound);assert.equal(await t.button('stopAuto').count(),0);
+  await t.act('start');await p.waitForTimeout(680);await t.act('pause');
+  const during=await t.state(6);assert.equal(during.mode,'sail');assert.equal(during.money,68);
+  await p.reload();await t.ready();await t.offlineReady();await t.act('go');
+  await t.panel('pause').waitFor();assert.deepEqual(await t.state(6),during);
+  if(name!=='desktop'){
+   // One storage adapter throws while another reports success without
+   // storing anything. Reads and writes of the watch itself remain live.
+   await p.evaluate(({key,name})=>{
+    const write=Storage.prototype.setItem;
+    window.failures=0;window.testBlock=true;
+    Storage.prototype.setItem=function(k,v){
+     if(window.testBlock&&k===key&&JSON.parse(v).charts?.classic?.wins?.[6]){
+      window.failures++;
+      if(name==='phone')throw new DOMException('Disk full','QuotaExceededError');
+      return
+     }
+     return write.call(this,k,v)
+    }
+   },{key:KEY,name})
+  }
+  await t.act('resume');await t.finishWave(true);await paid(t);
+  if(name!=='desktop'){
+   const snapshot=await t.state(6);
+   assert.equal(snapshot.mode,'won');assert.equal(snapshot.money,126);
+   assert.deepEqual(snapshot.receipt,{wave:12,bounty:0,award:58,interest:0,balance:126});
+   assert.equal((await t.log()).stars[6]||0,0);
+   for(const key of ['next','free','replay'])assert.equal(await t.button(key).count(),0);
+   await fits(t,'keeper failed');await t.screenshot('save-alert',true);
+   await t.act('retrySave');await paid(t);assert.ok(await p.evaluate(()=>window.failures>=2));
+   assert.deepEqual(await t.state(6),snapshot);
+   if(name==='phone'){
+    await p.reload();await t.ready();await t.offlineReady();
+    assert.ok((await t.button('go').innerText()).toLowerCase().includes('save'));
+    await t.act('go')
+   }else{await p.evaluate(()=>{window.testBlock=false});await t.act('retrySave')}
+  }
+  await paid(t);
+  await t.button('free').waitFor();await t.button('next').waitFor();
+  assert.equal(await t.button('stopAuto').count(),0);
+  await fits(t,'paid');await accessibility(t,'Drydock paid');await t.screenshot('paid',true);
+  assert.equal(await t.state(6),undefined);assert.equal(await t.state(6,undefined,true),undefined);
+  const ledger=await t.log(),win=ledger.wins[6];
+  assert.equal(ledger.stars[6],3);assert.equal(win.money,126);assert.equal(win.receipt.award,58);
+  assert.equal(win.runId,start.runId);
+  await t.act('next');assert.equal(await p.locator('#hud h2').innerText(),'Far Moorings');
+  assert.equal((await t.state(21)).mode,'plan');
+  assert.equal(await t.state(7),undefined);
   await p.reload();await t.ready();await t.offlineReady();
-  await t.act('go');await t.panel('pause').waitFor();
-  assert.deepEqual(await t.state(6),mid);
-  await t.act('resume');await t.finishWave(true);
-  const panel=t.panel('report');
-  assert.equal(await t.life(),6);assert.equal(await t.money(),58);
-  assert.equal(await t.state(6),undefined);
-  const receipt={id:6,wave:6,bounty:0,award:58,interest:0,balance:58};
-  assert.deepEqual((await t.log()).receipt,receipt);
-  assert.equal((await t.log()).stars[6],3);
-  const text=await panel.innerText();
-  assert.match(text,/Bell restored/);assert.match(text,/283 stopped/);assert.match(text,/Bell uses 0/);
-  assert.match(text,/Final wave · \+58 shells/);
-  for(const [k,v] of [['bounty','+0'],['award','+58'],['balance','58']])
-    assert.equal(await panel.locator('[data-pay="'+k+'"]').textContent(),v);
-  await fits(t,'contract receipt');
-  if(android)await accessibility(t,'contract receipt');
-  await t.screenshot('receipt');
-  await p.reload();await t.ready();await t.offlineReady();
-  assert.deepEqual((await t.log()).receipt,receipt);
-  assert.equal(await t.state(6),undefined);
-  await t.act('settings');assert.match(await t.panel('settings').innerText(),/Drydock · Last win · \+58 shells/);
-  await t.act('dismiss');await t.act('go');
-  assert.equal(await p.locator('#hud h2').innerText(),'Roseglass');
-  assert.equal(await t.money(),345);
-  await t.act('pause');await t.act('chart');await t.act('island','[data-id="6"]');await t.act('sail');
-  assert.equal(await t.money(),370);assert.equal((await t.state(6)).kills,0);
-  assert.deepEqual((await t.log()).receipt,receipt);t.noErrors();
-  console.log(engine,'Drydock · 19 → 77 on wave four · final loss, retry and offline resume · 0 → 58, no double payment on reload, replay or next island');
-} catch(e) {
-  if(t)await t.screenshot('failure',true);
-  throw e;
-} finally {await browser.close();local?.server.close()}
+  assert.deepEqual((await t.log()).wins[6],win);
+  assert.equal(await t.state(6),undefined);t.noErrors();
+  console.log(name,browser.version(),'Drydock lost, reloaded twice, retried and paid once. 267 stops, 68 + 58 = 126. Keeper',name==='phone'?'throw then cold recovery':name==='webkit'?'silent failure then retry':'uninterrupted')
+ }catch(e){if(t)await t.screenshot('error',true);throw e}
+ finally{await browser.close()}
+}
+try{for(const name of process.argv.length>2?process.argv.slice(2):['phone','desktop','webkit'])await testCase(name)}
+finally{server.close()}

@@ -1,153 +1,107 @@
-// A real cross-version rollout, rollback and second rollout on one origin.
-// Requires the v1 commit locally. No network, credentials, live users or mocks.
-import {strict as assert} from 'node:assert';
+// Upgrade, rollback and re-upgrade on one private origin. No real account,
+// workspace outside this checkout, live URL or existing browser profile.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {mkdtemp,rm,cp,mkdir,writeFile,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
-import {levels} from '../docs/levels.js';
+import {fileURLToPath} from 'node:url';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,phone} from './ui.mjs';
-import {orders} from './scenario.mjs';
-import {surge} from './plans.mjs';
-
-const original='a3c4f99863ccafa7a4a885d8bfdfd805975b489e';
+const release='0e6257bc0dad6525f017e07d3ffeab29c2b2ac69';
 const repo=fileURLToPath(new URL('../',import.meta.url));
-const dir=await mkdtemp(join(tmpdir(),'kelpchime-upgrade-'));
-const root=join(dir,'docs'),baseline=join(dir,'v1');
+const dir=await mkdtemp(join(tmpdir(),'kelpchime-local-upgrade-'));
+const root=join(dir,'docs'),baseline=join(dir,'v2');
 const git=(...args)=>execFileSync('git',args,{cwd:repo});
-const legacy=async p=>p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>
-  key==='kelpchime.keeper'||key.startsWith('kelpchime.watch.'))));
-const modern=async p=>p.evaluate(()=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>
-  key.startsWith('kelpchime.v2.'))));
-async function change(t,edition,ctx,url) {
-  // Installing the new shell must leave the visible page and current save alone.
-  const {p}=t;
-  const prior=await p.evaluate(()=>document.querySelectorAll('[data-do="difficulty"]').length);
-  const old=await legacy(p),current=await modern(p);
-  await cp(edition===1?baseline:join(repo,'docs'),root,{recursive:true});
-  await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
-  await p.waitForFunction(()=>window.harbor.status().update,null,{timeout:25000});
-  assert.equal(await p.evaluate(()=>document.querySelectorAll('[data-do="difficulty"]').length),prior);
-  assert.deepEqual(await legacy(p),old);assert.deepEqual(await modern(p),current);
-  t.noErrors();await p.close();
-  const next=await watchPage(ctx,url,'edition-'+edition);
-  await next.offlineReady();
-  assert.equal(await next.button('difficulty').count(),edition===2?1:0);
-  assert.equal(await next.p.evaluate(()=>localStorage.getItem('qa.sentinel')),'unchanged');
-  assert.equal(await next.p.evaluate(async()=>await (await caches.match('qa-marker')).text()),'preserved');
-  return next;
-}
-async function originalDrydock(b,url) {
-  // Separate local profile. Only the six preceding unlocks are fixtures.
-  const ctx=await contextFor(b,phone);
-  const old=await watchPage(ctx,url,'original-contract');
-  try{
-    await old.offlineReady();
-    await old.p.evaluate(()=>localStorage.setItem('kelpchime.keeper',JSON.stringify({
-      schema:1,stars:Array(6).fill(3),last:6,prefs:{muted:true}
-    })));
-    await old.p.reload();await old.ready();await old.act('go');await old.speed(3);
-    assert.equal(await old.p.locator('#hud h2').innerText(),'Drydock');
-    for(const [w,row] of ['b2 b6 +6 x6 d1','d7','+7','x7'].entries()){
-      for(const cmd of orders(row))await old.issue(cmd);
-      assert.equal(await old.money(),[20,33,41,19][w]);
-      await old.act('start');await old.finishWave(w===3);
-      assert.equal(await old.money(),[78,91,99,19][w]);
-    }
-    assert.equal(await old.life(),6);
-    const text=await old.panel('report').innerText();
-    assert.match(text,/154 stopped/);assert.match(text,/0 peals/);
-    await old.screenshot('missing-final-pay');old.noErrors();
-    console.log('Original Drydock · 154 stopped, 6/6, 0 peals · final balance 19 → 19, 58 missing');
-  }finally{await ctx.close()}
+const data=(p,n)=>p.evaluate(n=>Object.fromEntries(Object.entries(localStorage).filter(([k])=>k.startsWith('kelpchime.v'+n+'.'))),n);
+const saved=async(p,n)=>JSON.parse((await data(p,n))['kelpchime.v'+n+'.classic.watch.0']).state;
+async function change(t,edition,ctx,url){
+ const {p}=t;
+ const prev=await data(p,2),next=await data(p,3);
+ const active=await p.evaluate(async()=>(await navigator.serviceWorker.getRegistration()).scope);
+ assert.equal(active,url);
+ await cp(edition===2?baseline:join(repo,'docs'),root,{recursive:true});
+ await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
+ await p.waitForFunction(()=>window.harbor.status().update,null,{timeout:25000});
+ assert.deepEqual(await data(p,2),prev);assert.deepEqual(await data(p,3),next);
+ t.noErrors();await p.close();
+ const loaded=await watchPage(ctx,url,'v'+edition);
+ await loaded.offlineReady();
+ assert.equal(await loaded.p.evaluate(()=>localStorage.getItem('qa.sentinel')),'unchanged');
+ assert.equal(await loaded.p.evaluate(async()=>await(await caches.match('qa-marker')).text()),'preserved');
+ assert.match(await loaded.button('go').innerText(),edition===2?/Lantern Bay/:/Kitewater Reach/);
+ return loaded
 }
 let local,b,t;
-try {
-  const files=git('ls-tree','-r','--name-only',original,'--','docs/').toString().trim().split('\n');
-  for(const path of files){
+try{
+ const frozen=join(repo,'tests/released/static');
+ if(existsSync(frozen)){
+   await cp(frozen,baseline,{recursive:true});
+ }else{
+   const list=git('ls-tree','-r','--name-only',release,'--','docs/').toString().trim().split('\n');
+   for(const path of list){
     assert.ok(path.startsWith('docs/')&&!path.includes('..'));
     const dest=join(baseline,path.slice(5));
-    await mkdir(dirname(dest),{recursive:true});
-    await writeFile(dest,git('show',original+':'+path));
-  }
-  const originalMap=(await import(pathToFileURL(join(baseline,'levels.js')))).levels[6];
-  const current=levels[6];
-  for(const key of ['bank','stipend','strength','pads','routes','contract'])
-    assert.deepEqual(originalMap[key],current[key]);
-  assert.deepEqual(originalMap.waves,current.waves.slice(0,4));
-  const manifest=async folder=>JSON.parse(await readFile(join(folder,'manifest.webmanifest'),'utf8'));
-  const oldManifest=await manifest(baseline),now=await manifest(join(repo,'docs'));
-  for(const key of ['id','scope','start_url','name','short_name','icons'])assert.deepEqual(now[key],oldManifest[key]);
-  await cp(baseline,root,{recursive:true});
-  local=await serve(0,root);b=await launch();
-  await originalDrydock(b,local.url);
-  const ctx=await contextFor(b,phone);
-  t=await watchPage(ctx,local.url,'edition-1');await t.offlineReady();
-  assert.equal(await t.button('difficulty').count(),0);
-  await t.p.evaluate(async()=>{
-    localStorage.setItem('qa.sentinel','unchanged');
-    await (await caches.open('qa-isolated')).put('qa-marker',new Response('preserved'));
-  });
-  await t.act('audio');await t.act('settings');await t.act('toggle','[data-key="contrast"]');
-  await t.act('toggle','[data-key="reduced"]');await t.act('dismiss');await t.act('go');await t.speed(3);
-  for(const [n,row] of ['d2 d5','+2','b4'].entries()) {
-    for(const cmd of orders(row))await t.issue(cmd);
-    await t.act('start');await t.finishWave(n===2);
-  }
-  assert.equal(await t.life(),6);assert.equal(await t.money(),69,'v1 final clear pay was missing');
-  await t.act('next');await t.issue(['build',0,'kelp']);await t.act('start');
-  await t.p.waitForTimeout(360);await t.act('pause');
-  const prev=await legacy(t.p);
-  const data=JSON.parse(prev['kelpchime.keeper']);
-  assert.equal(data.stars[0],3);assert.ok(JSON.parse(prev['kelpchime.watch.1']).state.tick>0);
-  assert.deepEqual(await modern(t.p),{});
-  console.log('Original edition · real win, settings, island two paused');
-  t=await change(t,2,ctx,local.url);
-  assert.deepEqual(await legacy(t.p),prev);
-  assert.deepEqual((await t.log()).prefs,data.prefs);
-  assert.deepEqual((await t.log()).stars,Array(18).fill(0));
-  assert.match(await t.button('go').innerText(),/Set sail/);
-  assert.equal(await t.state(1),undefined);
-  await t.screenshot('first-launch');
-  await t.act('difficulty');await t.act('selectMode','[data-key="surge"]');
-  await t.act('go');await t.island(0,surge[0]);await t.act('next');
-  await t.issue(['build',1,'dart']);await t.act('start');
-  await t.p.waitForTimeout(400);await t.act('pause');
-  const fresh=await t.state(1);
-  assert.equal(fresh.difficulty,'surge');assert.ok(fresh.tick>0);
-  await ctx.setOffline(true);await t.p.reload();await t.ready();await t.offlineReady();
-  assert.equal((await t.log()).stars[0],3);assert.deepEqual(await t.state(1),fresh);
-  await ctx.setOffline(false);await t.act('go');await t.panel('pause').waitFor();
-  const saved=await modern(t.p);
-  assert.deepEqual(await legacy(t.p),prev);
-  console.log('New campaign · no inherited stars, retained settings, live Surge win and offline reload');
-  t=await change(t,1,ctx,local.url);
-  assert.deepEqual(await legacy(t.p),prev);
-  assert.deepEqual(await modern(t.p),saved);
-  await t.act('go');await t.panel('pause').waitFor();
-  assert.equal(await t.p.locator('#hud h2').innerText(),'Gullhook');
-  assert.equal(await t.money(),65,'original Kelp purchase still present');
-  await t.act('settings');await t.act('toggle','[data-key="muted"]');await t.act('dismiss');
-  const oldAgain=await legacy(t.p);
-  assert.equal(JSON.parse(oldAgain['kelpchime.keeper']).prefs.muted,false);
-  assert.deepEqual(await modern(t.p),saved);
-  t=await change(t,2,ctx,local.url);
-  assert.deepEqual(await legacy(t.p),oldAgain);
-  assert.deepEqual(await modern(t.p),saved);
-  assert.equal((await t.log()).selected,'surge');
-  assert.deepEqual((await t.log()).prefs,data.prefs);
-  assert.equal(await t.p.locator('#notice').isVisible(),false,'fresh start must not repeat');
-  await t.act('go');await t.panel('pause').waitFor();
-  assert.equal(await t.money(),75,'new Dart purchase still present');
-  assert.deepEqual(await t.state(1),fresh);
-  t.noErrors();
-  console.log('Real v1 → v2 → v1 → v2 · independent settings, scores, active watches, unchanged app identity and sentinel data');
-} catch(e) {
-  if(t&&!t.p.isClosed())await t.screenshot('migration-failure',true);
-  throw e;
-} finally {
-  await b?.close();local?.server.close();
-  await rm(dir,{recursive:true,force:true});
-}
+    await mkdir(dirname(dest),{recursive:true});await writeFile(dest,git('show',release+':'+path))
+   }
+ }
+ // Verify the pinned worker and all 30 v2 assets, including its entry point.
+ // The handoff archive includes just this frozen fixture in lieu of Git history.
+ const oldWorker=await readFile(join(baseline,'sw.js'));
+ assert.equal(createHash('sha256').update(oldWorker).digest('hex'),'b54a02d2026a118b040533c5cfbf6856771f7260e71210cf2f418103de2ea506');
+ const inventory=JSON.parse(oldWorker.toString().match(/const SHELL=(\{[\s\S]+?\n\});/)[1]);
+ for(const [file,digest] of Object.entries(inventory)){
+    const bytes=await readFile(join(baseline,file));
+    assert.equal(createHash('sha256').update(bytes).digest('base64'),digest,file)
+ }
+ console.log('Pinned v2 worker and',Object.keys(inventory).length,'assets verified');
+ const manifest=await readFile(join(baseline,'manifest.webmanifest'),'utf8');
+ const {description:oldDescription,...oldIdentity}=JSON.parse(manifest);
+ const {description:newDescription,...newIdentity}=JSON.parse(await readFile(join(repo,'docs/manifest.webmanifest'),'utf8'));
+ assert.match(oldDescription,/eighteen lighthouse islands/);
+ assert.match(newDescription,/bell towers of four seas/);
+ assert.deepEqual(newIdentity,oldIdentity,'Only the description should change between editions');
+ await cp(baseline,root,{recursive:true});
+ local=await serve(0,root);
+ b=await launch(process.env.KELP_ENGINE||'chromium');const ctx=await contextFor(b,phone);
+ t=await watchPage(ctx,local.url,'v2-first');await t.offlineReady();
+ await t.p.evaluate(async()=>{
+  localStorage.setItem('qa.sentinel','unchanged');
+  await(await caches.open('qa-sentinel')).put('qa-marker',new Response('preserved'))
+ });
+ await t.act('audio');await t.act('settings');await t.act('toggle','[data-key="contrast"]');await t.act('dismiss');
+ await t.act('go');await t.site(2);await t.act('build');await t.speed(2);
+ assert.equal(await t.money(),55);await t.act('start');await t.p.waitForTimeout(570);await t.act('pause');
+ const old=await data(t.p,2),v2=await saved(t.p,2);assert.ok(v2.tick>0);
+ assert.deepEqual(await data(t.p,3),{});
+ t=await change(t,3,ctx,local.url);
+ assert.deepEqual(await data(t.p,2),old);
+ const log=await t.log();assert.equal(log.prefs.muted,true);assert.equal(log.prefs.speed,2);
+ assert.equal(log.prefs.contrast,true);assert.equal(log.prefs.autoNext,false);assert.equal(log.prefs.pauseEdit,true);
+ assert.equal(log.stars.reduce((n,x)=>x+n,0),0);
+ assert.equal(await t.state(),undefined);
+ await t.act('settings');await t.act('toggle','[data-key="autoNext"]');
+ await t.act('toggle','[data-key="pauseEdit"]');await t.act('dismiss');
+ await t.act('go');await t.issue(['build',3,'urchin']);assert.equal(await t.money(),80);
+ await t.act('start');await t.p.waitForTimeout(860);await t.act('pause');
+ const active=await t.state(),fresh=await data(t.p,3);assert.ok(active.tick>0);
+ assert.deepEqual(await data(t.p,2),old);
+ t=await change(t,2,ctx,local.url);
+ assert.deepEqual(await data(t.p,3),fresh);assert.deepEqual(await data(t.p,2),old);
+ await t.act('go');await t.panel('pause').waitFor();
+ assert.deepEqual(await saved(t.p,2),v2);assert.equal(await t.money(),55);
+ await t.act('resume');await t.p.waitForTimeout(630);await t.act('pause');
+ assert.ok((await saved(t.p,2)).tick>v2.tick);
+ const changed=await data(t.p,2);
+ t=await change(t,3,ctx,local.url);
+ assert.deepEqual(await data(t.p,3),fresh);assert.deepEqual(await data(t.p,2),changed);
+ assert.equal((await t.log()).prefs.autoNext,true);assert.equal((await t.log()).prefs.pauseEdit,false);
+ assert.equal(await t.p.locator('#notice').isVisible(),false);
+ await ctx.setOffline(true);await t.p.reload();await t.ready();await t.offlineReady();
+ await t.act('go');await t.panel('pause').waitFor();
+ assert.deepEqual(await t.state(),active);assert.equal(await t.money(),80);
+ t.noErrors();console.log('Passed v2 → v3 → v2 → v3 offline. Exact watches, settings, app identity and sentinel data verified.');
+}catch(e){if(t&&!t.p.isClosed())await t.screenshot('migration-failure',true);throw e}
+finally{await b?.close();local?.server.close();await rm(dir,{recursive:true,force:true})}

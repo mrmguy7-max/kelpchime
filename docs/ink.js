@@ -4,15 +4,27 @@ export const tau=Math.PI*2;
 export function rng(seed) {
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 }
+// Canvas state lives on its drawing context. Reuse the helpers as well as
+// the small, repeated pen shapes, even in a very crowded wave.
+const brushes=new WeakMap(),outlines=new Map();
+function outline(d){
+  if(typeof d!=='string')return d;
+  if(d.length>124||d.includes('.'))return new Path2D(d);
+  let p=outlines.get(d);
+  if(p)return p;
+  if(outlines.size>=256)outlines.delete(outlines.keys().next().value);
+  p=new Path2D(d);outlines.set(d,p);return p;
+}
 export function brush(ctx) {
-  ctx.lineJoin='round';
-  ctx.lineCap='round';
+  if(ctx.lineJoin!=='round')ctx.lineJoin='round';
+  if(ctx.lineCap!=='round')ctx.lineCap='round';
+  const ready=brushes.get(ctx);if(ready)return ready;
   function fill(p,color,outline,width=1.6) {
     if(color) {ctx.fillStyle=color;ctx.fill(p)}
     if(outline) {ctx.strokeStyle=outline;ctx.lineWidth=width;ctx.stroke(p)}
     return p;
   }
-  function path(d,c,o,w) {return fill(typeof d==='string'?new Path2D(d):d,c,o,w)}
+  function path(d,c,o,w) {return fill(outline(d),c,o,w)}
   function oval(x,y,rx,ry,c,o,w,ang=0) {
     const p=new Path2D();
     p.ellipse(x,y,rx,ry,ang,0,tau);return fill(p,c,o,w);
@@ -42,7 +54,8 @@ export function brush(ctx) {
   function at(x,y,scale,fn,rotation=0,sy=scale) {
     ctx.save();ctx.translate(x,y);ctx.rotate(rotation);ctx.scale(scale,sy);fn();ctx.restore();
   }
-  return {path,oval,line,poly,rect,grad,glow,at};
+  const tools={path,oval,line,poly,rect,grad,glow,at};
+  brushes.set(ctx,tools);return tools;
 }
 // A small, stable texture tile keeps large flat areas tactile without per-frame noise.
 let flecks;

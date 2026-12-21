@@ -47,10 +47,11 @@ export async function fits(t,stage) {
 // This catches a misregistered overlay even if every element can still be clicked.
 export async function hit(t,id,number,offset=0) {
   const b=await t.p.locator('#board').boundingBox();
-  const z=Math.min(b.width/WIDTH,b.height/HEIGHT);
+  const height=levels[id].height||HEIGHT;
+  const z=Math.min(b.width/(WIDTH+(id===23?32:0)),b.height/height);
   const origin=levels[id].pads[number-1];
   const x=b.x+(b.width-WIDTH*z)/2+origin.x*z+offset;
-  const y=b.y+(b.height-HEIGHT*z)/2+origin.y*z;
+  const y=b.y+(b.height-height*z)/2+origin.y*z;
   if(t.touch)await t.p.touchscreen.tap(x,y);else await t.p.mouse.click(x,y);
   const selected=t.p.locator('#posts [aria-pressed="true"]');
   assert.equal(await selected.count(),1,'must hit exactly one site');
@@ -84,19 +85,26 @@ export async function controls(t,scan=false) {
   assert.match(setup,/Add to Home Screen/);assert.match(setup,/Chrome/);
   await t.act('dismiss');await t.act('dismiss');
   await t.act('guide');await check('rules');
-  for(const [id,count] of [[1,6],[2,10],[0,0]]){
+  for(const [id,count] of [[1,15],[2,10],[0,0]]){
     await t.act('chapter',`[data-id="${id}"]`);
     assert.equal(await t.panel('guide').locator('article').count(),count);
-    if(id===2)await check('swimmers');
+    if(id===2)await check('swimmers');if(id===1)await check('towers');
   }
   await t.act('dismiss');
   await p.reload();await t.ready();
-  assert.deepEqual((await t.log()).prefs,{muted:false,music:false,reduced:true,contrast:true,speed:2});
+  assert.deepEqual((await t.log()).prefs,{muted:false,music:false,reduced:true,contrast:true,speed:2,pauseEdit:true,autoNext:false,still:false,musicVolume:42,sfxVolume:70});
   assert.ok(await p.locator('body.reduced.contrast').count());
   await t.act('chart');await check('chart');
-  assert.equal(await t.button('island').count(),18);
+  assert.equal(await t.button('sea').count(),4);
+  const chart=[[0,1,18,2,19,3],[4,20,5,6,21,7],[8,22,9,10,23,11],[12,13,14,15,16,17]];
+  for(const [i,ids] of chart.entries()){
+    await t.act('sea','[data-id="'+i+'"]');
+    assert.deepEqual(await t.button('island').evaluateAll(nodes=>nodes.map(b=>Number(b.dataset.id))),ids);
+    await check('sea '+(i+1));
+  }
   await t.act('island','[data-id="17"]');
   assert.equal(await t.button('sail').isEnabled(),false);
+  await t.act('sea','[data-id="0"]');
   await t.act('island','[data-id="0"]');await t.act('sail');
   await check('battle');await t.act('forecast');await check('forecast');
   await t.act('guide');await t.act('dismiss');assert.ok(await t.panel('forecast').isVisible());await t.act('dismiss');
@@ -105,16 +113,16 @@ export async function controls(t,scan=false) {
   assert.match(await t.button('build').innerText(),/Mortar/);
   await t.screenshot('preview');
   await t.act('pick','[data-type="dart"]');await t.act('build');
-  assert.equal(await t.money(),55);
+  assert.equal(await t.money(),95);
   await hit(t,0,2,-11);await check('workshop');
   for(const name of ['Strong','Hunt','First']){
     await t.act('aim');assert.equal(await t.button('aim').innerText(),name);
   }
-  await t.act('upgrade');assert.equal(await t.money(),5);
+  await t.act('upgrade');assert.equal(await t.money(),45);
   await t.site(2);await check('branches');
   assert.equal(await t.button('upgrade').count(),2);
   assert.equal(await t.button('upgrade','[data-id="1"]').isEnabled(),false);
-  await t.act('sell');assert.equal(await t.money(),100);
+  await t.act('sell');assert.equal(await t.money(),140);
   await t.site(2);await t.act('build');
   await t.act('start');await t.button('ring').waitFor();
   await p.waitForTimeout(370);
@@ -123,8 +131,8 @@ export async function controls(t,scan=false) {
   await t.act('sell');await check('partial sale');
   assert.match(await t.button('confirmSell').innerText(),/36/);
   await t.act('unsell');await t.act('sell');await t.act('confirmSell');
-  assert.equal(await t.money(),91);
-  await t.site(5);await t.act('build');assert.equal(await t.money(),46);
+  assert.equal(await t.money(),131);
+  await t.site(5);await t.act('build');assert.equal(await t.money(),86);
   await t.act('ring');assert.equal(await t.button('ring').isDisabled(),true);
   await t.act('pause');await check('pause');
   const frozen=await t.state();assert.equal(frozen.uses,1);assert.equal(frozen.bell,0);
@@ -141,7 +149,7 @@ export async function controls(t,scan=false) {
   assert.deepEqual(await t.state(),later);
   await t.act('resume');await t.act('pause');
   await t.act('restart');await t.act('replay');
-  assert.equal(await t.money(),100);assert.equal((await t.state()).wave,0);
+  assert.equal(await t.money(),140);assert.equal((await t.state()).wave,0);
   t.noErrors();
 }
 
@@ -152,7 +160,7 @@ export async function background(t) {
   // Browser headless tabs may all remain 'visible'. Perform a real away/back
   // navigation and observe the application's pagehide handler, never fake hidden.
   await p.evaluate(()=>window.addEventListener('pagehide',()=>{
-    const saved=JSON.parse(localStorage.getItem('kelpchime.v2.classic.watch.0')).state;
+    const saved=JSON.parse(localStorage.getItem('kelpchime.v3.classic.watch.0')).state;
     sessionStorage.setItem('qa.leave',JSON.stringify({tick:saved.tick,paused:document.querySelector('dialog').open}));
   },{once:true}));
   await p.goto('about:blank');
@@ -178,19 +186,19 @@ export async function loss(t) {
   await t.act('start');await t.act('launch');
   await t.finishWave(true);
   assert.equal(await t.life(),0);
-  assert.match(await t.panel('report').innerText(),/bell fell silent/);
+  assert.match(await t.panel('report').innerText(),/Bell tower breached/);
   await fits(t,'loss');
   await t.screenshot('loss');
   await t.p.reload();await t.ready();
   assert.match(await t.button('go').innerText(),/Try again/);
   await t.act('go');await t.act('retry');
-  assert.equal(await t.money(),100);assert.equal(await t.life(),6);
+  assert.equal(await t.money(),140);assert.equal(await t.life(),6);
   assert.equal((await t.state()).mode,'plan');assert.equal((await t.state()).tick,0);
   await t.island(0);
   await t.act('next');
   assert.equal(await t.p.locator('#hud h2').innerText(),levels[1].name);
   await t.act('pause');await t.act('chart');
-  assert.equal(await t.button('island','[data-id="0"]').getAttribute('aria-label'),'01 Lantern Bay, 3 stars');
+  assert.equal(await t.button('island','[data-id="0"]').getAttribute('aria-label'),'01 Kitewater Reach, 3 stars');
   await t.act('island','[data-id="0"]');await t.act('sail');
   await t.act('pause');await t.act('chart');await t.act('island','[data-id="1"]');await t.act('sail');
   assert.equal(await t.p.locator('#hud h2').innerText(),levels[1].name);
@@ -212,7 +220,7 @@ export async function keyboard(t) {
   await p.locator('#board').focus();await p.keyboard.press('Tab');await p.keyboard.press('Enter');
   await t.button('build').waitFor();
   await t.button('build').focus();await p.keyboard.press('Enter');
-  assert.equal(await t.money(),55);
+  assert.equal(await t.money(),95);
   await p.locator('#board').focus();await p.keyboard.press('Space');await t.button('ring').waitFor();
   await p.keyboard.press('p');await t.panel('pause').waitFor();await p.keyboard.press('p');
   await t.panel('pause').waitFor({state:'hidden'});

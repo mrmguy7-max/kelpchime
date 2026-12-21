@@ -1,26 +1,28 @@
-import {gear,beasts,HZ,regions} from './catalog.js';
+import {gear,beasts,HZ,passive,linked,directed} from './catalog.js';
 import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
+import {reach,autoRam} from './tactics.js';
+import {preview} from './board.js';
 import {control,minor,price} from './panels.js';
 
 export function hud(g,prefs) {
   const s=g.s,l=g.level;
-  return `<div class="heading"><span class="kicker">${g.rules.name} ${number(l.id+1)} · Wave ${s.wave+1}/${l.waves.length}</span>
-    <h2>${l.name}</h2></div>
+  return `<div class="heading"><span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
+    <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2></div>
     <div class="assets">
       <span class="life" aria-label="${s.life} ${s.life===1?'heart':'hearts'}">${icon('heart')}<b id="life">${s.life}</b></span>
       <span class="wallet" aria-label="${s.money} shells">${icon('shell')}<b id="wallet">${s.money}</b></span>
     </div>
     ${control('pause','pause','Pause game')}`;
 }
-export function situation(g,sel) {
+export function situation(g,sel,prefs) {
   const s=g.s,l=g.level,building=sel.type||sel.index!=null;
-  let label=regions[l.region].name;
+  let label=l.fixture?'Private layout test':l.scene.painting?l.scene.title:'Survey art';
   let text=s.wave===0&&s.mode==='plan'&&l.intro?l.intro:l.tip;
-  if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Ready to sail. Start the wave and ring the bell if swimmers get close.';
+  if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Start the wave. Use Ring Bell to push swimmers back.';
   if(s.mode==='sail') {
-    text=g.wave.queue.some(q=>q.kind==='w')?'The shell cracks twice. Each crack calls escorts and restores your peal. Ring before the next crack.':
-      'Ring '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. Select a site to hold time while you build.';
+    text=g.wave.queue.some(q=>q.kind==='w')?'The shell cracks twice. Each crack brings escorts and recharges Ring Bell.':
+      'Use Ring Bell '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. '+(prefs.pauseEdit?'Select a post to hold time while you build.':'Live construction is on.');
     label='On watch';
   }
   if(building) {
@@ -43,7 +45,7 @@ function waveForecast(g) {
   const label=Object.entries(counts).map(([k,n])=>n+' '+beasts[k].name).join(', ');
   const active=s.mode==='sail';
   const lanes=w.lanes.map(letter).join('+');
-  const head=active?'In water':w.name;
+  const head=active?'In water':w.alert||w.name;
   return `<button type="button" class="forecast" data-do="forecast" title="Wave ${s.wave+1} · ${w.name}" aria-describedby="wave-details">
     <span class="gates">${lanes}</span><span class="inlineTip"></span>
     <span class="waveName">${head}</span><span class="queueSize">${w.queue.length} swimmers</span>
@@ -51,59 +53,98 @@ function waveForecast(g) {
     ${active?'<i id="progress"></i>':''}
     </button><span id="wave-details" hidden>Wave ${s.wave+1} forecast. Gates ${lanes}. ${label}</span>`;
 }
-function kit(g,sel) {
-  const {s,level:l}=g;
-  return `<div class="kit" data-count="${l.open.length}">${l.open.map((type,i)=>{
-    const k=gear[type];
-    return `<button class="pick ${k.cost>s.money?'dim':''}" style="--tone:${k.color}" data-do="pick" data-type="${type}" aria-pressed="${sel.type===type}">
-       ${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span>
-       <span class="sr">shells</span><span class="hotkey" aria-hidden="true">${i+1}</span></button>`;
-  }).join('')}</div>`;
+export const hotkeys='1234567890QWERT';
+const brief={buoy:'Buoy',urchin:'Urchin',shoal:'Shoal',loom:'Loom',kiln:'Kiln',ram:'Ram'};
+export const sizeOfPage=g=>g.level.open.length===6?3:4;
+export const pages=g=>Math.ceil(g.level.open.length/sizeOfPage(g));
+function kit(g,sel,page) {
+ const {s,level:l}=g,n=sizeOfPage(g),count=pages(g),start=n*page;
+ const visible=l.open.slice(start,start+n);
+ const entries=visible.map((type,i)=>{
+   const k=gear[type],hot=hotkeys[start+i];
+   return `<button class="pick ${k.cost>s.money?'dim':''}" style="--tone:${k.color}" data-do="pick" data-type="${type}" aria-pressed="${sel.type===type}" aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
+     ${sprite(type)}<span class="tier"><b>${brief[type]||k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span><span class="sr"> shells${brief[type]?' · '+k.name:''}</span>
+     <span class="hotkey" aria-hidden="true">${hot}</span></button>`;
+ }).join('');
+ const more=count>1?`<button class="moreKit" data-do="page" title="More towers">${icon('next')}<b>More</b><small>${page+1}/${count}</small><span class="sr"> · Next page of towers</span></button>`:'';
+ return `<div class="kit" data-count="${visible.length+(count>1?1:0)}">${entries+more}</div>`
 }
-function summary(t,gold) {
-  const a=stats(t),seconds=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
-  const extra=a.shots?'×'+a.shots:a.links?'×'+a.links:a.burn?' + burn':' hit';
-  return `<span class="stats">${a.power}${extra} · ${a.range} reach · ${seconds}s${gold?' ★':''}</span>`;
+export function summary(t,g,i,note=false){
+ const a=stats(t),gold=g.gold.includes(i);
+ const period=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
+ const extra=a.shots?'×'+a.shots:a.links?'×'+a.links:a.burn?' + burn':' hit';
+ let hit=({buoy:'Relay',chorus:'Echo',urchin:a.spots+' traps',well:a.power+'/100',kiln:'Pressure',loom:a.power+' cut',shoal:a.visits+' visits'})[t.type]||a.power+extra;
+ let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
+ if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
+ return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':''}</span>`
+}
+function turnControl(g,t,i,sel) {
+ const q=g.bearing(i,t),list=g.options(i,t);
+ const k=t.type;
+ if(k==='ram'&&g.level.reefTrial)return '<span class="passive">Auto-aim</span>';
+ if(k==='ram'&&q&&autoRam(g,t))return '<button class="minor" data-do="point" aria-label="Tide Ram auto-aim. Set a fixed direction">Auto-aim</button>';
+ if(k==='ram'&&q){
+  const ctr=g.level.pads[i];
+  const degrees=q?Math.round((Math.atan2(q.end.y-ctr.y,q.end.x-ctr.x)*180/Math.PI+450)%360):0;
+  return `<button class="minor" data-do="point" aria-label="${degrees}° · Set Tide Ram direction">${icon('aim')}${degrees}°</button>`
+ }
+ if(linked.includes(k)||directed.includes(k)) {
+   if(!q)return `<span class="passive">${linked.includes(k)?'No link':'Out of reach'}</span>`;
+   const label=linked.includes(k)?'Link '+(q.key+1):q.label;
+   return `<button class="minor" data-do="turn" aria-label="${label} · ${list.length>1?'Change':'Selected'} target, ${q.label}" ${list.length<2?'disabled':''}>${icon('aim')}${label}</button>`
+ }
+ if(passive.includes(k))return '<span class="passive">Area pulse</span>';
+ return `<button data-do="aim" class="minor" aria-label="Aim, ${t.aim}">${icon('aim')}${t.aim}</button>`;
+}
+function compassView(g,t,i){
+ const ctr=g.level.pads[i],p=g.bearing(i,t).end;
+ const d=Math.round((Math.atan2(p.y-ctr.y,p.x-ctr.x)*180/Math.PI+450)%360)%360;
+ return `<div class="inspectRow"><b>Tide Ram · Aim</b><output for="azimuth" id="degrees">${d}°</output></div>
+ <label class="dial"><span>Tap or drag to aim. 0° points up.</span><input type="range" min="0" max="360" step="1" value="${d}" id="azimuth" aria-label="Tap or drag to aim. 0° points up. Direction in degrees"></label>
+ <div class="orders">${minor('trackRam','aim','Auto')}${minor('turn','aim','Gate')}<button class="primary" data-do="aimDone">Done</button></div>`
 }
 function workshop(g,t,i,sel) {
   const s=g.s,k=gear[t.type],refund=g.refund(i),cash=s.money,next=k.levels[1],full=invested(t)===refund,b=branchOf(t);
+  if(sel.aiming)return compassView(g,t,i);
   if(sel.sell)return `<div class="inspectRow"><strong>Sell ${titleOf(t)}?</strong>${coin(refund)}</div>
     <div class="confirmSell">${sprite(t.type,t.grade)}<span>${full?'Full refund':g.rules.refund+'% of '+(t.credit?'deployed cost':'total cost')}<small>${t.credit?'New spending returned in full. ':''}Lose ${invested(t)-refund} shells.</small></span></div>
     <div class="orders">${minor('unsell','left','Keep')}<button class="primary" data-do="confirmSell">Sell for ${coin(refund)}</button></div>`;
   const upgrade=rank(t)===1?
-    price('upgrade',`${icon('arrow')}<span>Upgrade<small>${next.power} hit · ${next.range} reach</small></span>`,k.price[0],cash,'step','data-id="0"'):
+    price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step','data-id="0"'):
     rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch','data-id="'+b+'"')).join(''):
     rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${k.perks[b]}</small></span>`,k.price[2],cash,'step crown','data-id="'+b+'"'):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
   return `<div class="inspectRow"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>${['I','II','III','IV'][rank(t)-1]}</small></span>
-      ${summary(t,g.gold.includes(i))}</div>
+      ${summary(t,g,i)}</div>
     <div class="upgrades">${upgrade}</div>
     <div class="orders tools">
       <button data-do="sell" class="minor">Sell ${coin(refund)}<span class="sr">shells</span></button>
-      ${t.type==='kelp'?'<span class="passive">Area pulse</span>':`<button data-do="aim" class="minor" aria-label="Aim, ${t.aim}">${icon('aim')}${t.aim}</button>`}
+      ${turnControl(g,t,i,sel)}
       <button data-do="cancel" class="primary">Done</button>
     </div>`;
 }
-export function controls(g,sel,prefs) {
+export function controls(g,sel,prefs,page=0,seconds=0) {
   const s=g.s,i=sel.index,t=s.towers[i],type=sel.type;
+  if(sel.aiming)return compassView(g,t||preview(g,sel).t,i);
   if(t)return workshop(g,t,i,sel);
   let title=waveForecast(g);
   if(type) {
-    const k=gear[type];
-    title=`<div class="inspectRow"><b>${i==null?'Tap a + to preview':g.gold.includes(i)?'Fast site '+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${summary({type,grade:0},g.gold.includes(i))}</div>`;
+    const k=gear[type],previewed=preview(g,sel);
+    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:g.gold.includes(i)?'Fast site '+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i,sel):summary({type,grade:0},g,i)}</div>`;
   }
   let action;
   if(i!=null) {
-    const info=gear[type],low=info.cost>s.money;
-    action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build',low?'Need '+(info.cost-s.money)+' more':'Build '+info.name,info.cost,s.money,'primary')}`;
+    const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
+    if(!can)return title+kit(g,sel,page)+`<div class="orders">${minor('cancel','close','Cancel')}<span class="placement">${type==='loom'?'Needs a crossing':'No lane in reach'}</span></div>`;
+    action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
   } else if(type) {
-    action=`${minor('cancel','close','Cancel')}<span class="placement">Select an island</span>`;
+    action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
   } else {
-    const launch=`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
-    const peal=`<button class="primary peal" data-do="ring" ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring bell'+(g.peals>1?' · '+s.bell:''):'Bell spent'}</button>`;
+    const launch=seconds?`<button data-do="stopAuto" class="primary stopAuto">${icon('close')}Cancel auto · <span id="autoLeft">${seconds}</span>s</button>`:`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
+    const peal=`<button class="primary peal" data-do="ring" aria-label="Ring Bell, ${s.bell} ${s.bell===1?'charge':'charges'} left. Push swimmers back." ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring Bell'+(g.peals>1?' · '+s.bell:''):'Ring Bell · 0'}</button>`;
     action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${s.mode==='plan'?launch:peal}`;
   }
-  return title+kit(g,sel)+`<div class="orders">${action}</div>`;
+  return title+kit(g,sel,page)+`<div class="orders">${action}</div>`;
 }
 export function quickUpdate(g,sel) {
   const s=g.s;

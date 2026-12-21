@@ -1,6 +1,7 @@
-import {levels} from './levels.js';
+import {freeWaves,levels} from './levels.js';
 import {at} from './routes.js';
-import {gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
+import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,resetGear,maxShove} from './tactics.js';
+import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
 
 export const aims = ['First','Strong','Hunt'];
 const sq = n=>n*n;
@@ -22,18 +23,54 @@ export const letter = index=>'ABC'[index];
 export const stars = (life,full=LIFE)=>life>=full?3:life>=3?2:life>0?1:0;
 const damage=(e,n)=>Math.round(n*(1+e.vulnerable/100));
 
+function rewind(s,refit){
+  Object.assign(s,s.checkpoint,{checkpoint:null,rewound:refit,tick:0,mode:'plan',next:0,bell:0,bounty:0,enemies:[],leaks:[],flights:[]});
+}
+// Only a verified earlier layout reaches this point. Never relocate live
+// bodies, projectiles or the old spawn cursor to a shorter, differently
+// timed lane. Resume the same paid wave start. A loss retains its refit.
+function changeCourse(game,level){
+  const {s}=game,old=game.level;
+  if(s.mode==='sail'||s.mode==='lost'){
+    if(game.wave.queue.filter(q=>q.tick<s.tick).length!==s.next)return null;
+    rewind(s,s.mode==='lost');
+    s.recharted=true;
+  }
+  game.level=level;
+  for(const [i,t] of s.towers.entries()){
+    if(t?.type!=='urchin')continue;
+    const before=options({level:old},i,t).find(p=>p.key===t.link);
+    const possible=options(game,i,t);
+    // Keep the original gate when the same post can still reach it.
+    // Among valid anchors use physical proximity, not old path distance.
+    const same=possible.filter(q=>q.lane===before.lane);
+    const nearest=[...(same.length?same:possible)].sort((a,b)=>
+      distance2(a.end,before.end)-distance2(b.end,before.end)||a.key-b.key)[0];
+    if(!nearest)return null;
+    t.link=nearest.key;
+    resetGear(game,t,i)
+  }
+  s.layout=level.layout;
+  // Recheck even the migrated links against their actual new route.
+  return Game.restore(s,game.emit,s.difficulty)
+}
+
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic') {
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false}={}) {
     this.level=levels[id];
     if(!this.level) throw new RangeError('Unknown island');
     if(!safeKey(difficulties,difficulty)) throw new RangeError('Unknown difficulty');
+    if(free)this.level={...this.level,waves:freeWaves(id,seed),lights:this.level.lights?.slice(0,6)};
     this.rules=difficulties[difficulty];
     this.emit=emit;
     this.s={
-      id, difficulty, mode:'plan', life:this.maxLife, money:this.level.bank, wave:0,
+      id,difficulty,seed:seed>>>0,free:!!free,runId:'',uid:0,flights:[],mode:'plan', life:this.maxLife, money:this.level.bank, wave:0,
       tick:0, next:0, serial:0, bell:0, kills:0, uses:0, leaks:[],
       towers:this.level.pads.map(()=>null), enemies:[], checkpoint:null, rewound:false, bounty:0, receipt:null
     };
+    if(this.level.reefTrial)this.s.reefCourse=1;
+    if(this.level.fixture)this.s.fixture=this.level.fixture;
+    if(this.level.layout)this.s.layout=this.level.layout;
     this.paused=false;
   }
   get wave() {return this.level.waves[this.s.wave]}
@@ -41,20 +78,24 @@ export class Game {
   get gold() {return this.level.lights?.[this.s.wave]||this.level.gold}
   get peals() {return this.level.peals||1}
   interest(reserve) {return this.level.interest?Math.min(40,Math.floor(reserve/5)):0}
-  health(kind) {
-    const multiplier=kind==='w'?1:this.level.strength*(this.wave.scale||1);
+  health(kind,wave=this.wave) {
+    const multiplier=kind==='w'?1:this.level.strength*(wave.scale||1);
     return Math.round(Math.round(beasts[kind].hp*multiplier)*this.rules.hp/100);
   }
   get freeRefit() {return this.s.mode==='plan'&&!!(this.level.refit||this.s.rewound)}
   get active() {return !this.paused&&plan(this.s.mode)}
   point(e) {return at(this.level.routes[e.lane],e.d)}
-  build(index,type) {
+  options(i,t=this.s.towers[i]) {return options(this,i,t)}
+  bearing(i,t=this.s.towers[i]) {return bearing(this,i,t)}
+  turn(i,key) {return turn(this,i,key)}
+  build(index,type,preference) {
     const s=this.s;
     if(!this.active||!Number.isInteger(index)||s.towers[index]!==null||
         !this.level.open.includes(type)||s.money<gear[type].cost) return false;
-    s.money-=gear[type].cost;
-    s.towers[index]={type,grade:0,cooldown:0,aim:['lens','ember'].includes(type)?'Strong':'First',
+    const t={type,grade:0,cooldown:0,aim:['lens','ember','well'].includes(type)?'Strong':'First',
       credit:this.rules.planCredit&&s.mode==='plan'?gear[type].cost:0};
+    if(!mount(this,index,t,preference))return false;
+    s.towers[index]=t;s.money-=gear[type].cost;updateLinks(this);
     this.emit({kind:'build',index});
     return true;
   }
@@ -68,6 +109,7 @@ export class Game {
     s.money-=price;
     if(this.rules.planCredit&&s.mode==='plan') t.credit+=price;
     t.grade=rank(t)===3?4+branch:t.grade+1+branch;
+    refit(this,index);updateLinks(this);
     this.emit({kind:'upgrade',index});
     return true;
   }
@@ -82,22 +124,23 @@ export class Game {
   sell(index) {
     if(!this.active||!Number.isInteger(index)||!this.s.towers[index]) return false;
     this.s.money+=this.refund(index);
-    this.s.towers[index]=null;
+    this.s.towers[index]=null;updateLinks(this);
     this.emit({kind:'sell',index});
     return true;
   }
   aim(index,priority) {
     const t=this.s.towers[index];
-    if(!this.active||!Number.isInteger(index)||!t||t.type==='kelp'||!aims.includes(priority)) return false;
+    if(!this.active||!Number.isInteger(index)||!t||passive.includes(t.type)||!aims.includes(priority)) return false;
     t.aim=priority;
     return true;
   }
   start() {
     const s=this.s;
     if(this.paused||s.mode!=='plan') return false;
-    const {towers,money,life,kills,uses,serial,receipt}=s;
-    s.checkpoint=copy({towers,money,life,kills,uses,serial,receipt});
-    for(const t of towers) if(t) {t.credit=0;t.cooldown=0}
+    const {towers,money,life,kills,uses,serial,uid,receipt}=s;
+    if(s.recharted)delete s.recharted;
+    s.checkpoint=copy({towers,money,life,kills,uses,serial,uid,receipt});
+    towers.forEach((t,i)=>{if(t){t.credit=0;t.cooldown=0;resetGear(this,t,i)}});
     Object.assign(s,{tick:0,next:0,bell:this.peals,mode:'sail',rewound:false,leaks:[],bounty:0,receipt:null});
     this.emit({kind:'sail'});
     return true;
@@ -105,7 +148,7 @@ export class Game {
   retry() {
     const s=this.s;
     if(s.mode!=='lost'||!s.checkpoint) return false;
-    Object.assign(s,s.checkpoint,{checkpoint:null,rewound:true,tick:0,mode:'plan',next:0,bell:0,bounty:0,enemies:[],leaks:[]});
+    rewind(s,true);
     this.paused=false;
     this.emit({kind:'retry'});
     return true;
@@ -117,24 +160,28 @@ export class Game {
     s.uses++;
     for(const e of s.enemies) {
       const large=beasts[e.kind].boss;
-      e.d=stopAt(e.d-(large?23:57));
-      e.stun=Math.max(e.stun,large?24:42);
+      displace(e,large?23:57);
+      interrupt(e,large?24:42);
       e.dash=0;
     }
     this.emit({kind:'ring'});
     return true;
   }
   spawn(kind,lane,d=0) {
+    // A Jellypod can be hit on the exact step it would have escaped.
+    // Keep each new child on the route until its own first movement step.
+    d=Math.min(this.level.routes[lane].length,stopAt(d));
     const max=this.health(kind);
     const e={id:++this.s.serial,kind,lane,d:stopAt(d),hp:max,max,age:0,stun:0,slow:0,chill:0,
-      mark:0,vulnerable:0,dash:0,phase:0,burn:0,heat:0,pulse:0,strip:0};
+      mark:0,vulnerable:0,dash:0,phase:0,burn:0,heat:0,pulse:0,strip:0,
+      recovery:0,pushed:0,high:stopAt(d),lastHigh:stopAt(d),traces:[]};
     this.s.enemies.push(e);
     return e;
   }
   left(e) {return this.level.routes[e.lane].length-e.d}
   move(e) {
     const info=beasts[e.kind];
-    e.age++;
+    e.age++;e.lastHigh=e.high;if(e.recovery)e.recovery--;
     if(e.chill&&!--e.chill) e.slow=0;
     if(e.mark&&!--e.mark)e.vulnerable=0;
     if(e.strip)e.strip--;
@@ -163,52 +210,9 @@ export class Game {
     const factor=1-e.slow*(info.boss?.48:1);
     e.d+=info.speed*factor*(e.dash?2.25:1)/HZ;
     if(e.dash) e.dash--;
+    accrue(e);
   }
-  fire(t,index,units) {
-    if(t.cooldown&&--t.cooldown) return;
-    const a=stats(t),base=this.level.pads[index];
-    const inRange=units.filter(e=>e.hp>0&&distance2(this.point(e),base)<=sq(a.range));
-    if(!inRange.length) return;
-    t.cooldown=Math.round(a.delay*(this.gold.includes(index)?.8:1));
-    if(t.type!=='kelp') inRange.sort((e,f)=>{
-      if(t.aim==='Hunt'&&(e.kind==='m')!==(f.kind==='m')) return e.kind==='m'?-1:1;
-      if(t.aim==='Strong'&&e.max!==f.max) return f.max-e.max;
-      return this.left(e)-this.left(f)||e.id-f.id;
-    });
-    const targets=inRange.slice(0,a.shots||1);
-    // Each jump starts from the last strike, even if that moves the chain beyond
-    // the firing circle. Stable spawn order breaks ties. No repeat hits.
-    while(a.links&&targets.length<a.links) {
-      const from=this.point(targets.at(-1));
-      let next,nearest=sq(a.jump);
-      for(const e of units) {
-        if(e.hp<=0||targets.includes(e))continue;
-        const d=distance2(this.point(e),from);
-        if(d<nearest||(d===nearest&&!next)){next=e;nearest=d}
-      }
-      if(!next)break;
-      targets.push(next);
-    }
-    const hits=t.type==='kelp'?inRange:a.radius?
-      units.filter(e=>e.hp>0&&distance2(this.point(e),this.point(targets[0]))<=sq(a.radius)):targets;
-    for(const e of hits) {
-      const b=beasts[e.kind],armor=a.pierce||e.strip?0:b.armor||0;
-      const secondary=a.splash&&e!==targets[0];
-      const power=secondary?a.splash:a.power;
-      e.hp-=damage(e,Math.max(1,power-armor)*(b.boss&&a.bossBonus||1));
-      if(a.stun&&!secondary) {e.stun=Math.max(e.stun,b.boss?Math.ceil(a.stun/3):a.stun);e.dash=0}
-      if(a.burn) {
-        if(a.burn>=e.heat) {e.heat=a.burn;e.burn=60;e.pulse||=10}
-        if(a.strip)e.strip=60;
-      }
-      if(a.slow) {
-        if(e.slow<=a.slow) {e.chill=43;e.slow=a.slow}
-        e.dash=0;
-        if(a.mark&&a.mark>=e.vulnerable) {e.mark=43;e.vulnerable=a.mark}
-      }
-    }
-    this.emit({kind:'shot',index,type:t.type,targets:targets.map(e=>this.point(e)),range:a.radius||a.range});
-  }
+  fire(t,index,units) {return fire.call(this,t,index,units)}
   resolve(e) {
     const s=this.s,b=beasts[e.kind],p=this.point(e);
     if(b.boss) {
@@ -251,6 +255,7 @@ export class Game {
     s.tick++;
     const units=s.enemies;
     for(const e of units) this.move(e);
+    settle(this);prepare(this);
     s.towers.forEach((t,i)=>{if(t) this.fire(t,i,units)});
     s.enemies=[];
     for(const e of units) this.resolve(e);
@@ -258,7 +263,8 @@ export class Game {
       s.mode='lost';
       this.emit({kind:'lost'});
     } else if(s.next===queue.length&&!s.enemies.length) {
-      s.bell=0;
+      s.bell=0;s.flights=[];
+      s.towers.forEach((t,i)=>{if(t){t.cooldown=0;resetGear(this,t,i)}});
       const interest=this.interest(s.checkpoint.money);
       s.checkpoint=null;
       // Bounties have already been credited on each pop. Credit the clear award
@@ -278,35 +284,107 @@ export class Game {
       }
     }
   }
-  // Snapshots contain only model data. Scores/settings have independent storage.
+  // A win may be staged in a watch until the durable ledger confirms it.
+  // Loading a pending win never reruns step(), nor credits its shells a second time.
   static restore(value,emit,expected=value?.difficulty) {
     if(!value||typeof value!=='object')return null;
     let s;
-    try {s=copy(value)} catch {return null}
-    if(!s||!validInt(s.id,0,levels.length-1)||!['plan','sail','lost'].includes(s.mode)) return null;
-    if(!safeKey(difficulties,s.difficulty)||expected!==s.difficulty)return null;
-    const game=new Game(s.id,emit,expected),l=game.level;
-    if(s.rewound===undefined)s.rewound=false;
-    if(typeof s.rewound!=='boolean'||(s.rewound&&s.mode!=='plan'))return null;
+    try{s=copy(value)}catch{return null}
+    if(!s||!validInt(s.id,0,levels.length-1)||!['plan','sail','lost','won'].includes(s.mode))return null;
+    if(!safeKey(difficulties,s.difficulty)||expected!==s.difficulty||typeof s.free!=='boolean'||!validInt(s.seed,0,4294967295))return null;
+    const game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free}),current=game.level;
+    const retired=current.retiredRoutes&&s.layout===undefined;
+    if(!retired&&s.layout!==current.layout)return null;
+    if(s.recharted!==undefined&&(!s.layout||s.recharted!==true||s.mode!=='plan'))return null;
+    if(retired)game.level={...current,routes:current.retiredRoutes,waves:s.free?current.waves:current.retiredWaves};
+    const l=game.level;
+    // Old courses carry no extra marker. A temporary route can never
+    // become a victory or live watch on a future authored course.
+    if(s.fixture!==l.fixture)return null;
+    const N=l.pads.length,index=n=>validInt(n,0,N-1);
+    if(typeof s.runId!=='string'||s.runId.length>96||typeof s.rewound!=='boolean'||(s.rewound&&s.mode!=='plan'))return null;
+    if(!validInt(s.wave,0,l.waves.length-1))return null;
     game.s=s;
-    const receipt=v=>s.wave===0?v===null:v&&v.wave===s.wave&&validInt(v.bounty,0,l.contract?0:50000)&&
+    const receipt=(v,n)=>n===0?v===null:v&&v.wave===n&&validInt(v.bounty,0,l.contract?0:50000)&&
       v.award===l.stipend&&validInt(v.interest,0,l.interest?40:0)&&validInt(v.balance,0,50000);
-    const economy=v=>v&&validInt(v.life,0,game.maxLife)&&validInt(v.money,0,50000)&&validInt(v.kills)&&validInt(v.serial)&&
-      validInt(v.uses)&&Array.isArray(v.towers)&&v.towers.length===l.pads.length&&v.towers.every(t=>t===null||
-        (t&&l.open.includes(t.type)&&validInt(t.grade,0,5)&&validInt(t.cooldown,0,100)&&
-        aims.includes(t.aim)&&validInt(t.credit,0,game.rules.planCredit?invested(t):0)));
-    if(!economy(s)||!validInt(s.wave,0,l.waves.length-1)||!validInt(s.tick)||!validInt(s.bell,0,game.peals)||
-        !validInt(s.bounty,0,l.contract?0:50000)||
+    const pos=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1400&&Math.abs(p.y)<1400;
+    const incoming=l.reefTrial&&s.reefCourse==null;
+    if(l.reefTrial&&!incoming&&s.reefCourse!==1)return null;
+    const oldLevel=incoming?{...l,routes:l.previousRoutes}:null;
+    const tower=(t,i,owner=s)=>{
+      if(t===null)return true;
+      if(!t||!l.open.includes(t.type)||!validInt(t.grade,0,5)||!validInt(t.cooldown,0,220)||
+        !validInt(t.uid,1,owner.uid)||!aims.includes(t.aim)||!validInt(t.credit,0,game.rules.planCredit?invested(t):0)||
+        !validInt(t.window,0,128)||!validInt(t.charge,0,150))return false;
+      if(t.link!==null&&!validInt(t.link,0,40000))return false;
+      if(t.azimuth!==undefined&&(t.type!=='ram'||compass(t.azimuth)!==t.azimuth))return false;
+      if(t.tracking!==undefined){
+        if(t.type!=='ram'||!validInt(t.tracking,15,40000))return false;
+        // A prior reader can still choose a new preset or compass angle.
+        // Keep that choice if this watch returns after a rollback.
+        if(t.azimuth!==undefined||t.link!==t.tracking)delete t.tracking;
+      }
+      if(incoming&&directed.includes(t.type)){
+        const before=options({level:oldLevel},i,t);
+        if(!before.some(p=>p.key===t.link))return false;
+        // Work only on the cloned snapshot, including its rewind state.
+        // A previously launched stroke keeps its immutable endpoints.
+        if(t.type==='ram'){delete t.azimuth;delete t.tracking;t.link=null}
+        if(t.type==='urchin'){
+          const old=before.find(p=>p.key===t.link);
+          const sameGate=options(game,i,t).filter(p=>p.lane===old.lane);
+          t.link=(sameGate.sort((a,b)=>Math.abs(old.d-a.d)-Math.abs(old.d-b.d))[0]||options(game,i,t)[0])?.key
+        }
+        if(t.type==='loom'&&!options(game,i,t).some(p=>p.key===t.link))t.link=options(game,i,t)[0]?.key
+      }
+      if(l.reefTrial&&t.type==='ram'){
+        if(t.link!==null||t.azimuth!==undefined)return false
+      }else if(directed.includes(t.type)&&!options(game,i,t).some(p=>p.key===t.link))return false;
+      if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
+        !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
+        !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;
+      const p=t.patrol;
+      if(p&&(t.type!=='shoal'||!pos(p.base)||!pos(p.pos)||!validInt(p.wait,0,12)||!validInt(p.left,0,6)||
+        !Array.isArray(p.seen)||p.seen.length>6||!p.seen.every(n=>validInt(n,1,owner.serial))))return false;
+      return true
+    };
+    const economy=v=>v&&validInt(v.life,0,game.maxLife)&&validInt(v.money,0,50000)&&validInt(v.kills)&&
+      validInt(v.serial)&&validInt(v.uid)&&validInt(v.uses)&&Array.isArray(v.towers)&&v.towers.length===N&&v.towers.every((t,i)=>tower(t,i,v))&&
+      new Set(v.towers.filter(Boolean).map(t=>t.uid)).size===v.towers.filter(Boolean).length&&
+      v.towers.every((t,i)=>!t||!linked.includes(t.type)||t.link===null||
+        index(t.link)&&t.link!==i&&partners.includes(v.towers[t.link]?.type));
+    const enemy=e=>e&&validInt(e.id,1,s.serial)&&safeKey(beasts,e.kind)&&validInt(e.lane,0,l.routes.length-1)&&
+      validNum(e.d,0,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
+      validNum(e.slow,0,1)&&[0,40,60].includes(e.vulnerable)&&validInt(e.burn,0,60)&&validInt(e.strip,0,114)&&
+      validInt(e.pulse,e.burn?1:0,e.burn?10:0)&&validInt(e.heat,e.burn?1:0,e.burn?20:0)&&
+      validNum(e.pushed,0,maxShove(e.kind)+.0001)&&validNum(e.high,e.d,l.routes[e.lane].length)&&validNum(e.lastHigh,0,e.high)&&
+      Array.isArray(e.traces)&&e.traces.length<=N*2&&e.traces.every(m=>m&&validInt(m.by,1,s.uid)&&(m.site===undefined||index(m.site))&&validNum(m.end,0,e.high+.0001)&&
+        validNum(m.rate,0,200)&&validInt(m.left,1,300)&&validNum(m.debt,0,1))&&
+      validInt(e.phase,0,beasts[e.kind].boss?2:0)&&validInt(e.age,0,s.tick)&&
+      ['chill','stun','mark','dash','recovery'].every(k=>validInt(e[k],0,300));
+    const flight=f=>f&&['bomb','hook','ram'].includes(f.type)&&index(f.index)&&validInt(f.uid,1,s.uid)&&validInt(f.grade,0,5)&&
+      validInt(f.due,s.tick+1,s.tick+50)&&pos(f.start)&&pos(f.end)&&(f.type==='ram'||validInt(f.power,1,1100))&&
+      (f.relay==null||index(f.relay))&&
+      (f.relayUid==null&&f.relayGrade==null||index(f.relay)&&validInt(f.relayUid,1,s.uid)&&validInt(f.relayGrade,0,5))&&
+      (f.meet===undefined||f.type==='ram'&&pos(f.meet)&&validInt(f.victim,1,s.serial))&&
+      (f.type!=='bomb'||validInt(f.victim,1,s.serial))&&
+      (f.type!=='hook'||typeof f.back==='boolean'&&(f.echoed==null||typeof f.echoed==='boolean'));
+    if(!economy(s)||!validInt(s.tick)||!validInt(s.bell,0,game.peals)||!validInt(s.bounty,0,l.contract?0:50000)||
         !validInt(s.next,0,l.waves[s.wave].queue.length)||!Array.isArray(s.leaks)||!s.leaks.every(k=>safeKey(beasts,k))||
-        !Array.isArray(s.enemies)||s.enemies.length>200||
-        !s.enemies.every(e=>e&&safeKey(beasts,e.kind)&&validInt(e.lane,0,l.routes.length-1)&&
-          validNum(e.d,0,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
-          validNum(e.slow,0,1)&&[0,40,60].includes(e.vulnerable)&&validInt(e.burn,0,60)&&validInt(e.strip,0,60)&&
-          validInt(e.pulse,e.burn?1:0,e.burn?10:0)&&validInt(e.heat,e.burn?1:0,e.burn?20:0)&&
-          ['id','age','chill','stun','mark','dash','phase'].every(k=>validInt(e[k])))||
-        (s.mode==='plan'?(s.enemies.length||s.next||s.checkpoint||s.bounty||!receipt(s.receipt)):
-          (!economy(s.checkpoint)||!s.checkpoint.life||!receipt(s.checkpoint.receipt)||s.receipt!==null))||
-        (s.mode==='lost')!==(s.life===0)) return null;
+        !Array.isArray(s.enemies)||s.enemies.length>200||!s.enemies.every(enemy)||
+        !Array.isArray(s.flights)||s.flights.length>64||!s.flights.every(flight)||
+        new Set(s.enemies.map(e=>e.id)).size!==s.enemies.length||
+        (s.mode==='lost')!==(s.life===0))return null;
+    if(s.mode==='won'){
+      if(s.wave!==l.waves.length-1||s.checkpoint||s.bounty||s.enemies.length||s.flights.length||s.next!==game.wave.queue.length||
+        !receipt(s.receipt,s.wave+1)||s.receipt.balance!==s.money)return null;
+    }else if(s.mode==='plan'){
+      if(s.enemies.length||s.next||s.tick||s.bell||s.checkpoint||s.bounty||s.flights.length||!receipt(s.receipt,s.wave))return null;
+    }else if(!economy(s.checkpoint)||!s.checkpoint.life||!receipt(s.checkpoint.receipt,s.wave)||s.receipt!==null||
+      s.life>s.checkpoint.life||s.uid<s.checkpoint.uid||s.serial<s.checkpoint.serial||
+      s.kills<s.checkpoint.kills||s.uses<s.checkpoint.uses||s.towers.some(t=>t?.credit))return null;
+    if(retired)return changeCourse(game,current);
+    if(incoming)s.reefCourse=1;
     game.paused=s.mode==='sail';
     return game;
   }

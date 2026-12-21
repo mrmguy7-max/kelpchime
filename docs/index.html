@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#082e3a">
-  <meta name="description" content="Defend eighteen lighthouse bells from the creatures of the Sound. An original offline tower defense game.">
+  <meta name="description" content="Defend the bell towers of the Shore, Surface, Reef and Abyss. An original offline tower defense game.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Kelpchime">
@@ -27,7 +27,7 @@
       <div class="mast">
         <div class="brand">
           <h1 id="title">Kelpchime</h1>
-          <div class="tagline"><i></i>Tower Defense<i></i></div>
+          <div class="tagline"><i></i>Private chart · v3<i></i></div>
         </div>
         <div id="menu">
           <p class="opening">Preparing the coast…</p>
@@ -40,16 +40,17 @@
       <header id="chartHead" class="topbar"></header>
       <div id="chartSurface">
         <canvas id="seaChart" aria-hidden="true"></canvas>
-        <div id="pins"></div>
+        <div id="pins" role="group" aria-label="Islands in this chapter"></div>
       </div>
       <div id="destination"></div>
     </section>
     <section id="battle" class="screen" hidden aria-label="Island defense">
       <header id="hud" class="topbar"></header>
       <div id="stage">
-        <canvas id="board" tabindex="0" role="img" aria-label="The marked current leads from a lettered gate to your lighthouse. Tab to a site to build. Space starts a wave or rings the bell."></canvas>
-        <div id="posts" role="group" aria-label="Tower sites"></div>
+        <canvas id="board" tabindex="0" role="img" aria-label="Swimmers follow arrows from lettered gates to bell towers. Tab to a site to build. Space starts a wave or uses Ring Bell to push swimmers back."></canvas>
+        <div id="posts" role="group" aria-label="Build sites"></div>
         <div id="banner" role="status" hidden></div>
+        <div id="seabed" role="status" hidden>Setting the moorings…</div>
       </div>
       <aside id="dock" aria-label="Defense controls">
         <div id="situation"></div>
