@@ -150,5 +150,40 @@ async function run(size){
     t.noErrors();console.log(label,'passed');
   }finally{await c.close()}
 }
-try{for(const size of [compact,phone,desktop])await run(size)}
+// Reverse keyboard traversal must not scroll a focused drill over the sticky
+// header. Click the original screen coordinate so automation cannot scroll
+// Close back into view or silently redirect a click to the intended button.
+async function practiceClose(size){
+  const c=await contextFor(browser,size,true);
+  try{
+    const t=await watchPage(c,url,'practice-close-'+size.width),p=t.p;
+    await t.act('practice');
+    const sheet=t.panel('practice'),close=sheet.getByRole('button',{name:'Close',exact:true});
+    await close.waitFor();
+    await sheet.evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
+    const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    await settle();
+    assert(await close.evaluate(e=>e===document.activeElement));
+    const box=await close.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    for(let i=0;i<4;i++)await p.keyboard.press('Tab');
+    assert(await sheet.getByRole('button',{name:'Return to campaign'}).evaluate(e=>e===document.activeElement));
+    for(let i=0;i<3;i++)await p.keyboard.press('Shift+Tab');
+    await settle();
+    const first=sheet.locator('[data-key="opening"]');
+    assert(await first.evaluate(e=>e===document.activeElement));
+    const target=await close.evaluate((e,[x,y])=>e.contains(document.elementFromPoint(x,y)),[x,y]);
+    await t.screenshot('reverse-tab');
+    await p.mouse.click(x,y);
+    await sheet.waitFor({state:'hidden'});
+    const screen=await p.locator('.screen:not([hidden])').getAttribute('id');
+    console.log(t.label,'Close exposed',target,'click reached',screen);
+    assert.equal(screen,'home','clicking Close launched an exercise');
+    assert(target,'focused drill covers Close');
+    t.noErrors()
+  }finally{await c.close()}
+}
+try{
+  for(const size of [compact,{width:568,height:320},{width:844,height:390}])await practiceClose(size);
+  for(const size of [compact,phone,desktop])await run(size)
+}
 finally{await browser.close();server.close()}
