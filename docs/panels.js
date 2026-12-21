@@ -184,13 +184,25 @@ export function installView(h) {
     <p>Open the Home Screen app online once and wait for “Ready offline”. Saves are local. Browsers and Home Screen apps may have separate storage. Clearing site data removes progress.</p>
   </section>`;
 }
+// The engine records every arrival on the final tick, even after zero hearts.
+function fatalLeak({checkpoint,leaks}) {
+  let hearts=checkpoint.life;
+  if(!Number.isInteger(hearts)||hearts<1||!Array.isArray(leaks))return null;
+  for(const kind of leaks){
+    if(!Object.hasOwn(beasts,kind))return null;
+    hearts-=beasts[kind].harm;
+    if(hearts<=0)return kind;
+  }
+  return null;
+}
 export function report(g,book,acknowledged=false) {
   const l=g.level,s=g.s,won=s.mode==='won',final=l.id===finaleId&&!s.free,ok=s.free?acknowledged:book.credited(g);
-  const reason=s.leaks.length?beasts[s.leaks.at(-1)].name:'';
+  const fatal=won?null:fatalLeak(s);
+  const reason=fatal?`${beasts[fatal].name} took the last heart`:'The last heart was lost';
   const name=won?(s.free?'Beyond the reef':final?'The coast sings':l.bellTowers>1?'Bell towers defended':'Bell tower defended'):'Bell tower breached';
   const summary=won?s.free?'All six extra waves are clear. Your campaign stars are safe.':final?'The last bell rings. The Soundless dives, and for the first time in a hundred tides the little Blinks sing back.':
     s.life===g.maxLife?'A perfect watch. Every swimmer turned away.':'The watch held. Keep every heart to earn three stars.':
-    `${reason} broke through in wave ${s.wave+1}. ${g.wave.cue||l.tip}`;
+    `${reason} in wave ${s.wave+1}. Wave advice: ${g.wave.cue||l.tip}`;
   const next=levels[following(l.id)];
   const more=won&&!ok?`<p role="alert" class="note saveAlert">${book.conflict(l.id,s.free)?'Another tab changed this watch. Its save is protected. Reload to use it.':s.free?'Freeplay completion could not be saved. Campaign credit is safe.':'Victory still needs saving. Keep this tab open and retry. Your previous checkpoint stays in place if saving fails.'}</p>
    <button class="primary" data-do="retrySave">${icon('restart')}Retry save</button>`:
@@ -201,7 +213,7 @@ export function report(g,book,acknowledged=false) {
   return `<section class="report ${won?'victory':''} ${won&&final?'finale':''}">
     ${won&&final?'<canvas id="coda" aria-hidden="true"></canvas>':''}
     <span class="kicker">${s.free?'Freeplay · ':l.fixture?'Layout test · ':''}${g.rules.name} · ${number(l.ordinal)} · ${l.name}</span>
-    ${won&&!s.free?ratingStars(stars(s.life,g.maxLife)):won?'':sprite(s.leaks.at(-1)||'b')}
+    ${won&&!s.free?ratingStars(stars(s.life,g.maxLife)):fatal?sprite(fatal):''}
     <h2 id="modalHeading">${name}</h2>
     <p>${summary}</p>
     <div class="statusline"><span>${icon('heart')}${s.life}/${g.maxLife}</span><span>${s.kills} stopped</span><span>${icon('bell')}Ring Bell ×${s.uses}</span></div>
