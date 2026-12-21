@@ -164,7 +164,7 @@ export function guideView(tab,difficulty='classic') {
     <p>Beside Start wave, choose Auto-start off, a three-second countdown or Instant. Tap Cancel to wait. If editing holds the next wave, cancel before closing the editor or your chosen delay begins. First waves, retries and restored waves wait for you to start.</p>
     <h3>Choose a link</h3>
     <p>Aiming Buoy moves the origin of its partner’s shots for a short time. Chorus adds a hit on a different swimmer. Both need an attacker in reach. Tap Link to cycle through eligible partners. Supports cannot link to each other.</p>
-    <p>Tap Gate on an Urchin Bed to move its traps. Redirecting during play empties the bed. Tap Post to reweave a Loom. The highlighted diamonds show its crossings. ${globalThis.KELP_LACE?'Tide Ram leads the first swimmer and fills its wheel before each push.':'Tide Ram aims ahead of swimmers. Tap Auto-aim and drag or use the slider to lock a direction. Tap the bearing and choose Auto to follow swimmers again.'} A broad fan moves more swimmers and a narrow jet exposes plate. Ring Bell and all Tide Rams share a push limit.</p>
+    <p>Tap Gate on an Urchin Bed to move its traps. Redirecting during play empties the bed. Tap Post to cycle outlined Loom targets. Similar crossings favor the shorter thread. Numbers mark cuts; + means a follow-up downstream. * marks a cut and a follow-up sharing one badge. A Loom hits each swimmer at most once per tick. ${globalThis.KELP_LACE?'Tide Ram leads the first swimmer and fills its wheel before each push.':'Tide Ram aims ahead of swimmers. Tap Auto-aim and drag or use the slider to lock a direction. Tap the bearing and choose Auto to follow swimmers again.'} A broad fan moves more swimmers and a narrow jet exposes plate. Ring Bell and all Tide Rams share a push limit.</p>
     <h3>Stars &amp; second chances</h3>
     <p>Keep every heart for three stars, three to five for two. Glass Bell gives you just one heart. If you run out of hearts, retry the wave to recover its starting towers and balance.</p>
     <h3>Freeplay</h3>
@@ -175,7 +175,7 @@ export function guideView(tab,difficulty='classic') {
   </div>`;
   const towers=Object.entries(gear).map(([key,t],i)=>`<article class="entry chapterArt">${artButton(key,t,i)}<div>
     <div class="guideLabel">${sprite(key)}<h3>${t.name} ${coin(t.cost)}</h3></div><p>${t.info}</p>
-    <strong>${t.tag} · ${t.levels[0].range} base reach${key==='loom'?' · On crossing':' · '+(t.levels[0].delay/HZ).toFixed(2)+'s'}</strong>
+    <strong>${t.tag} · ${t.levels[0].range} ${key==='loom'?'tether reach · On crossing':'base reach · '+(t.levels[0].delay/HZ).toFixed(2)+'s'}</strong>
     <p>Ranks II / III / IV cost ${t.price.join(' / ')} shells.</p>
     ${t.branches.map((name,i)=>`<p><b>${name}</b> · ${t.notes[i]}<br><b>IV · ${t.crowns[i]}</b> · ${t.perks[i]}</p>`).join('')}
     </div></article>`).join('');

@@ -1,6 +1,6 @@
 import {freeWaves,levels} from './levels.js';
 import {at} from './routes.js';
-import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,resetGear,maxShove} from './tactics.js';
+import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove} from './tactics.js';
 import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
 
 export const aims = ['First','Strong','Hunt'];
@@ -325,21 +325,20 @@ export class Game {
         if(t.azimuth!==undefined||t.link!==t.tracking)delete t.tracking;
       }
       if(incoming&&directed.includes(t.type)){
-        const before=options({level:oldLevel},i,t);
-        if(!before.some(p=>p.key===t.link))return false;
+        const old=savedLink({level:oldLevel},i,t);
+        if(!old)return false;
         // Work only on the cloned snapshot, including its rewind state.
         // A previously launched stroke keeps its immutable endpoints.
         if(t.type==='ram'){delete t.azimuth;delete t.tracking;t.link=null}
         if(t.type==='urchin'){
-          const old=before.find(p=>p.key===t.link);
           const sameGate=options(game,i,t).filter(p=>p.lane===old.lane);
           t.link=(sameGate.sort((a,b)=>Math.abs(old.d-a.d)-Math.abs(old.d-b.d))[0]||options(game,i,t)[0])?.key
         }
-        if(t.type==='loom'&&!options(game,i,t).some(p=>p.key===t.link))t.link=options(game,i,t)[0]?.key
+        if(t.type==='loom'&&!savedLink(game,i,t))t.link=options(game,i,t)[0]?.key
       }
       if(l.reefTrial&&t.type==='ram'){
         if(t.link!==null||t.azimuth!==undefined)return false
-      }else if(directed.includes(t.type)&&!options(game,i,t).some(p=>p.key===t.link))return false;
+      }else if(directed.includes(t.type)&&!savedLink(game,i,t))return false;
       if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
         !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
         !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;
