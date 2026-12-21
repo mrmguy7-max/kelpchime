@@ -261,6 +261,7 @@ function volley(c,e,u,motion,A,B,master){
  const {at,path,line}=brush(c);
  // The shaft is already at contact on the damage tick. Only its wake fades.
  for(const [i,dest] of e.targets.entries()){
+   if(e.retired?.has(dest))continue;
    const shaft=e.rack?.from[i]||e.pose;
    if(contactOnly(shaft,dest)){
      sparkle(c,dest.x,dest.y,4,ice);ring(c,dest,B?8:6,cream,1.4,true);continue

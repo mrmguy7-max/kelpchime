@@ -14,6 +14,7 @@ import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
 const layer=()=>document.createElement('canvas');
 const ink='#071d31';
 const directShot=type=>type==='dart'||type==='ember';
+const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
 const mark=(ctx,text,x,y,r=7,active=true)=>{
  const {oval}=brush(ctx);
  oval(x,y,r,r,active?'#072740ef':'#123649dc',active?cream:'#9cb4ae',1.1);
@@ -473,10 +474,20 @@ export class Board {
    // These strikes resolve on this tick, before removals. Latch the real
    // heading and drain the turn now, including any pending Buoy link.
    if(directShot(e.type)){
+     // One physical outlet can show only its latest pose after catch-up.
+     // Earlier releases keep their contacts, without a second shaft.
+     for(const f of this.effects){
+       if(f.kind==='shot'&&directShot(f.type)&&f.pose.foot===slot.foot)f.spent=true
+     }
      head.aim({...frozen,fresh:true},this.fire);
      head.advance(0,this.fire,true)
    }else head.aim(frozen,this.fire,!this.motion);
    if(e.kind==='surge'&&this.motion&&!g.level.reefTrial)this.turn(e.index);
+  }else if(e.kind==='pop'){
+    // Direct hits and removals use the same sampled route point. Give
+    // only a matching pop the same first draw as the waiting strike.
+    const fresh=this.effects.some(f=>f.fresh&&f.kind==='shot'&&f.targets.some(p=>samePoint(p,e)));
+    enqueue(this.effects,{...e,fresh})
   }else enqueue(this.effects,e)
  }
  advance(dt){
@@ -487,6 +498,32 @@ export class Board {
   this.effects=this.effects.filter(e=>e.age<e.ttl);
   for(const slot of this.slots)slot.head?.advance(dt,this.fire,!this.motion);
   this.maxFX=Math.max(this.maxFX,this.effects.length)
+ }
+ drawDirect(e,active){
+  const ctx=this.ctx,{oval}=brush(ctx);
+  const away=t=>!active.some(([fish,p])=>fish.id===t.id&&distance(p,t)<=beasts[fish.kind].size);
+  // Latch a stationary fallback on first paint. If another salvo already
+  // owns this outlet, show just the earlier points of contact.
+  if(!e.marks){
+    e.localOnly=e.spent;
+    e.marks=e.localOnly?e.targets:e.targets.filter(away)
+  }else if(!e.spent){
+    // A swimmer can move or die between paints. Retire just its trail
+    // without shifting a sibling onto a different rail or reviving a body.
+    for(const t of e.targets)if(!e.marks.includes(t)&&away(t))(e.retired??=new Set()).add(t)
+  }
+  if(!e.spent&&e.retired?.size!==e.targets.length)gesture(ctx,e,this.game.level,this.motion,this.contrast);
+  for(const t of e.marks){
+    // No animated pop under Reduced Motion. The queue can also evict one.
+    if(this.motion&&this.effects.some(f=>f.kind==='pop'&&samePoint(f,t)))continue;
+    ctx.save();ctx.globalAlpha*=Math.min(1,(1-e.age/e.ttl)*2.8);
+    if(e.localOnly)sparkle(ctx,t.x,t.y,4.2,cream);
+    else{
+      oval(t.x,t.y,5.6,4.2,null,ink,3);
+      oval(t.x,t.y,5.6,4.2,null,cream,1.45)
+    }
+    ctx.restore()
+  }
  }
  draw(dt=0,alpha=this.alpha,speed=1){
   if(!this.ready)return;
@@ -585,6 +622,7 @@ export class Board {
   foreground(ctx,this.ports,g,active);
   for(const e of this.effects){
    if(e.kind==='leak'&&e.port)contact(ctx,e,this.motion,this.contrast);
+   else if(e.kind==='shot'&&directShot(e.type))this.drawDirect(e,active);
    else gesture(ctx,e,l,this.motion,this.contrast)
   }
   // The last layer always belongs to enemy health and the occupied lane.

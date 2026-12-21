@@ -2,12 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Board} from '../docs/board.js';
 import {Game} from '../docs/game.js';
+import {WaveClock} from '../docs/clock.js';
 import {footprint,defaultAim,contactOnly} from '../docs/rig.js';
 import {enqueue} from '../docs/wake.js';
 
 // Play The Last Peal using one legal purchase. Exercise the campaign
 // renderer's real event and head queues, without requiring a DOM.
-function opening(type,site,grade,ticks,motion=true){
+function start(type,site,grade,motion){
  const log=[],shots=[];
  const b=Object.assign(Object.create(Board.prototype),{effects:[],maxFX:0,motion,swim:{sync(){}}});
  const g=b.game=new Game(17,e=>{
@@ -26,6 +27,10 @@ function opening(type,site,grade,ticks,motion=true){
  assert.equal(g.s.towers[i].grade,grade);
  const control=Game.restore(g.s);
  assert(g.start());assert(control.start());
+ return {b,g,control,log,shots,i}
+}
+function opening(type,site,grade,ticks,motion=true){
+ const {b,g,control,log,shots,i}=start(type,site,grade,motion);
  for(let n=1;n<=ticks;n++){
    g.step();control.step();b.sync();
    // Include a frame longer than either effect on the decisive tick.
@@ -37,8 +42,58 @@ function opening(type,site,grade,ticks,motion=true){
  return {events,latest,shots,head:b.slots[i].head,fx:b.effects}
 }
 
+// Real 3× clock. At 60 Hz draw 34 reaches tick 51. Delay the next
+// draw to tick 64, then step into the following salvo at tick 65.
+function stalled(type,grade,motion,from,to){
+ const {b,g,control,shots}=start(type,1,grade,motion);
+ const clock=new WaveClock();
+ const frame=n=>{
+   const dt=clock.frame(n*1000/90,true,3,()=>{g.step();control.step();b.sync()});
+   if(dt)b.advance(dt*3)
+ };
+ for(let n=0;n<=from;n+=1.5)frame(n);
+ assert.equal(g.s.tick,from);frame(to);
+ assert.equal(g.s.tick,to);
+ assert.deepEqual(g.s,control.s);
+ return {b,frame,shots:shots.filter(s=>s.tick>from)}
+}
+function assertPops(b,shot){
+ for(const t of shot.targets){
+   assert(!b.game.s.enemies.some(e=>e.id===t.id));
+   const pops=b.effects.filter(e=>e.kind==='pop'&&e.x===t.x&&e.y===t.y);
+   assert.equal(pops.length,1,'missing or duplicate pop for '+t.id);
+   assert.equal(pops[0].age,shot.age)
+ }
+}
 for(const motion of [true,false]){
  const mode=motion?'normal':'reduced';
+ test('Broadside keeps both contacts through a missed 3× draw · '+mode,()=>{
+   const {b,frame,shots}=stalled('dart',4,motion,51,64);
+   assert.deepEqual(shots.map(s=>s.tick),[57]);
+   const shot=b.effects.find(e=>e.kind==='shot');
+   assert.deepEqual(shot.targets.map(t=>t.id),[4,3]);
+   assert.equal(shot.age,0);assertPops(b,shot);
+   frame(65);
+   assert.deepEqual(b.effects.filter(e=>e.kind==='shot'&&!e.spent).map(e=>e.aim),[7]);
+   assertPops(b,shot);
+   frame(72);
+   assert(!b.effects.includes(shot));
+   assert(!b.effects.some(e=>e.kind==='pop'))
+ });
+ test('Crucible retains a terminal cue across a 100 ms draw · '+mode,()=>{
+   const {b}=stalled('ember',5,motion,72,81);
+   const shot=b.effects.find(e=>e.kind==='shot');
+   assert.equal(shot.aim,4);assertPops(b,shot)
+ });
+ test('Only the last salvo uses a mount after a 3× catch-up · '+mode,()=>{
+   const {b,shots}=stalled('dart',4,motion,51,73);
+   assert.deepEqual(shots.map(s=>s.tick),[57,65,73]);
+   const volleys=b.effects.filter(e=>e.kind==='shot');
+   assert.equal(volleys.length,3);
+   assert.deepEqual(volleys.map(e=>!!e.spent),[true,true,false]);
+   assert.equal(volleys[2].rack,b.slots[0].head.rack);
+   assertPops(b,volleys[0])
+ });
  test('Crucible contacts Flick before removal · '+mode,()=>{
    const {events,latest,fx}=opening('ember',1,5,81,motion);
    assert.deepEqual(events,['shot','release','pop']);
@@ -55,6 +110,16 @@ for(const motion of [true,false]){
    assert(east.tip.x>east.p.x&&west.tip.x<west.p.x)
  })
 }
+
+test('A pop elsewhere still expires during catch-up',()=>{
+ const {b,g}=start('dart',1,4,true);
+ for(let n=0;n<57;n++){g.step();b.sync();if(n<56)b.advance(1/30)}
+ b.emit({kind:'pop',x:200,y:250});
+ b.advance(.3);
+ const shot=b.effects.find(e=>e.kind==='shot');
+ assertPops(b,shot);
+ assert.equal(b.effects.filter(e=>e.kind==='pop').length,2)
+});
 
 test('Twinshot and Broadside point each used rail outward or resolve a close contact',()=>{
  let triple=false,close=false;

@@ -29,18 +29,32 @@ async function check(t,label){
 // shafts must reach both targets without drawing through the mounting.
 async function contactPaint(page){
  const failures=await page.evaluate(async()=>{
-   const {Head}=await import('./rig.js'),{gesture}=await import('./wake.js');
+   const {Head}=await import('./rig.js'),{Board}=await import('./board.js');
    const canvas=document.createElement('canvas');canvas.width=240;canvas.height=140;
    const ctx=canvas.getContext('2d',{willReadFrequently:true}),bad=[];
+   const board=new Board(canvas,null);board.game={level:null};
    const painted=(x,y)=>ctx.getImageData(x-3,y-3,7,7).data.some((a,i)=>i%4===3&&a>0);
    for(const type of ['ember','dart'])for(const motion of [true,false]){
      const head=new Head({x:120,y:108,u:.5},type);
-     const targets=[{x:216,y:65}];if(type==='dart')targets.push({x:24,y:65});
-     ctx.clearRect(0,0,240,140);
+     const targets=[{id:1,x:216,y:65}];if(type==='dart')targets.push({id:2,x:24,y:65});
+     const live=targets.map(t=>[{id:t.id,kind:'b'},t]);board.motion=motion;
      head.aim({kind:'shot',type,grade:type==='dart'?4:5,targets},e=>{
-       gesture(ctx,{...e,age:0,ttl:.15},null,motion)
+       const shot={...e,age:0,ttl:.15};
+       const paint=(fx,active)=>{ctx.clearRect(0,0,240,140);board.drawDirect(fx,active)};
+       paint(shot,live);
+       if(!targets.every(p=>painted(p.x,p.y))||painted(120,68))bad.push({type,motion,why:'first'});
+       // A departed target must not erase a sibling or reappear later.
+       shot.age=.03;paint(shot,live.slice(1));
+       if(painted(216,65)||type==='dart'&&!painted(24,65))bad.push({type,motion,why:'departed'});
+       paint(shot,live);
+       if(painted(216,65))bad.push({type,motion,why:'reappeared'});
+       // No bodies and no pop budget. The outer rim must outlast the
+       // shaft when the next salvo takes over this outlet.
+       const hit={...e,age:0,ttl:.15};paint(hit,[]);
+       if(!painted(222,65))bad.push({type,motion,why:'rim'});
+       hit.spent=true;hit.age=.03;paint(hit,[]);
+       if(!painted(222,65)||painted(185,65))bad.push({type,motion,why:'superseded'})
      },true);
-     if(!targets.every(p=>painted(p.x,p.y))||painted(120,68))bad.push({type,motion})
    }
    return bad
  });
