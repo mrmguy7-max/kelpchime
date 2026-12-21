@@ -63,6 +63,20 @@ export function contactOnly(pose,target){
   const dx=target.x-pose.p.x,dy=target.y-pose.p.y;
   return dx*dx+dy*dy<=(pose.length+3)**2
 }
+// Pivot Twinshot and Broadside's existing rails independently. Assign
+// target two the nearer side and keep any unused rail facing forward.
+function splitRack(pose,grade,targets){
+ if(grade!==2&&grade!==4)return;
+ const {foot,yaw,p}=pose,dx=-Math.sin(yaw),dy=Math.cos(yaw),second=targets[1];
+ const side=second&&dx*(second.x-p.x)+dy*(second.y-p.y)<0?-1:1;
+ const parts=(grade===2?[-4,4]:[0,8,-8]).map((slot,i)=>{
+   const shift=slot*side*foot.u;
+   const mount={...foot,x:foot.x+shift*dx,y:foot.y+shift*dy};
+   const dest=targets[i],angle=dest?direction(mount,'dart',dest):yaw;
+   return {...project(mount,'dart',angle,grade),rail:true,active:!!dest}
+ });
+ return {parts,from:parts.slice(0,targets.length)}
+}
 // Each retarget interpolates on the shortest arc. At release latch an
 // immutable socket and independent destinations. A subsequent release cannot
 // move the old effect. The timeline is visual only and never delays a hit.
@@ -74,6 +88,11 @@ export class Head {
   steer(to,instant=false){
     const start=this.queue.at(-1)?.angle??this.yaw;
     const angle=start+delta(direction(this.foot,this.type,to)-start);
+    // Keep a spread battery open for nearby follow-up shots.
+    if(this.rack&&!this.foot.study){
+      if(!instant&&Math.abs(delta(angle-this.yaw))<.35)return;
+      this.rack=null
+    }
     if(instant){this.yaw=angle;this.queue.length=0}
     else if(Math.abs(start-angle)>.0001){
      const last=this.queue.at(-1);
@@ -86,8 +105,8 @@ export class Head {
     const angle=direction(this.foot,this.type,to);
     const pose=project(this.foot,this.type,angle,e.socketGrade??e.grade);
     const frozen={...e,from:pose.tip,targets:e.targets.map(p=>({...p})),pose};
-    if(equipped&&this.type==='dart'){
-      const rack=socketRack(pose,e.grade,e.targets);
+    if(this.type==='dart'){
+      const rack=pose.view==null?splitRack(pose,e.grade,e.targets):socketRack(pose,e.grade,e.targets);
       if(rack){frozen.rack=rack;frozen.from=rack.from[0].tip}
     }
     if(e.charge)this.charge=10/30;

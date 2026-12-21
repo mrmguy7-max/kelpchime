@@ -118,13 +118,14 @@ export function compass(degrees){
 // A brief look downrange while winding a carriage. This returns a visual
 // bearing only. A real event remains the sole authority for a release.
 export function carriageLead(g,i,t) {
- if(!t||(t.type!=='dart'&&t.type!=='lens')||t.cooldown>7||g.relays?.get(i))return;
+ if(!t||(t.type!=='dart'&&t.type!=='lens'&&t.type!=='ember')||t.cooldown>7||g.relays?.get(i))return;
  const r=sq(reach(g.level,stat(t))),site=g.level.pads[i];
  const list=[];
  for(const e of g.s.enemies) {
    if(e.hp<=0)continue;
    const route=g.level.routes[e.lane];
-   const d=predict(e,t.cooldown||1);
+   // An idle carriage can start turning three ticks before range entry.
+   const d=predict(e,t.cooldown||(g.level.reefTrial?1:3));
    if(d>=route.length)continue;
    const meet=at(route,d);
    if(near(meet,site)<=r)list.push({id:e.id,lane:e.lane,max:e.max,kind:e.kind,d,meet})
