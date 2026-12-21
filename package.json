@@ -12,7 +12,7 @@
     "test": "node --test tests/*.test.mjs",
     "seal": "node tools/seal.mjs",
     "check": "node tools/seal.mjs --check && npm test && npm run test:legacy",
-    "test:browser": "node tests/play.mjs",
+    "test:browser": "node tests/play.mjs && node tests/render-recovery.mjs compact",
     "test:drydock": "node tests/drydock.mjs",
     "test:expansion": "node tests/expansion.mjs",
     "test:migration": "node tests/migration.mjs",

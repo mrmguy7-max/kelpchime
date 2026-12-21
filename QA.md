@@ -28,6 +28,8 @@ The migration suite uses a full checkout including `0e6257bc0dad6525f017e07d3ffe
 
 ## Focused regressions
 
+- Run `node tests/render-recovery.mjs` for offline background return, lost terrain and portrait layers, delayed and failed decodes, Pause and Retry, and redraws across all islands.
+
 - Run `node tests/phone-polish.mjs` for compact and standard touch, landscape, keyboard and WebKit. Covers pace switches, both edit modes, focus, upgrade branches and countdown holds.
 - Run `node tests/instant.mjs` for next-frame wave order, held and live edits, cancellation, mode changes, visibility and all six Freeplay waves with Instant.
 - Run `npm run test:freeplay -- compact phone webkit` for the opt-in and all six waves with manual and automatic starts. Run `node tests/free-lineage.mjs` for a two-star win, a saved Freeplay game, a three-star replay, stale-tab protection and an offline resume.

@@ -1,10 +1,10 @@
-import {brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
+import {raster as layer,brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
 import {gear,beasts,directed,linked,HZ} from './catalog.js';
 import {WIDTH,HEIGHT,distance} from './routes.js';
 import {stats} from './game.js';
 import {reach,carriageLead,autoRam} from './tactics.js';
 import {survey} from './survey.js';
-import {ground,artwork,actors,loadRam} from './artwork.js';
+import {checkPaint,ground,artwork,actors,loadRam} from './artwork.js';
 import {mount,urchin} from './moorings.js';
 import {footprint,defaultAim,Head,direction,project} from './rig.js';
 import {SwimLayer,sampleChannel} from './swim.js';
@@ -12,7 +12,6 @@ import {gatesFor,liftPorts,foreground,contact} from './ports.js';
 import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
 import {loomContacts} from './loom-preview.js';
 
-const layer=()=>document.createElement('canvas');
 const ink='#071d31';
 const directShot=type=>type==='dart'||type==='ember';
 const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
@@ -32,8 +31,7 @@ function laneCurve(r){
 function drape(ctx,img,l,dx,dy,col){
  const {grad,line,oval,at,poly}=brush(ctx),h=l.height||HEIGHT,w=WIDTH;
  const x=-dx-3,y=-dy-3,W=w-2*x,H=h-2*y;
- // A wash sampled from the local scene, without enlarging and accidentally
- // repeating apparently empty pads outside the interactive field.
+ // Blur the margins so they never resemble extra pads.
  const tone=layer();tone.width=11;tone.height=14;
  const g=tone.getContext('2d');
  g.imageSmoothingQuality='high';g.drawImage(img,0,0,tone.width,tone.height);
@@ -342,11 +340,12 @@ function drawingTethers(ctx,g,selected){
 }
 export class Board {
  constructor(canvas,holder){
-  this.canvas=canvas;this.holder=holder;this.base=layer();this.ctx=canvas.getContext('2d',{alpha:false});
+  this.canvas=canvas;this.holder=holder;this.ctx=canvas.getContext('2d',{alpha:false});
   this.motion=true;this.contrast=false;this.selection={};this.effects=[];this.ready=false;
   this.clock=0;this.age=0;this.alpha=1;this.releases=0;this.maxFX=0;
  }
  bind(game){
+  this.base=layer();fans.clear();
   this.game=game;this.ports=gatesFor(game.level);this.ready=false;this.effects.length=0;this.bg=null;
   this.age=0;this.clock=0;this.onLoading?.(true);
   this.swim=new SwimLayer((lane,d)=>sampleChannel(game.level.routes[lane],d),{
@@ -364,11 +363,15 @@ export class Board {
   this.side=game.level.routes.map(r=>r.samples[24].x>210?-1:1);this.ready=false;this.alpha=1;
   this.sync(true);this.restoreFlights();
   this.resize();
-  this.loading=Promise.all([ground(game.level),actors(),loadRam(game.level)]).then(([img])=>{
-    if(game!==this.game)return;
-    this.bg=img||survey(game.level);this.resize();this.onLoading?.(false)
+  const current=()=>this.loading===task&&game===this.game;
+  const task=this.loading=Promise.all([ground(game.level),actors(),loadRam(game.level)]).then(([img])=>{
+    if(!current())return;
+    this.bg=img||survey(game.level);this.resize();
+    if(this.ctx.isContextLost?.())throw Error();
+    checkPaint(this.base);checkPaint(this.canvas);
+    this.onLoading?.(false)
   }).catch(()=>{
-    if(game===this.game)this.onError?.()
+    if(current()){this.bg=null;this.onError?.()}
   })
  }
  sync(reset=false,dt=1/HZ){
@@ -386,8 +389,7 @@ export class Board {
   }
  }
  restoreFlights(){
-  // Reload redraws a pending warning, shell or return trip at its actual
-  // age. A restored visual never fires a second sound or combat action.
+  // Rebuild in-flight shots at their current age without replaying audio or damage.
   const g=this.game;
   this.effects=this.effects.filter(e=>!e.airborne);
   for(const f of g.s.flights){
@@ -544,7 +546,7 @@ export class Board {
   }
  }
  draw(dt=0,alpha=this.alpha,speed=1){
-  if(!this.ready)return;
+  if(!this.ready||!this.bg)return;
   const ctx=this.ctx,g=this.game,l=g.level,s=g.s;
   this.alpha=alpha;
   this.clock+=dt;this.age+=dt*speed;
