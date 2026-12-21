@@ -13,6 +13,7 @@ import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
 
 const layer=()=>document.createElement('canvas');
 const ink='#071d31';
+const directShot=type=>type==='dart'||type==='ember';
 const mark=(ctx,text,x,y,r=7,active=true)=>{
  const {oval}=brush(ctx);
  oval(x,y,r,r,active?'#072740ef':'#123649dc',active?cream:'#9cb4ae',1.1);
@@ -355,10 +356,11 @@ export class Board {
   this.swim.sync(this.game.s.enemies.map(e=>({id:e.id,lane:e.lane,distance:e.d,radius:beasts[e.kind].size})),dt,reset);
   if(reset){this.alpha=1;this.effects.length=0;for(const slot of this.slots)slot.head=null}
   this.bindHeads();
-  if(this.game.level.reefTrial&&this.motion&&this.game.s.mode==='sail'){
+  if(this.motion&&this.game.s.mode==='sail'){
    for(const [i,slot] of this.slots.entries()){
     const h=slot.head;
     if(!h||h.pulse>.006||h.queue.some(x=>x.event))continue;
+    if(!this.game.level.reefTrial&&!directShot(h.type))continue;
     const lead=carriageLead(this.game,i,this.game.s.towers[i]);
     if(lead)h.steer(lead)
    }
@@ -468,12 +470,20 @@ export class Board {
      this.fire(e);return
    }
    const frozen=e.kind==='surge'?{...e,targets:[{...(e.meet||e.end)}]}:relay?{...e,socketGrade:g.s.towers[e.relay]?.grade||0}:e;
-   head.aim(frozen,this.fire,!this.motion);
+   // These strikes resolve on this tick, before removals. Latch the real
+   // heading and drain the turn now, including any pending Buoy link.
+   if(directShot(e.type)){
+     head.aim({...frozen,fresh:true},this.fire);
+     head.advance(0,this.fire,true)
+   }else head.aim(frozen,this.fire,!this.motion);
    if(e.kind==='surge'&&this.motion&&!g.level.reefTrial)this.turn(e.index);
   }else enqueue(this.effects,e)
  }
  advance(dt){
-  for(const e of this.effects)e.age+=dt;
+  // A long frame at 3× must still present a new contact once.
+  for(const e of this.effects){
+    if(e.fresh)e.fresh=false;else e.age+=dt
+  }
   this.effects=this.effects.filter(e=>e.age<e.ttl);
   for(const slot of this.slots)slot.head?.advance(dt,this.fire,!this.motion);
   this.maxFX=Math.max(this.maxFX,this.effects.length)

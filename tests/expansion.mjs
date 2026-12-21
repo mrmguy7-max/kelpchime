@@ -25,7 +25,29 @@ async function check(t,label){
  });
  assert.deepEqual(clips,[],label+' text overflow')
 }
+// Test the actual first paint separately from the event queue. Opposed
+// shafts must reach both targets without drawing through the mounting.
+async function contactPaint(page){
+ const failures=await page.evaluate(async()=>{
+   const {Head}=await import('./rig.js'),{gesture}=await import('./wake.js');
+   const canvas=document.createElement('canvas');canvas.width=240;canvas.height=140;
+   const ctx=canvas.getContext('2d',{willReadFrequently:true}),bad=[];
+   const painted=(x,y)=>ctx.getImageData(x-3,y-3,7,7).data.some((a,i)=>i%4===3&&a>0);
+   for(const type of ['ember','dart'])for(const motion of [true,false]){
+     const head=new Head({x:120,y:108,u:.5},type);
+     const targets=[{x:216,y:65}];if(type==='dart')targets.push({x:24,y:65});
+     ctx.clearRect(0,0,240,140);
+     head.aim({kind:'shot',type,grade:type==='dart'?4:5,targets},e=>{
+       gesture(ctx,{...e,age:0,ttl:.15},null,motion)
+     },true);
+     if(!targets.every(p=>painted(p.x,p.y))||painted(120,68))bad.push({type,motion})
+   }
+   return bad
+ });
+ assert.deepEqual(failures,[])
+}
 async function familyWalk(t,name){
+ if(name==='compact')await contactPaint(t.p);
  const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
  assert.equal(l.open.length,15);assert.equal(keys,hotkeys);
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);
