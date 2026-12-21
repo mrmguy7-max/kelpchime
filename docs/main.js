@@ -12,12 +12,19 @@ import {portrait} from './moorings.js';
 import {icon,number,ratingStars} from './icons.js';
 import {Sound} from './sound.js';
 import {openBook} from './storage.js';
+import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} from './practice.js';
 import {hud,controls,situation,quickUpdate} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
 import {control,minor,soundControl,paceControls,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,report} from './panels.js';
 
 const $=id=>document.getElementById(id);
-const book=openBook(),prefs=book.prefs,audio=new Sound(prefs);
+const campaign=openBook(),audio=new Sound(campaign.prefs);
+let book=campaign,prefs=book.prefs;
+function useBook(next){
+  book=next;
+  audio.prefs=prefs=book.prefs;
+  applyPrefs()
+}
 const board=new Board($('board'),$('posts')),clock=new WaveClock(),nextWave=new NextWave();
 const sheet=$('sheet');
 let screen='home',game=null,selected=book.current,sel={},chapter=0;
@@ -156,7 +163,9 @@ function homeButtons() {
   set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${mode}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
   set('menu',`<button data-do="go" class="primary go">${icon('play')}<span>${text}<small>${number(l.ordinal)} · ${l.name}${run?' · Wave '+(run.wave+1):''}</small></span></button>
     <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/${levels.length*3}</span></button>
-    ${paceControls(prefs)}`);
+    ${paceControls(prefs)}<div class="training">
+    <button class="minor" data-do="practice" aria-haspopup="dialog">Practice</button>
+    <button class="minor" data-do="rescue" aria-haspopup="dialog">Rescue Watch</button></div>`);
   set('extras',minor('guide','book','Field guide')+minor('install','install',window.harbor.status().installed?'Offline play':'Install'));
 }
 function switchScreen(name,replaced=false) {
@@ -175,6 +184,7 @@ function switchScreen(name,replaced=false) {
   sel={};$('stage').classList.remove('pointing');clock.reset();
   if(name!=='battle'){game=null;board.game=null;board.ready=false}
   if(name==='home') {
+    if(book.side)useBook(campaign);
     poster($('poster'));homeButtons();
     if(book.conflicts.size)notice('Another tab changed a saved game. Reload to use its save.');
     else if(book.unsavedWatches)notice('Some changes are in this session only. Keep this tab open.');
@@ -278,7 +288,10 @@ function renderWatch() {
     post.setAttribute('aria-pressed',i===sel.index);
   }
   const held=s.mode==='sail'&&editing(sel)&&prefs.pauseEdit;
-  if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
+  if(game.side){
+    const phase=game.gates?'Rescue':game.side.key==='opening'?'Drill':'Experiment';
+    $('hud').querySelector('.kicker').textContent=phase+' · W'+(game.gates?s.wave+1:game.side.wave)+(held?' · Hold':'');
+  }else if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
   layoutBanner();
   quickUpdate(game,sel);
   if(focus&&!$('commands').contains(document.activeElement))matchingControl($('commands'),focus)?.focus({preventScroll:true});
@@ -299,7 +312,7 @@ function watchAlert(message,action){
   alert.scrollIntoView({block:'center',behavior:'instant'});
 }
 function embark(id,restart=false,free=false) {
-  if(!book.canPlay(id))return;
+  if(book.side||!book.canPlay(id))return;
   const blocked=message=>watchAlert(book.conflict(id,free)?'Another tab changed this game. Reload to use its save.':
     book.readFailure?'Cannot read this save. Check storage and try again.':message,
     restart?'replay':free?'free':'next');
@@ -328,11 +341,28 @@ function embark(id,restart=false,free=false) {
     if(game.s.mode==='won')acknowledged=book.finish(game);
     else if(!restart)book.checkpoint(game);
   }else if(game.s.recharted)book.checkpoint(game);
+  mount(state);
+}
+function enterExercise(key) {
+  const trial=exercise(key,onEvent);
+  if(!trial)return;
+  switchScreen('battle',true);
+  if(!book.side)useBook(practiceBook(campaign.prefs,!!trial.gates));
+  game=trial;picker=null;acknowledged=false;
+  mount();
+}
+function mount(state){
   const l=game.level;
   $('board').setAttribute('aria-label','Swimmers follow arrows from lettered gates. Defend '+l.defense+'. Each escape costs hearts. Tab to a site to build. Space starts a wave or uses Ring Bell to push swimmers back.');
   $('posts').innerHTML=l.pads.map((_,i)=>`<button type="button" class="post" data-do="site" data-id="${i}"></button>`).join('');
   board.selection=sel;
   board.bind(game);renderWatch();
+  if(game.side){
+    const message=game.gates?'Guard the short east channel at Gate B.':game.side.name+' · '+game.s.money+' shells';
+    banner(message,2800);
+    announce(game.side.label+'. '+message+'. No campaign progress.');
+    return
+  }
   if(['lost','won'].includes(game.s.mode))openPanel('report');
   else if(game.paused)openPanel('pause');
   else if(game.s.recharted)banner('New channels · Back to wave '+(game.s.wave+1)+' start'+(game.s.rewound?' · Full refunds':''),4600);
@@ -356,6 +386,17 @@ function onEvent(e) {
   if(!['won','lost','rest'].includes(e.kind))return;
   const resting=e.kind==='rest';
   clock.reset();stopNext(false);
+  if(game.side){
+    // End the drill at its real settlement. The Rescue intermission is
+    // always manual, even when Instant is enabled in the campaign.
+    sel={};board.selection=sel;
+    banner('');
+    const next=game.gates&&resting&&game.s.wave===5;
+    if(next)renderWatch();
+    else{quickUpdate(game,sel);board.draw(0)}
+    openPanel(next?'intermission':'result');
+    return
+  }
   if(!resting){sel={};board.selection=sel}
   if(e.kind==='won')acknowledged=book.finish(game);
   else book.checkpoint(game);
@@ -403,7 +444,7 @@ function closePanels() {
   clock.suspend();lastDraw=performance.now();
 }
 function dismiss() {
-  if(['report','failedArt'].includes(stack.at(-1)))return;
+  if(['report','result','failedArt'].includes(stack.at(-1)))return;
   const closed=stack.pop();
   if(stack.length)panelBody();
   else closePanels();
@@ -438,9 +479,13 @@ function panelBody(keepScroll=false) {
   if(!p)return;
   const before=sheet.contains(document.activeElement)?document.activeElement.dataset:{};
   const html={
+    practice:practiceMenu,
+    rescue:rescueBrief,
+    intermission:()=>sideReport(game),
+    result:()=>sideReport(game),
     report:()=>report(game,book,acknowledged),
     failedArt:()=>topOfSheet('Artwork unavailable','Game paused',null)+'<section class="inset stack"><p>Retry to redraw the island and towers.</p><button class="primary" data-do="retryArt">Retry artwork</button>'+minor('home','home','Main menu')+'</section>',
-    pause:()=>pauseView(game,book),
+    pause:()=>book.side?sidePause(game):pauseView(game,book),
     difficulty:()=>difficultyView(book),
     guide:()=>guideView(chapter,book.difficulty),
     painting:()=>paintingView(painting),
@@ -472,7 +517,17 @@ function handle(key,data) {
   if(!prefs.muted)audio.wake();
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
-    case 'home':switchScreen('home');break;
+    case 'practice':case 'rescue':if(screen==='home')openPanel(key);break;
+    case 'drill':if(stack.at(-1)==='practice')enterExercise(data.key);break;
+    case 'takeWatch':if(stack.at(-1)==='rescue')enterExercise('rescue');break;
+    case 'reset':if(game?.side)enterExercise(game.side.key);break;
+    case 'exercises':switchScreen('home');openPanel('practice');break;
+    case 'home':{
+      const back=game?.side&&(game.gates?'rescue':'practice');
+      switchScreen('home');
+      if(back)$('menu').querySelector('[data-do="'+back+'"]').focus({preventScroll:true});
+      break
+    }
     case 'difficulty':if(screen==='home'&&!game)openPanel('difficulty');break;
     case 'selectMode':
       if(screen==='home'&&!game&&book.select(data.key)) {
@@ -526,7 +581,7 @@ function handle(key,data) {
       break;
     }
     case 'pace':{
-      if(!['off','delay','instant'].includes(data.value))break;
+      if(book.side||!['off','delay','instant'].includes(data.value))break;
       // Changing pace must never turn an old countdown into a launch.
       const waiting=!!nextWave.claim;
       stopNext(false);
@@ -712,7 +767,12 @@ window.addEventListener('keydown',e=>{
   }
   if(!game)return;
   if(e.key==='Escape'&&nextWave.claim){stopNext();restoreFocus({do:'stopAuto'});return}
-  if(e.key==='Escape') {if(sel.type||sel.index!=null)choose();else pause();return}
+  if(e.key==='Escape') {
+    if(sel.type||sel.index!=null)choose();
+    // The default Escape action would dismiss the new dialog immediately.
+    else{e.preventDefault();pause()}
+    return
+  }
   if(e.key.toLowerCase()==='p') {handle('pause',{});return}
   if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&!sel.type&&sel.index==null) {
     e.preventDefault();handle(game.s.mode==='plan'?'start':'ring',{});

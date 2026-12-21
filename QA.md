@@ -13,6 +13,7 @@ Use Node 24 in CI. Install development dependencies with `npm ci --ignore-script
 | `npm run test:forks` | Matched branches and the effect of taking away a post or its last upgrade |
 | `npm run test:all-states` | Seeded Freeplay continuations on actual campaign-winning boards. Examine individual failures and alternative formations |
 | `node tests/tower-picker.mjs` | Native swipes across a wave clear, Auto-start and edit holds, full and restricted rosters, keys, no-drag controls and offline purchases |
+| `npm run test:exercises` | Two routes through Rescue Watch, exposed-gate loss, Practice resets and outcomes, campaign storage identity, keyboard and offline play. Also run by the browser suite |
 | `npm run test:browser` | Real taps, pause and return, loss, retry, victory, settings, keyboard focus and page errors |
 | `npm run test:expansion -- compact landscape keys modes ferry finale` | All 30 masteries, two supports, keyboard purchases, isolated modes, refit versus ordinary sales, and a reload while The Soundless is present |
 | `npm run test:drydock` | Final receipt on both sides of a reload and storage failure. Require 68 opening shells plus zero bounty and 58 clear for exactly 126 |
@@ -47,3 +48,7 @@ Browser emulation does not verify physical phones, sound on actual speakers, OS 
 ## Publication checks
 
 Pages is served from `main /docs` and runs independently of the tests. Review all results before releasing. After an authorized rollout, `node tools/verify-live.mjs` checks the deployed worker, the root page and each resource digest, then exercises a fresh isolated profile. Verify the exact expected commit and worker, recheck a returning profile and close every game client to test update activation. For a rollback, restore the complete prior tree with its own worker. Keep every unrelated change and every local save.
+
+### Tide Ram placement data
+
+Edit the source table in `tools/ram-poses.json`, then run `node tools/pack-ram.mjs` and `npm run seal`. The packer removes repeated bounds and stores atlas positions in fixed-width fields. `npm run check` compares every decoded entry with the original source table. No image processing is required.

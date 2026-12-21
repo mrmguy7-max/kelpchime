@@ -1,0 +1,119 @@
+import {levels} from './levels.js';
+import {Game} from './game.js';
+import {coin,icon} from './icons.js';
+import {minor,topOfSheet} from './panels.js';
+
+const reef=levels[8];
+export const presets=Object.freeze([
+  {key:'opening',label:'Campaign drill',name:'Lace Reef opening',wave:1,bank:reef.bank,hint:'Gate A · Normal campaign budget'},
+  {key:'armor',label:'Experiment',name:'Armored escort',wave:12,bank:5000,hint:'A + B · Ironclaws, Pearlbacks and Menders'},
+  {key:'swarm',label:'Experiment',name:'Swarm under pressure',wave:17,bank:5000,hint:'A + B · Fast schools and splitting Jellypods'}
+].map(Object.freeze));
+const rescue=Object.freeze({key:'rescue',label:'Rescue Watch',wave:5,name:'Breakwater Mouth'});
+// A completed drill may never start the following campaign wave, even
+// if a future result screen leaves its controls reachable.
+class Drill extends Game {
+  start(){return this.s.wave<this.side.wave&&super.start()}
+}
+export function makePracticeGame(preset,emit){
+  if(!presets.includes(preset))throw new RangeError('Unknown practice preset');
+  const g=new Drill(reef.id,emit,'classic');
+  g.side=preset;
+  g.s.wave=preset.wave-1;g.s.money=preset.bank;
+  return g;
+}
+
+// Watch the actual gate each swimmer used, including Jellypod children. Keep
+// the tally outside Game.s so no new fields enter the campaign save format.
+class Rescue extends Game {
+  start(){
+    if(this.s.wave>=6||!super.start())return false;
+    this.gates=[{stops:0,leaks:0},{stops:0,leaks:0}];
+    return true
+  }
+  resolve(e){
+    const {kills,leaks}=this.s,n=leaks.length;
+    super.resolve(e);
+    this.gates[e.lane].stops+=this.s.kills-kills;
+    this.gates[e.lane].leaks+=leaks.length-n
+  }
+}
+export function rescueWatch(emit=()=>{}){
+  // An authored reserve buys two western towers. Play the real preceding
+  // wave silently so their age, refund rights and post-wave state are exact.
+  const g=new Rescue(19,undefined,'surge');
+  g.s.money=476;g.s.wave=3;
+  g.build(0,'lens');g.upgrade(0,0);
+  g.build(2,'bomb');g.upgrade(2,0);g.upgrade(2,0);
+  g.start();
+  while(g.s.mode==='sail'&&g.s.tick<6000)g.step();
+  if(g.s.wave!==4||g.s.life!==3||g.s.money!==130)throw Error('Invalid rescue opening');
+  g.side=rescue;
+  g.before=g.s.kills;
+  g.emit=emit;
+  return g
+}
+
+// Only accessible preferences and audio choices carry in. All edits here
+// expire on exit. This object has no storage adapter or campaign ledger.
+export function practiceBook(settings={},challenge=false){
+  const prefs={muted:false,music:true,contrast:false,speed:1,pauseEdit:true,still:false,
+    musicVolume:42,sfxVolume:70,reduced:false,...settings,autoNext:false};
+  return {
+    side:true,current:challenge?19:reef.id,difficulty:challenge?'surge':'classic',
+    prefs,chart:{receipt:null},checkpoint:()=>false,save:()=>false,finish:()=>false
+  }
+}
+export function exercise(key,emit){
+  const p=key==='rescue'?rescue:presets.find(p=>p.key===key);
+  if(!p)return;
+  return p===rescue?rescueWatch(emit):makePracticeGame(p,emit)
+}
+
+const tile=p=>`<button type="button" class="choice" data-do="drill" data-key="${p.key}">
+  <span><b>${p.name}</b><strong>${p.label} · W${p.wave} · ${p.bank.toLocaleString('en-US')} shells</strong>
+  <small>${p.hint}</small></span>${icon('next')}</button>`;
+const action=(key,label)=>'<button class="primary" data-do="'+key+'">'+label+'</button>';
+const exit=()=>minor('home','home','Return to campaign');
+const startPractice=()=>minor('exercises','left','Practice menu');
+export function practiceMenu(){
+  return topOfSheet('Practice','Lace Reef · Classic')+`<section class="inset stack drills">
+    <p>Try one wave with all 15 towers. Experiments give you extra shells. No saves, stars or campaign progress.</p>
+    ${presets.map(tile).join('')}${minor('dismiss','left','Return to campaign')}</section>`
+}
+export function rescueBrief(){
+  return topOfSheet('Rescue Watch','Breakwater Mouth · Surge')+`<section class="inset stack drills">
+    <div class="statusline"><b>${icon('heart')} 3 hearts</b>${coin(130)}<b>2 waves</b></div>
+    <p>Save both bell towers through waves 5 and 6. Take your time. Each wave starts on your tap.</p>
+    <div class="dispatch"><strong>East · Gate B is exposed</strong>
+    <p>Three Flicks slipped past. Guard the short, marked channel against a tight school, then a Flick rush.</p></div>
+    <p><b>West · Gate A</b> has a Prism and a Mortar. Ironclaws arrive first, then Jellypods that split. Selling returns 70%.</p>
+    <small class="note">A separate challenge. No saves or campaign rewards.</small>
+    ${action('takeWatch','Plan the rescue')}${minor('dismiss','left','Return to campaign')}</section>`
+}
+export function sidePause(g){
+  return topOfSheet('Paused',g.side.label+' · '+g.rules.name)+`<section class="inset stack">
+    <div class="statusline"><span>Wave ${g.s.wave+1}</span><span>${icon('heart')} ${g.s.life}</span>${coin(g.s.money)}</div>
+    ${action('resume','Resume')}
+    <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
+    ${minor('reset','restart',g.gates?'Reset rescue':'Reset practice')}
+    <small class="note">Leaving ends this attempt. No campaign progress is affected.</small>
+    ${g.gates?'':startPractice()}${exit()}</section>`
+}
+export function sideReport(g){
+  const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.wave;
+  const next=g.gates&&!fail&&wave===5;
+  const label=g.gates?'Rescue Watch':'Practice';
+  const title=fail?'Bell tower breached':next?'Wave 5 defended':g.gates?'Both towers saved':'Practice wave cleared';
+  const gates=g.gates?.map(({stops,leaks},i)=>
+    '<p><b>'+['A · West','B · East'][i]+'</b> · '+stops+' stopped · '+leaks+' escaped</p>').join('');
+  const lines=fail?'No clear pay. Reset to try a new defense.':
+    'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award;
+  return topOfSheet(title,label+' · Wave '+wave,next?'dismiss':null)+`<section class="inset stack drills">
+    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span><span>${icon('heart')} ${s.life}</span>${coin(s.money)}</div>
+    ${gates?'<div class="dispatch"><strong>This wave</strong>'+gates+'</div>':''}
+    <p>${lines}</p>
+    ${next?'<p>Next, Jellypods split in the west. Flicks rush the short eastern lane.</p>'+action('dismiss','Plan wave 6'):
+      '<small class="note">No campaign rewards or saves.</small>'+action('reset',g.gates?'Try the rescue again':'Try the same wave')}
+    ${g.gates?'':startPractice()}${exit()}</section>`
+}

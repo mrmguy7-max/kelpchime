@@ -159,6 +159,28 @@ async function overlap(t){
  await t.act('resume');await t.act('pause');t.noErrors();
  console.log(t.label,'out-of-order completion preserved newer artwork')
 }
+async function returnToExercises(t){
+ const {p}=t;
+ await t.act('home');await t.ready();
+ const snapshot=()=>p.evaluate(()=>Object.entries(localStorage).sort());
+ const before=await snapshot();
+ for(const [name,id,site] of [['practice',8,3],['rescue',19,8]]){
+   await t.act(name);
+   if(name==='practice')await t.act('drill','[data-key="armor"]');
+   else await t.act('takeWatch');
+   await ready(p);
+   await t.issue(['build',site,'arc']);await t.act('start');
+   await t.button('ring',':enabled').waitFor();
+   await away(t,id,'both');
+   await t.panel('pause').waitFor();
+   await t.act('resume');await ready(p);
+   await t.button('ring',':enabled').waitFor();
+   assert.match(await t.button('site','[data-id="'+site+'"]').getAttribute('aria-label'),/Arc/);
+   await t.act('pause');await t.act('home');await t.ready();
+   assert.deepEqual(await snapshot(),before);
+   console.log(t.label,name,'restored during battle without changing campaign storage')
+ }
+}
 async function islands(t,list){
  const {p}=t;
  await t.unlock(17);await t.act('chart');
@@ -194,7 +216,8 @@ async function run(name){
    if(name==='maps')await islands(t,levels.map(l=>l.id));
    else{
     await ironReturn(t);await failures(t);await overlap(t);
-    await islands(t,[0,4,8,17])
+    await islands(t,[0,4,8,17]);
+    if(name==='compact')await returnToExercises(t)
    }
    t.noErrors()
  }catch(e){if(t)await t.screenshot('failed',true);throw e}

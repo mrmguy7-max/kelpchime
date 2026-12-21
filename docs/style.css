@@ -685,3 +685,29 @@ button.plate{display:block;position:relative;overflow:hidden;width:min(100%,var(
   #hud .heading .kicker{letter-spacing:.04em}
  }
 }
+/* Optional one-off sessions */
+.training{display:grid;grid-template-columns:1fr 1.28fr;gap:8px}
+.training button{font-size:15px;padding:5px;min-height:44px;border-color:#82c8c5;color:#ccf9f1}
+.drills p{margin:0}
+.drills .choice{padding:10px 13px}
+.drills .choice b{font-size:20px}
+.drills .choice strong,.drills .choice small{font-size:13px}
+.dispatch{background:#092c3a;border-left:3px solid var(--gold);border-radius:6px;padding:11px 13px}
+.dispatch strong{color:var(--gold)}
+.dispatch p{margin:5px 0 0}
+@media(max-aspect-ratio:11/10){
+ .mast{margin-bottom:calc(110px + var(--b))}
+}
+@media(max-aspect-ratio:11/10) and (max-height:740px){
+ .mast{margin-bottom:calc(89px + var(--b))}
+ .training button{font-size:14px}
+}
+@media(min-aspect-ratio:11/10) and (max-height:710px){
+ .training{position:fixed;bottom:calc(7px + var(--b));right:calc(12px + var(--r));gap:6px}
+ .training button{padding:5px 10px;font-size:14px;background:#083346}
+}
+@media(max-height:640px){
+ .drills{gap:9px}
+ .drills .choice b{font-size:18px}
+ .drills p{font-size:14px}
+}
