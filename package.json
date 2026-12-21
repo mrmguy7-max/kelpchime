@@ -13,7 +13,7 @@
     "seal": "node tools/seal.mjs",
     "check": "node tools/seal.mjs --check && npm test && npm run test:legacy",
     "test:exercises": "node tests/exercises.mjs",
-    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs",
+    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs",
     "test:drydock": "node tests/drydock.mjs",
     "test:expansion": "node tests/expansion.mjs",
     "test:migration": "node tests/migration.mjs",

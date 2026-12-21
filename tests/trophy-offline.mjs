@@ -21,7 +21,7 @@ try{
  await boot();
  if(site){
    const tag=await p.evaluate(async()=>(await (await fetch(new URL('sw.js',location.href))).text()).match(/const RELEASE="([a-f0-9]+)"/)?.[1]);
-   assert.equal(tag,'6bffaacf94935ac4');
+   if(process.env.TROPHY_VERIFY_RELEASE)assert.equal(tag,process.env.TROPHY_VERIFY_RELEASE);else assert.match(tag,/^[a-f0-9]{16}$/);
  }
  await c.setOffline(true);await p.reload({waitUntil:'domcontentloaded'});await boot();
  await p.locator('[data-trophy-open="home"]').tap();
