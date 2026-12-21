@@ -101,6 +101,16 @@ export class Player {
     })),[id,mode,chart]);
     await this.p.reload();await this.ready();
   }
+  autoChoice(){
+    return this.p.locator('#sheet[open] select[data-key="autoNext"], body:not(:has(#sheet[open])) .screen:not([hidden]) select[data-key="autoNext"]')
+  }
+  async pace(value){
+    const choice=this.autoChoice();
+    if(this.touch)await choice.tap();else await choice.focus();
+    await choice.selectOption(value);
+    assert.equal(await this.autoChoice().inputValue(),value);
+    this.noErrors()
+  }
   async speed(n) {
     for(let i=0;i<3;i++) {
       if((await this.button('speed').innerText()).includes(n+'×'))return;
@@ -122,6 +132,8 @@ export class Player {
       if(await this.button('confirmSell').isVisible())await this.act('confirmSell');
     } else if(op==='upgrade') {
       await this.act('upgrade',arg===undefined?'':`[data-id="${arg}"]`);
+      assert.equal(await this.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
+      await this.act('cancel'); // Done returns to the board for the next scripted order.
     } else {
       for(let j=0;j<3&&(await this.button('aim').innerText())!==arg;j++)await this.act('aim');
       assert.equal((await this.button('aim').innerText()),arg);

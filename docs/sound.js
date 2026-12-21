@@ -33,7 +33,7 @@ export class Sound {
   this.set(this.master,p.muted||document.hidden?0:.86);
   this.set(this.fx,p.sfxVolume/100);
   this.set(this.bed,p.music&&this.running?p.musicVolume/135:0,.08);
-  if(!p.music||p.muted)this.stopTrack()
+  if(!p.music||p.muted){this.running=false;this.stopTrack()}
  }
  hush(){
    if(!this.ctx||this.disabled)return;
@@ -55,10 +55,10 @@ export class Sound {
     const res=await fetch(trackURL(i));
     if(!res.ok)throw Error('Missing audio');
     const buffer=await this.ctx.decodeAudioData(await res.arrayBuffer());
-    if(token!==this.loadId)return;
+    if(token!==this.loadId||!this.running||this.track?.source!==i)return;
     this.buffer=buffer;this.decoded=i;this.failed=-1;
    }catch{
-    if(token===this.loadId){this.failed=i;this.onError?.(i)}
+    if(token===this.loadId&&this.running&&this.track?.source===i){this.failed=i;this.onError?.(i)}
    }finally{
     if(token===this.loadId){this.busy=null;this.music(this.running,this.track)}
    }

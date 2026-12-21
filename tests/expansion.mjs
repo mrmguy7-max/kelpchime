@@ -95,7 +95,10 @@ async function familyWalk(t,name){
     await fire('upgrade','[data-id="'+pick+'"]');spent+=info.price[j];
     assert.equal(await t.money(),432-spent);
     assert.equal((await tower()).grade,j===0?1:j===1?2+branch:4+branch);
-    await site();await check(t,tag+' rank '+(j+2));
+    assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),'0');
+    assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),j===2?'cancel':'upgrade');
+    if(j===1)assert.equal(await p.evaluate(()=>document.activeElement.dataset.id),String(branch));
+    await check(t,tag+' rank '+(j+2));
    }
    assert.equal(await t.button('upgrade').count(),0);assert.equal(invested(await tower()),spent);
    assert.ok((await p.locator('#commands').innerText()).includes(info.crowns[branch]));
@@ -163,7 +166,7 @@ async function modes(t,ctx){
   await t.act('pause');await t.act('restart');await t.act('replay');
   // A free, resumable rewind must end the moment the wave launches.
   await t.speed(3);await t.act('start');await t.act('launch');await t.finishWave(true);
-  assert.match(await t.panel('report').innerText(),/Free refit until launch/);
+  assert.match(await t.panel('report').innerText(),/Full refunds until the wave starts/);
   await t.act('retry');await t.issue(['build',0,'dart']);await t.site(1);
   assert.match(await t.button('sell').innerText(),/45/);await t.act('sell');
   assert.equal(await t.money(),140);await t.issue(['build',0,'dart']);

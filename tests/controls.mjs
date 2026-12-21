@@ -25,7 +25,7 @@ export async function fits(t,stage) {
     const box=host.getBoundingClientRect();
     if(box.x<-.51||box.right>innerWidth+.51||box.y<-.51||box.bottom>innerHeight+.51)errors.push('outside viewport');
     if(host.scrollWidth>host.clientWidth+2)errors.push('horizontal overflow');
-    const buttons=host.querySelectorAll('button');
+    const buttons=host.querySelectorAll('button,select[data-key]');
     for(const btn of buttons) {
       const r=btn.getBoundingClientRect();
       if(!r.width||!r.height)continue;
@@ -92,7 +92,7 @@ export async function controls(t,scan=false) {
   }
   await t.act('dismiss');
   await p.reload();await t.ready();
-  assert.deepEqual((await t.log()).prefs,{muted:false,music:false,reduced:true,contrast:true,speed:2,pauseEdit:true,autoNext:false,still:false,musicVolume:42,sfxVolume:70});
+  assert.deepEqual((await t.log()).prefs,{muted:false,music:false,reduced:true,contrast:true,speed:2,pauseEdit:true,autoNext:false,autoDelay:3,still:false,musicVolume:42,sfxVolume:70});
   assert.ok(await p.locator('body.reduced.contrast').count());
   await t.act('chart');await check('chart');
   assert.equal(await t.button('sea').count(),4);
@@ -119,7 +119,8 @@ export async function controls(t,scan=false) {
     await t.act('aim');assert.equal(await t.button('aim').innerText(),name);
   }
   await t.act('upgrade');assert.equal(await t.money(),45);
-  await t.site(2);await check('branches');
+  await check('branches');
+  assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'cancel');
   assert.equal(await t.button('upgrade').count(),2);
   assert.equal(await t.button('upgrade','[data-id="1"]').isEnabled(),false);
   await t.act('sell');assert.equal(await t.money(),140);
@@ -139,7 +140,7 @@ export async function controls(t,scan=false) {
   await t.act('settings');await t.act('dismiss');await t.act('restart');await t.act('dismiss','.minor');
   assert.deepEqual(await t.state(),frozen);
   await t.act('chart');await t.act('home');
-  assert.match(await t.button('go').innerText(),/Resume watch/);
+  assert.match(await t.button('go').innerText(),/Resume game/);
   await t.act('go');await t.panel('pause').waitFor();
   assert.deepEqual(await t.state(),frozen);
   await t.act('resume');await p.waitForTimeout(650);await t.act('pause');
