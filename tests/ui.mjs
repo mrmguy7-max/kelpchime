@@ -68,6 +68,15 @@ export class Player {
   async act(key,attr='') {
     const b=this.button(key,attr);
     try {
+      // Reach offscreen towers with the same visible buttons as a player.
+      if(key==='pick')for(let i=0;i<15;i++){
+        const dir=await b.evaluate(e=>{
+          const r=e.getBoundingClientRect(),box=e.closest('.towerStrip').getBoundingClientRect();
+          return r.left<box.left-.51?-1:r.right>box.right+.51?1:0
+        });
+        if(!dir)break;
+        await this.act('browse','[data-id="'+dir+'"]')
+      }
       await b[this.touch?'tap':'click']();
       this.noErrors();
     } catch(e) {
@@ -123,7 +132,6 @@ export class Player {
     const [op,i,arg]=order;
     await this.site(i+1);
     if(op==='build') {
-      for(let n=0;n<4&&!await this.button('pick',`[data-type="${arg}"]`).isVisible();n++)await this.act('page');
       await this.act('pick',`[data-type="${arg}"]`);
       assert.match(await this.button('build').innerText(),new RegExp(gear[arg].name));
       await this.act('build');

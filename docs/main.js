@@ -10,7 +10,8 @@ import {portrait} from './moorings.js';
 import {icon,number,ratingStars} from './icons.js';
 import {Sound} from './sound.js';
 import {openBook} from './storage.js';
-import {hud,controls,situation,quickUpdate,pages,hotkeys,sizeOfPage} from './controls.js';
+import {hud,controls,situation,quickUpdate} from './controls.js';
+import {hotkeys,towerPicker} from './picker.js';
 import {control,minor,soundControl,paceControls,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,report} from './panels.js';
 
 const $=id=>document.getElementById(id);
@@ -19,7 +20,7 @@ const board=new Board($('board'),$('posts')),clock=new WaveClock(),nextWave=new 
 const sheet=$('sheet');
 let screen='home',game=null,selected=book.current,sel={},chapter=0;
 let painting='',galleryTop=0;
-let page=0,acknowledged=false,lastCash=-1;
+let picker,acknowledged=false,lastCash=-1;
 let stack=[],lastDraw=0,lastSave=0,bannerTimer,noticeTimer;
 function reprice(){
  if(!game||!sel.sell)return;
@@ -236,13 +237,31 @@ function choose(next={},message='') {
   banner('');
   renderWatch();
 }
+// Keep the touched strip mounted across bounties and wave transitions.
+function renderCommands(){
+  const host=$('commands'),view=controls(game,sel,prefs,nextWave.countdown);
+  if(view.panel){set('commands',view.panel);return}
+  if(!picker){
+    picker=towerPicker(game.level.open);
+    decorate(picker.root)
+  }
+  if(!picker.root.isConnected){
+    host.innerHTML='<div class="kitTitle"></div><div class="orders"></div>';
+    host.lastElementChild.before(picker.root);
+    picker.layout(true)
+  }
+  host.firstElementChild.innerHTML=view.title;
+  decorate(host.firstElementChild);
+  host.lastElementChild.innerHTML=view.action;
+  picker.update(sel.type,game.s.money)
+}
 function renderWatch() {
   if(!game)return;
   const l=game.level,s=game.s;
   const focus=$('commands').contains(document.activeElement)?document.activeElement.dataset:null;
   set('hud',hud(game,prefs,editing(sel)?nextWave.countdown:null,nextWave.held));
   set('situation',situation(game,sel,prefs));
-  set('commands',controls(game,sel,prefs,page,nextWave.countdown));lastCash=s.money;
+  renderCommands();lastCash=s.money;
   set('dockLinks',minor('guide','book','Guide')+soundControl(prefs)+control('settings','options','Settings'));
   for(let i=0;i<l.pads.length;i++) {
     const t=s.towers[i],post=$('posts').children[i];
@@ -254,7 +273,7 @@ function renderWatch() {
   if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
   layoutBanner();
   quickUpdate(game,sel);
-  if(focus)matchingControl($('commands'),focus)?.focus({preventScroll:true});
+  if(focus&&!$('commands').contains(document.activeElement))matchingControl($('commands'),focus)?.focus({preventScroll:true});
   board.draw(0);
 }
 function watchAlert(message,action){
@@ -292,7 +311,7 @@ function embark(id,restart=false,free=false) {
     'Could not save a new game. Check storage space and try again.'+(stack.at(-1)==='restart'?' Cancel to keep this game.':''):
     'Freeplay needs a saved campaign win and room for a checkpoint. Check storage and try again.');
   switchScreen('battle',restart);
-  acknowledged=false;page=0;
+  acknowledged=false;picker=null;
   const state=!prepared&&book.runs.get(id);
   game=prepared||(state?Game.restore(state,onEvent,book.difficulty):null);
   if(!game)game=new Game(id,onEvent,book.difficulty);
@@ -514,10 +533,7 @@ function handle(key,data) {
     case 'speed':prefs.speed=prefs.speed%3+1;refreshSettings();break;
     case 'pause':pause();break;
     case 'stopAuto':if(nextWave.claim)stopNext();else renderWatch();break;
-    case 'page':{
-      page=(page+1)%pages(game);renderWatch();
-      announce('Tower page '+(page+1)+' of '+pages(game));break
-    }
+    case 'browse':picker.browse(id);break;
     case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim)choose({...sel,aiming:true});break;
     case 'trackRam':if(sel.aiming&&i!=null){
       if(s.towers[i]&&game.turn(i,{tracking:true}))book.checkpoint(game);
@@ -532,12 +548,12 @@ function handle(key,data) {
     case 'site':
       if(i===id)choose();
       else if(s.towers[id])choose({index:id});
-      else choose({index:id,type:sel.type||game.level.open[page*sizeOfPage(game)]});
+      else {choose({index:id,type:sel.type||game.level.open[0]});picker.reveal(sel.type)}
       break;
     case 'pick':
       if(game.level.open.includes(data.type)) {
-        page=Math.floor(game.level.open.indexOf(data.type)/sizeOfPage(game));
-        if(sel.type===data.type&&i==null)choose();else choose({index:s.towers[i]?undefined:i,type:data.type});
+        if(sel.type===data.type&&i==null)choose();
+        else {choose({index:s.towers[i]?undefined:i,type:data.type});picker.reveal(data.type)}
       }
       break;
     case 'cancel':choose();break;
@@ -721,7 +737,7 @@ function resize() {
   cancelAnimationFrame(redraw);
   redraw=requestAnimationFrame(()=>{
     if(screen==='chart')plot($('chartSurface'),$('seaChart'),book,selected);
-    if(screen==='battle') {board.resize();layoutBanner()}
+    if(screen==='battle') {board.resize();layoutBanner();picker?.layout()}
   });
 }
 const observer=new ResizeObserver(resize);

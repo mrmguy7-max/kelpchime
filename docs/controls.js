@@ -60,22 +60,6 @@ function waveForecast(g) {
     ${active?'<i id="progress"></i>':''}
     </button><span id="wave-details" hidden>Wave ${s.wave+1} forecast. Gates ${lanes}. ${label}</span>`;
 }
-export const hotkeys='1234567890QWERT';
-const brief={buoy:'Buoy',urchin:'Urchin',shoal:'Shoal',loom:'Loom',kiln:'Kiln',ram:'Ram'};
-export const sizeOfPage=g=>g.level.open.length===6?3:4;
-export const pages=g=>Math.ceil(g.level.open.length/sizeOfPage(g));
-function kit(g,sel,page) {
- const {s,level:l}=g,n=sizeOfPage(g),count=pages(g),start=n*page;
- const visible=l.open.slice(start,start+n);
- const entries=visible.map((type,i)=>{
-   const k=gear[type],hot=hotkeys[start+i];
-   return `<button class="pick ${k.cost>s.money?'dim':''}" style="--tone:${k.color}" data-do="pick" data-type="${type}" aria-pressed="${sel.type===type}" aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
-     ${sprite(type)}<span class="tier"><b>${brief[type]||k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span><span class="sr"> shells${brief[type]?' · '+k.name:''}</span>
-     <span class="hotkey" aria-hidden="true">${hot}</span></button>`;
- }).join('');
- const more=count>1?`<button class="moreKit" data-do="page" title="More towers">${icon('next')}<b>More</b><small>${page+1}/${count}</small><span class="sr"> · Next page of towers</span></button>`:'';
- return `<div class="kit" data-count="${visible.length+(count>1?1:0)}">${entries+more}</div>`
-}
 export function summary(t,g,i,note=false){
  const a=stats(t),gold=g.gold.includes(i);
  const period=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
@@ -131,10 +115,10 @@ function workshop(g,t,i,sel) {
       <button data-do="cancel" class="primary">Done</button>
     </div>`;
 }
-export function controls(g,sel,prefs,page=0,seconds=null) {
+export function controls(g,sel,prefs,seconds=null) {
   const s=g.s,i=sel.index,t=s.towers[i],type=sel.type;
-  if(sel.aiming)return compassView(g,t||preview(g,sel).t,i);
-  if(t)return workshop(g,t,i,sel);
+  if(sel.aiming)return {panel:compassView(g,t||preview(g,sel).t,i)};
+  if(t)return {panel:workshop(g,t,i,sel)};
   let title=waveForecast(g);
   if(type) {
     const k=gear[type],previewed=preview(g,sel);
@@ -143,7 +127,7 @@ export function controls(g,sel,prefs,page=0,seconds=null) {
   let action;
   if(i!=null) {
     const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
-    if(!can)return title+kit(g,sel,page)+`<div class="orders">${minor('cancel','close','Cancel')}<span class="placement">${type==='loom'?'Needs a crossing':'No lane in reach'}</span></div>`;
+    if(!can)return {title,action:`${minor('cancel','close','Cancel')}<span class="placement">${type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
     action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
@@ -152,7 +136,7 @@ export function controls(g,sel,prefs,page=0,seconds=null) {
     const peal=`<button class="primary peal" data-do="ring" aria-label="Ring Bell, ${s.bell} ${s.bell===1?'charge':'charges'} left. Push swimmers back." ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring Bell'+(g.peals>1?' · '+s.bell:''):'Ring Bell · 0'}</button>`;
     action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${autoChoice(prefs)}${s.mode==='plan'?launch:peal}`;
   }
-  return title+kit(g,sel,page)+`<div class="orders">${action}</div>`;
+  return {title,action};
 }
 export function quickUpdate(g,sel) {
   const s=g.s;

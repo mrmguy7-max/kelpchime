@@ -151,7 +151,7 @@ export function guideView(tab,difficulty='classic') {
     <h3>Protect the bell towers</h3>
     <p>Follow the arrows from each lettered gate to a bell tower. Every swimmer that reaches it costs hearts. Keep at least one heart to unlock the next island. Lighthouses are scenery.</p>
     <h3>Read the current</h3>
-    <p>Tap the wave forecast to see who’s coming and which gates open. Select a + and a tower. The bright paths inside the circle show where it can fire. Build with shells, then start the wave.</p>
+    <p>Tap the wave forecast to see who’s coming and which gates open. Swipe the tower row or tap its arrows to see more. Choose a tower and a +. The bright paths inside the circle show where it can fire. Build with shells, then start the wave.</p>
     <h3>Use Ring Bell</h3>
     <p>Ring Bell pushes swimmers back and briefly stuns them. You start each wave with one charge, or two on Echo Strait. Cracking the Soundless’s shell recharges the bell. Use it when a group is within reach of several towers. Bosses resist stuns, push and slow.</p>
     <h3>Build and upgrade</h3>
@@ -170,7 +170,7 @@ export function guideView(tab,difficulty='classic') {
     <h3>Freeplay</h3>
     <p>Choose Freeplay after a win for six more waves with your final towers, shells and hearts. Start wave 1 yourself. Auto-start can advance waves 2–6. Resume from the sea chart until you replay that island on the same difficulty. Win again for a fresh Freeplay run. Freeplay never changes stars or unlocks.</p>
     <h3>Keyboard</h3>
-    <p>Tab to a site or button. Enter selects. Keys 1–9, 0, Q, W, E, R and T select towers in order. Arrows move the compass. Escape cancels or pauses, P pauses and resumes. With the board focused, Space starts a wave or uses Ring Bell.</p>
+    <p>Tab to a site or button. Enter selects. In the tower row, Left and Right move focus. Home and End reach the first and last towers. Keys 1–9, 0, Q, W, E, R and T select towers in island order, even offscreen. On the compass, arrows adjust the bearing. Escape cancels or pauses, P pauses and resumes. With the board focused, Space starts a wave or uses Ring Bell.</p>
     <p class="note">Kelpchime · Original art, code and sound. Fraunces and DM Sans are distributed under the SIL Open Font License.</p>
   </div>`;
   const towers=Object.entries(gear).map(([key,t],i)=>`<article class="entry chapterArt">${artButton(key,t,i)}<div>

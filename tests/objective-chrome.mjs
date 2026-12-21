@@ -51,7 +51,6 @@ async function review(size,ids){
     }
     await fits(t,'entry '+id);
     if(id===21){
-      for(let i=0;i<3&&!await t.button('pick','[data-type="buoy"]').count();i++)await t.act('page');
       const buoy=p.getByRole('button',{name:/Aiming Buoy/i});assert.equal(await buoy.count(),1)
     }
     if(keyboard){await board.focus();await p.keyboard.press('Space')}
