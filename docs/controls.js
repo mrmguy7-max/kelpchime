@@ -3,6 +3,7 @@ import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam} from './tactics.js';
 import {preview} from './board.js';
+import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {control,minor,price,autoChoice} from './panels.js';
 
 function cancelAuto(seconds,editorWave,held){
@@ -69,6 +70,18 @@ export function summary(t,g,i,note=false){
  if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
  return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':''}</span>`
 }
+function loomSummary(g,t,i) {
+ const a=stats(t),aim=g.bearing(i,t),n=g.options(i,t).length;
+ const marks=loomContacts(g.level,aim,a.strands),cuts=aim?.crossings.length??0;
+ const follow=marks.flatMap(q=>q.members).filter(x=>x.kind==='follow').length;
+ const legend=marks.some(m=>m.label.endsWith('*'))?'# Cut · + Next · * Both':follow?'Cut # · + Follow-up':'Numbers mark the cuts';
+ const info=cuts+' '+(cuts===1?'crossing':'crossings')+(follow?' and '+follow+' possible follow-ups':'')+' on one tether';
+ return `<span class="stats loomStats">${a.power} base cut · ${n} ${n===1?'post':'posts'}<small>${legend}</small><span id="loomCoverage" class="sr">${info}.</span></span>`;
+}
+function loomMastery(g,t,i,branch) {
+ const next=4+branch,{added}=loomUpgrade(g,i,t,next),after=stats({...t,grade:next});
+ return `${stats(t).power}→${after.power} base cut · ${branch?'Adds a slow':'60% extra on heavy swimmers'}<br>${added?('+'+added+' '+(added===1?'post':'posts')+' here'):'No new posts here'}`;
+}
 function turnControl(g,t,i,sel) {
  const q=g.bearing(i,t),list=g.options(i,t);
  const k=t.type;
@@ -82,6 +95,11 @@ function turnControl(g,t,i,sel) {
  if(linked.includes(k)||directed.includes(k)) {
    if(!q)return `<span class="passive">${linked.includes(k)?'No link':'Out of reach'}</span>`;
    const label=linked.includes(k)?'Link '+(q.key+1):q.label;
+   if(k==='loom'){
+    const detail=g.s.towers[i]!==t?'': ' aria-describedby="loomCoverage"';
+    const name=(list.some(p=>p.key===q.key)?'':'Saved ')+label,change=list.some(p=>p.key!==q.key);
+    return `<button class="minor" data-do="turn" aria-label="${name} · ${q.crossings.length} ${q.crossings.length===1?'crossing':'crossings'} · ${change?'Change post':'Only available post'}"${detail} ${change?'':'disabled'}>${icon('aim')}${name}</button>`
+   }
    return `<button class="minor" data-do="turn" aria-label="${label} · ${list.length>1?'Change':'Selected'} target, ${q.label}" ${list.length<2?'disabled':''}>${icon('aim')}${label}</button>`
  }
  if(passive.includes(k))return '<span class="passive">Area pulse</span>';
@@ -104,10 +122,10 @@ function workshop(g,t,i,sel) {
   const upgrade=rank(t)===1?
     price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step',target(0)):
     rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch',target(b))).join(''):
-    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${k.perks[b]}</small></span>`,k.price[2],cash,'step crown',target(b)):
+    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${t.type==='loom'?loomMastery(g,t,i,b):k.perks[b]}</small></span>`,k.price[2],cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
   return `<div class="inspectRow"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>${['I','II','III','IV'][rank(t)-1]}</small></span>
-      ${summary(t,g,i)}</div>
+      ${t.type==='loom'?loomSummary(g,t,i):summary(t,g,i)}</div>
     <div class="upgrades">${upgrade}</div>
     <div class="orders tools">
       <button data-do="sell" class="minor">Sell ${coin(refund)}<span class="sr">shells</span></button>

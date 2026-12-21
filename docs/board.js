@@ -10,6 +10,7 @@ import {footprint,defaultAim,Head,direction,project} from './rig.js';
 import {SwimLayer,sampleChannel} from './swim.js';
 import {gatesFor,liftPorts,foreground,contact} from './ports.js';
 import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
+import {loomContacts} from './loom-preview.js';
 
 const layer=()=>document.createElement('canvas');
 const ink='#071d31';
@@ -247,8 +248,31 @@ export function preview(game,sel){
  const aim=game.bearing(i,t);
  return {i,t,owned,type,aim,legal:!directed.includes(type)||!!aim,options:game.options(i,t)}
 }
+function loomTether(ctx,g,i,t,target,selected=false,legalPosts=[]) {
+ const p=g.level.pads[i],tone=gear.loom.color,{oval,poly,at,line}=brush(ctx);
+ ctx.save();
+ if(selected){
+   ctx.setLineDash([3,3]);
+   for(const q of legalPosts)if(q.key!==target?.key){
+     const {x,y}=q.end;oval(x,y,17,17,null,ink,3.4);oval(x,y,17,17,null,tone,1.75)
+   }
+ }
+ ctx.setLineDash([]);
+ if(target){
+   const {end}=target,wire=[p.x,p.y,end.x,end.y];
+   if(selected){oval(end.x,end.y,19,19,null,ink,3.4);oval(end.x,end.y,19,19,null,cream,1.75)}
+   poly(wire,null,'#061830cf',selected?4.4:3.4,false);
+   poly(wire,null,tone,selected?2.1:1.3,false);
+   if(!selected)for(const m of loomContacts(g.level,target,stats(t).strands)){
+     if(m.kind==='follow')oval(m.x,m.y,4.7,4.7,ink,'#a5f3ec',1.35);
+     else sparkle(ctx,m.x,m.y,4.6,cream)
+   }
+ }else if(selected)at(p.x,p.y,1,()=>line('M-14 -14L14 14M-14 14L14 -14','#ff8766',4));
+ ctx.restore()
+}
 function showReach(ctx,g,sel,info){
  const {i,t,type,aim,legal}=info;
+ if(type==='loom')return loomTether(ctx,g,i,t,aim,true,info.options);
  const center=g.level.pads[i],s=stats(t),r=reach(g.level,s);
  const {oval,path,line,at,poly}=brush(ctx),tone=legal?gear[type].color:'#ff8766';
  ctx.save();
@@ -292,32 +316,26 @@ function showReach(ctx,g,sel,info){
  ctx.restore()
 }
 
-function drawingTethers(ctx,g){
+function drawingTethers(ctx,g,selected){
  const {oval,poly}=brush(ctx),l=g.level;
  ctx.save();
  for(let i=0;i<l.pads.length;i++){
    const t=g.s.towers[i];if(!t)continue;
-   const p=l.pads[i],a=stats(t);
+   const p=l.pads[i];
    if(t.type==='urchin'){
     for(const m of t.traps){
      const q=sampleChannel(l.routes[m.lane],m.d);
      if(m.armed)urchin(ctx,q.x,q.y,t.grade===4?7.8:6.7,t.grade);
      else oval(q.x,q.y,3,2,'#18263665','#ffd59782',1)
     }
-   }else if(t.type==='loom'||linked.includes(t.type)){
+   }else if(t.type==='loom'){
+    if(selected!==i)loomTether(ctx,g,i,t,g.bearing(i,t))
+   }else if(linked.includes(t.type)){
     const q=g.bearing(i,t);if(!q)continue;
-    const seam=t.type==='loom';
-    ctx.setLineDash(seam?[]:[2,5]);
-    poly([p.x,p.y,q.end.x,q.end.y],null,'#0618308f',seam?3.7:2.3,false);
-    poly([p.x,p.y,q.end.x,q.end.y],null,seam?'#e3ecfb':t.window?'#c6ffdd':'#eee0a899',seam?1.5:1.12,false);
+    ctx.setLineDash([2,5]);
+    poly([p.x,p.y,q.end.x,q.end.y],null,'#0618308f',2.3,false);
+    poly([p.x,p.y,q.end.x,q.end.y],null,t.window?'#c6ffdd':'#eee0a899',1.12,false);
     ctx.setLineDash([]);
-    for(const hit of q.crossings||[]){
-     sparkle(ctx,hit.x,hit.y,4.7,'#fff6c5');
-     if(a.strands===2){
-      const second=sampleChannel(l.routes[hit.lane],hit.d+28);
-      sparkle(ctx,second.x,second.y,4.5,'#fff6c5')
-     }
-    }
    }
  }
  ctx.restore()
@@ -564,7 +582,7 @@ export class Board {
   }
   const sel=this.selection,info=preview(g,sel);
   if(info)showReach(ctx,g,sel,info);
-  drawingTethers(ctx,g);
+  drawingTethers(ctx,g,info?.type==='loom'?info.i:null);
   const wantHint=!l.id&&!s.towers.some(Boolean)&&!info&&!s.wave;
   for(let i=0;i<l.pads.length;i++){
     const slot=this.slots[i],p=slot.foot,t=s.towers[i],chosen=i===sel.index;
@@ -612,6 +630,17 @@ export class Board {
       }
       ctx.restore()
     }
+  }
+  // Selected labels sit above their towers, but never above swimmers.
+  if(info?.type==='loom')for(const m of loomContacts(l,info.aim,stats(info.t).strands)){
+    const follow=m.kind==='follow';
+    if(m.x!==m.bx||m.y!==m.by){
+      const wire=[m.x,m.y,m.bx,m.by];
+      poly(wire,null,ink,2.8,false);poly(wire,null,cream,1.2,false)
+    }
+    ctx.setLineDash(follow?[2.45,1.75]:[]);
+    mark(ctx,m.label,m.bx,m.by,m.r,!follow);
+    ctx.setLineDash([])
   }
   const active=[];
   for(const e of s.enemies){

@@ -2,6 +2,7 @@
 // allow one test profile to inspect all prices without fabricating a bank.
 // Only earlier chart stars are seeded for access to every family on one map.
 import assert from 'node:assert/strict';
+import {loomPaint,loomPostControls} from './loom-render.mjs';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs';
 import {fits,accessibility} from './controls.mjs';
@@ -61,7 +62,7 @@ async function contactPaint(page){
  assert.deepEqual(failures,[])
 }
 async function familyWalk(t,name){
- if(name==='compact')await contactPaint(t.p);
+ if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
  const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
  assert.equal(l.open.length,15);assert.equal(keys,hotkeys);
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);

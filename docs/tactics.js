@@ -14,6 +14,8 @@ const along=(p,q,r)=>{const len=Math.max(.01,distance(p,q));return {x:p.x+(q.x-p
 const normal=(p,q)=>{let d=diff(p,q),n=Math.hypot(d.x,d.y)||1;return {x:d.x/n,y:d.y/n}};
 export const reach=(level,a)=>a.range*(level.id===8?1.21:1);
 export const maxShove=kind=>beasts[kind].boss?46:96;
+// A swimmer leaves at the bell line. Never draw or collect a follow-up there.
+export const loomFollowDistance=(route,d)=>d+28<route.length?d+28:null;
 export function displace(e,amount) {
   const step=Math.min(e.d,Math.max(0,maxShove(e.kind)-e.pushed),Math.max(0,amount));
   e.pushed+=step;e.d-=step;
@@ -98,10 +100,35 @@ function inheritedBed(level,i,t){
   if(!original)return [];
   return [{...original,label:'Saved '+original.label,end:xy(at(level.routes[original.lane],original.d))}]
 }
+// Only offer a longer wire if it can reach distinct water. A shorter
+// offered wire must match each cut (and follow-up) on the same lane.
+const offered=new WeakMap();
+function loomChoices(level,i,t,entries){
+  if(offered.has(entries))return offered.get(entries);
+  const origin=level.pads[i],broad=stat(t).strands===2;
+  const profiles=entries.map(q=>({q,length:distance(origin,q.end),cuts:q.crossings,
+    follows:broad?q.crossings.filter(c=>loomFollowDistance(level.routes[c.lane],c.d)!==null):[]}));
+  function covers(a,b){
+    let j=0;
+    for(const c of a){
+      while(b[j]&&(b[j].lane<c.lane||b[j].lane===c.lane&&b[j].d<c.d-8))j++;
+      if(!b[j]||b[j].lane!==c.lane||b[j++].d>c.d+8)return false;
+    }
+    return true
+  }
+  const kept=profiles.sort((a,b)=>a.length-b.length||a.q.key-b.q.key).reduce((list,p)=>{
+    if(!list.some(x=>x.length<=Math.min(p.length-36,p.length*.8)&&covers(p.cuts,x.cuts)&&covers(p.follows,x.follows)))list.push(p);
+    return list
+  },[]);
+  const result=entries.filter(q=>kept.some(p=>p.q===q));
+  offered.set(entries,result);
+  return result
+}
 export function options(game,i,t) {
   if(!t||!game.level.pads[i])return [];
   if(directed.includes(t.type)){
     const entries=anchors(game.level,i,t);
+    if(t.type==='loom')return loomChoices(game.level,i,t,entries);
     return entries.length?entries:inheritedBed(game.level,i,t)
   }
   if(!linked.includes(t.type))return [];
@@ -111,6 +138,13 @@ export function options(game,i,t) {
     if(!partner||!partners.includes(partner.type)||distance(origin,end)>r)return [];
     return [{key:j,label:gear[partner.type].name+' '+(j+1),end}];
   }).sort((a,b)=>near(origin,a.end)-near(origin,b.end)||a.key-b.key);
+}
+// An already rigged wire can be a valid saved link without being offered
+// for a new build. Do not silently move a wire on restore, upgrade or rewind.
+export function savedLink(g,i,t){
+  if(!g.level.pads[i]||t.link==null)return;
+  const list=t.type==='loom'?anchors(g.level,i,t):options(g,i,t);
+  return list.find(x=>x.key===t.link)
 }
 export function compass(degrees){
   return Number.isFinite(degrees)&&degrees>=0&&degrees<=360?Math.round(degrees*10)%3600/10:null
@@ -185,7 +219,7 @@ export function bearing(g,i,t=g.s.towers[i]){
     return {key:'bearing',label:t.azimuth+'°',end:{x:p.x+r*Math.cos(a),y:p.y+r*Math.sin(a)}}
   }
   const opts=options(g,i,t);
-  return opts.find(x=>x.key===t?.link)||opts[0];
+  return (t?.type==='loom'&&t.uid?savedLink(g,i,t):opts.find(x=>x.key===t?.link))||opts[0];
 }
 export function mount(g,i,t,prefer){
   let opts=options(g,i,t);
@@ -222,8 +256,8 @@ export function turn(g,i,preference){
     delete t.tracking;t.azimuth=degrees;
     return true;
   }
-  if(!opts.length||opts.length<2&&t.azimuth==null&&!t.tracking)return false;
   const n=t.tracking?-1:opts.findIndex(x=>x.key===t.link);
+  if(!opts.length||opts.length<2&&t.azimuth==null&&!t.tracking&&(t.type!=='loom'||n>=0))return false;
   const to=preference===undefined?opts[(n+1)%opts.length]:opts.find(x=>x.key===preference);
   if(!to||to.key===t.link&&t.azimuth==null&&!t.tracking)return false;
   delete t.tracking;delete t.azimuth;
@@ -249,10 +283,10 @@ export function refit(g,i){
   if(t.type==='urchin')resetTraps(g,i,t,g.s.mode==='plan');
   if(t.type==='kiln'&&g.s.mode==='plan')t.charge=stat(t).tank;
   if(g.level.reefTrial&&t.type==='ram'){t.link=null;return}
-  if(directed.includes(t.type)) {const opts=options(g,i,t);if(!opts.some(q=>q.key===t.link)){
-    t.link=opts[0]?.key??null;
+  if(directed.includes(t.type)&&!savedLink(g,i,t)){
+    t.link=options(g,i,t)[0]?.key??null;
     if(t.tracking!=null)t.tracking=t.link;
-  }}
+  }
 }
 function event(g,t,i,targets,extra={}){
   const a=stat(t);
@@ -331,7 +365,7 @@ function fireTrap(g,t,i,a){
 }
 function trip(g,t,i,a){
   const target=bearing(g,i,t);if(!target)return;
-  const hits=[];
+  const hits=[],follow=[];
   for(const cut of target.crossings){
     for(const e of g.s.enemies){
       if(e.lane!==cut.lane||e.hp<=0||e.lastHigh>=cut.d||e.high<cut.d)continue;
@@ -344,11 +378,15 @@ function trip(g,t,i,a){
   if(a.strands===2) {
     for(const e of g.s.enemies){
       if(e.hp<=0||hits.includes(e))continue;
-      const extra=target.crossings.find(c=>c.lane===e.lane&&e.lastHigh<c.d+28&&e.high>=c.d+28);
-      if(extra){hits.push(e);strike(e,a,Math.round(a.power*.8))}
+      const extra=target.crossings.some(c=>{
+        if(c.lane!==e.lane)return false;
+        const d=loomFollowDistance(g.level.routes[c.lane],c.d);
+        return d!==null&&e.lastHigh<d&&e.high>=d
+      });
+      if(extra){hits.push(e);follow.push(e.id);strike(e,a,Math.round(a.power*.8))}
     }
   }
-  if(hits.length)event(g,t,i,hits,{end:target.end});
+  if(hits.length)event(g,t,i,hits,{end:target.end,...(follow.length?{follow}:{})});
 }
 function patrol(g,t,i,a){
   const school=t.patrol;if(!school)return false;

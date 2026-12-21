@@ -427,8 +427,17 @@ export function gesture(ctx,e,level,motion,contrast=false) {
      }
     },returning?aim(q,home):aim(p,q))
   }else if(e.type==='loom'){
-    ray(ctx,level.pads[e.index],e.end,ice,A?3.1:1.75);
-    for(const hit of e.targets.slice(0,4))sparkle(ctx,hit.x,hit.y,B?4.7:8.2,cream)
+    if(e.targets.some(hit=>!e.follow?.includes(hit.id)))ray(ctx,level.pads[e.index],e.end,ice,A?3.1:1.75);
+    const visible=e.targets.slice(0,4);
+    if(e.follow?.length&&!visible.some(hit=>e.follow.includes(hit.id))){
+      const mark=e.targets.find(hit=>e.follow.includes(hit.id));if(mark)visible.push(mark)
+    }
+    for(const hit of visible){
+      if(e.follow?.includes(hit.id)){
+        const r=motion?5+7*u:8;
+        ring(ctx,hit,r,'#10293a',3);ring(ctx,hit,r,'#abfff0',1.65,true)
+      }else sparkle(ctx,hit.x,hit.y,B?4.7:8.2,cream)
+    }
   }else if(e.type==='well'){
     for(const dest of e.targets){ray(ctx,p,dest,'#c6c1ff8c',1.2);ring(ctx,dest,A?15:10,'#d6d6ff',1.79,true)}
   }
