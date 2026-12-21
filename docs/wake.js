@@ -99,7 +99,7 @@ export function bar(ctx,e,p,contrast){
 }
 export const limits={impact:3,shot:25,other:13,surge:3};
 const spans={build:.34,upgrade:.44,sell:.22,pop:.22,leak:.42,ring:.62,heal:.4,crack:.63,impact:.34,surge:.4};
-const life={dart:.135,bomb:19/30,kelp:.39,lens:.186,arc:.18,ember:.22,buoy:.34,chorus:.32,hook:.75,urchin:.25,shoal:.18,loom:.24,kiln:.41,well:.41};
+const life={dart:.112,bomb:19/30,kelp:.39,lens:.186,arc:.18,ember:.158,buoy:.34,chorus:.32,hook:.75,urchin:.25,shoal:.18,loom:.24,kiln:.41,well:.41};
 export function enqueue(list,e){
  if(e.charge||e.kind==='surge'&&!e.changes.length)return;
  const ttl=e.kind==='shot'?(e.duration?e.duration/30:life[e.type]):spans[e.kind];
@@ -259,31 +259,28 @@ function discharge(c,e,target,u,motion,wide,jet){
 }
 function volley(c,e,u,motion,A,B,master){
  const {at,path,line}=brush(c);
- for(let i=0;i<e.targets.length;i++){
-   const dest=e.targets[i],shaft=e.rack.from[i];
-   if(!shaft)continue;
-   const p=shaft.tip,l=Math.hypot(dest.x-p.x,dest.y-p.y);
-   if(contactOnly(shaft,dest)||l<3.6){
-     if(u<.63){sparkle(c,dest.x,dest.y,B?5:3.4,cream);ring(c,dest,B?7:4.7,cream,1.3,false)}
-     continue
+ // The shaft is already at contact on the damage tick. Only its wake fades.
+ for(const [i,dest] of e.targets.entries()){
+   if(e.retired?.has(dest))continue;
+   const shaft=e.rack?.from[i]||e.pose;
+   if(contactOnly(shaft,dest)){
+     sparkle(c,dest.x,dest.y,4,ice);ring(c,dest,B?8:6,cream,1.4,true);continue
    }
-   // The shaft emerges from the rail. No backswept arrow is painted
-   // across its owner for a close target or an opposite retarget.
-   const v=motion?clamp(.04+u*1.26):.78;
-   const d=Math.min(l*v,B?21:A?12.3:15.9),h=point(p,dest,v);
-   const tail=point(p,dest,Math.max(0,v-d/l));
-   if(!motion){ray(c,p,dest,B?'#e2ffffae':'#ffdc9aae',1.25)}
-   else if(B&&v>.16)ray(c,point(p,dest,v*.48),h,'#88f4ffe0',1.33);
-   ray(c,tail,h,'#042134',B?4.33:A?3.08:3.62);
-   ray(c,tail,h,B?'#dcffff':A?'#ffc15e':'#ffe4a0',B?1.86:1.72);
-   at(h.x,h.y,1,()=>{
-     const w=Math.min(d,B?8:A?5.3:6.6);
-     if(w<1)return;
-     path('M1.2 0L-'+w+' -3.15L-'+(w*.64)+' 0L-'+w+' 3.15Z',B?ice:cream,'#563139',.78);
-     if(B&&master&&d>13)line('M-10 -2L-7 0L-10 2',ice,1.3);
-     if(A&&d>7)line('M-'+d+' -2l2 2 -2 2','#ffe2a3',1.21)
-   },Math.atan2(dest.y-p.y,dest.x-p.x));
-   if(v>=1&&motion)sparkle(c,dest.x,dest.y,B?4.7:3,ice)
+   // A split shot through a Buoy starts at the common lens.
+   const origin=i&&!e.rack?shaft.p:shaft.tip;
+   const len=Math.hypot(dest.x-origin.x,dest.y-origin.y);
+   const ink=B?'#ccffff':'#ffdf94';
+   const trail=motion?point(origin,dest,u*u):origin;
+   ray(c,trail,dest,'#07192486',2.5);
+   ray(c,trail,dest,ink+'c2',1.36);
+   if(len<7)continue;
+   at(dest.x,dest.y,1,()=>{
+     const d=Math.min(len,B?24:A?17:19);
+     line('M-'+d+' 0H0',dk,3.35);line('M-'+d+' 0H0',ink,1.95);
+     path('M0 0L-7 -3.4L-5 0L-7 3.4Z',ice,dk,.88);
+     if(A&&d>10)line('M-'+d+' -2l3 2 -3 2',cream,1.4);
+     if(master&&B&&d>16)line('M-15 -2H-10M-15 2H-10',ice,.9)
+   },Math.atan2(dest.y-origin.y,dest.x-origin.x))
  }
 }
 
@@ -353,19 +350,7 @@ export function gesture(ctx,e,level,motion,contrast=false) {
     if(B)at(z.x,z.y,1,()=>line('M-5 2Q-1 6 4 2','#ffaa56',1.7),.43);
     if(A)ring(ctx,z,R+2.6,'#ffd966',1.1,false,.91)
   }else if(e.type==='dart'){
-   if(e.rack)volley(ctx,e,u,motion,A,B,master);
-   else for(const dest of e.targets){
-    if(contactOnly(e.pose,dest)){sparkle(ctx,p.x,p.y,3.5,ice);ring(ctx,dest,B?8:6,cream,1.65,true);continue}
-    const z=point(p,dest,v);
-    if(!motion)ray(ctx,p,dest,cream,.89);
-    at(z.x,z.y,1,()=>{
-     const len=B?24:16;
-     const d='M-'+len+' 0H0';
-     line(d,dk,3.6);line(d,B?'#eeffff':cream,1.9);
-     path('M4 0L-5 -3L-3 0L-5 3Z',cream,bronzeColor,.7);
-     if(master&&B)line('M-15 -2H-10M-15 2H-10',ice,.8)
-    },aim(p,dest))
-   }
+   volley(ctx,e,u,motion,A,B,master)
   }else if(e.type==='lens'){
    for(const dest of e.targets){
     if(contactOnly(e.pose,dest)){sparkle(ctx,dest.x,dest.y,B?8:6,ice);ring(ctx,dest,8,cream,1.23);continue}
@@ -386,14 +371,20 @@ export function gesture(ctx,e,level,motion,contrast=false) {
       prev=dest
     }
   }else if(e.type==='ember'){
-    const z=point(p,q,v),flame='#ff994c',close=contactOnly(e.pose,q);
-    if(close){sparkle(ctx,p.x,p.y,4,cream);ring(ctx,q,7,flame,2)}
-    else for(let j=5;j>=0;j--){
-     const a=point(p,q,clamp(v-j*.054));if(motion)a.y-=9*Math.sin(Math.PI*v);
-     oval(a.x,a.y,(6-j)*.91,(6-j)*.91,j?flame:cream)
+    // Damage and burn are immediate. The flame breaks up from the muzzle
+    // toward a fixed hit, never travelling after its target has disappeared.
+    if(!contactOnly(e.pose,q)){
+      const start=motion?point(p,q,clamp(u*u*1.24)):p;
+      const d=Math.hypot(start.x-q.x,start.y-q.y);
+      at(start.x,start.y,1,()=>{
+        const w=Math.min(d*.16,B?4:5);
+        poly([0,0,d*.68,-w,d*.59,-.6,d*.86,-w,d,0,d*.57,w,d*.7,.9,d*.28,w*.56],'#ff953e','#912d19b0',1.2);
+        line('M0 0H'+d,cream,1.65)
+      },aim(p,q))
     }
-    if(B&&!close)ray(ctx,p,z,'#ff9755ad',2.5);
-    if(A&&v>.42)ring(ctx,q,15*v,cream,1.65,true)
+    sparkle(ctx,q.x,q.y,5,cream);
+    if(A)ring(ctx,q,11+5*v,cream,1.65,true)
+    if(motion)for(const side of [-1,1])oval(q.x+side*(3+v*6),q.y-v*10,1.8,1.6,'#ffd472')
   }else if(e.type==='kelp'||e.type==='kiln'){
     const center=level.pads[e.index],r=e.range*Math.min(.97,v*.84+.18);
     const hot=e.type==='kiln';

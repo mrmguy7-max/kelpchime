@@ -76,7 +76,7 @@ function nozzle(ctx,pose,t,head,still){
     if(master&&fork===1)poly([L-19,-6,L-7,-12,L-12,-5],pale,bronze,1.5);
     oval(0,0,10,10,brass,coal,2);oval(0,0,5,5,casing,pale,1.5)
   }else if(type==='dart'){
-    const amount=fork===0?(master?3:2):1;
+    const amount=fork===0&&!pose.rail?(master?3:2):1;
     const thick=fork===1?1.23:1;
     for(let j=0;j<amount;j++){
       const dy=(j-(amount-1)*.5)*8;
@@ -106,7 +106,7 @@ function nozzle(ctx,pose,t,head,still){
     if(fork===0)for(let m of [-1,1])oval(L-4,m*10,3.3,4.7,glass,bronze,1.5)
     if(master)port(ctx,L,0,5,glass)
   }else if(type==='ember')tube(0,fork===1?5:6.5,fork===0?11:7);
-  if(head.pulse>.055)port(ctx,L,0,still?5:8,type==='ember'?'#ff8f35':'#f8edb8')
+  if(head.pulse>.055&&pose.active!==false)port(ctx,L,0,still?5:8,type==='ember'?'#ff8f35':'#f8edb8')
  },yaw);
 }
 
@@ -404,11 +404,12 @@ export function mount(ctx,t,foot,head,still,time=0,region=2) {
  const turn=swivel[t.type];
  const [rear,main,ledge]=cast(t,region);
  imprint(ctx,foot,rear);
- if(turn&&pose.back)nozzle(ctx,pose,t,head,still);
+ const arms=head.rackGrade===t.grade&&head.rack?.parts||[pose];
+ if(turn)for(const arm of arms)if(arm.back)nozzle(ctx,arm,t,head,still);
  imprint(ctx,foot,main);
  if(t.type==='ram')rotor(ctx,t,foot,head,still);
  imprint(ctx,foot,ledge);
- if(turn&&!pose.back)nozzle(ctx,pose,t,head,still);
+ if(turn)for(const arm of arms)if(!arm.back)nozzle(ctx,arm,t,head,still);
  if(t.type==='bomb'&&head.pulse>0)port(ctx,pose.p.x,pose.p.y,8*foot.u,'#fff1a2');
  if(t.type==='kiln'){
   const f=(t.charge||0)/gear.kiln.levels[t.grade].tank;
