@@ -58,24 +58,25 @@ export function optionsView(book,g) {
   const p=book.prefs,r=book.chart.receipt;
   const track=(g?.level||levels[book.current]).track;
   const song=(track.status==='audition'?'Audition · ':'')+track.title;
-  const alarm=book.conflicts.size?'Another tab changed a saved game. Reload to use its save.':
+  const alarm=book.side?'Temporary settings. Returning to campaign restores your preferences.':
+    book.conflicts.size?'Another tab changed a saved game. Reload to use its save.':
     book.newer||book.bad.size?'Newer saves are protected. Update this copy to continue saving.':
     g&&book.watchPending(g.s.id,g.s.free)?'Recent changes to this game are in this session only. Resume and pause again to retry.':
     book.unsavedWatches?'Some changes are in this session only. Keep this tab open.':
     book.settingsPending||!book.writable?'Settings are in this session only.':'Progress and settings are saved on this device.';
-  return topOfSheet('Settings',difficulties[book.difficulty].name+' · Captain’s log')+`<section class="inset">
+  return topOfSheet('Settings',book.side?g.side.label:difficulties[book.difficulty].name+' · Captain’s log')+`<section class="inset">
     ${toggle('muted','Sound',!p.muted,'All game audio')}
     ${toggle('music','Music',p.music,song)}
     ${levelInput('musicVolume','Music level',p)}${levelInput('sfxVolume','Effects level',p)}
     ${toggle('pauseEdit','Pause while editing',p.pauseEdit,'Pause waves and countdowns while you build or upgrade. Turn off to keep playing as you edit.')}
-    ${autoChoice(p,true)}
+    ${book.side?'':autoChoice(p,true)}
     ${toggle('still','Still scenery',p.still,'Calm the water and keep the attack animations.')}
     ${toggle('reduced','Reduce motion',p.reduced,'Fewer flashes, still water and static menus')}
     ${toggle('contrast','High contrast',p.contrast,'Outlined creatures and persistent health bars')}
     <button data-do="speed" class="toggle"><strong>Wave speed</strong><span class="pill">${p.speed}×</span></button>
     <p class="note">${alarm}</p>
     ${r?receipt(r,levels[r.id].name+' · Last win'):''}
-    ${minor('install','install','Install & offline play')}
+    ${book.side?'':minor('install','install','Install & offline play')}
     </section>`;
 }
 export function pauseView(game,book) {
@@ -98,9 +99,9 @@ export function forecastView(g) {
     counts[kind]??=Array(l.routes.length).fill(0);counts[kind][lane]++;
   }
   const interest=g.interest(g.s.checkpoint?.money??g.s.money);
-  return topOfSheet(w.name,g.rules.name+' · Wave '+(n+1)+' of '+l.waves.length)+`<section class="inset">
+  return topOfSheet(w.name,g.rules.name+' · Wave '+(n+1)+(g.side?' · '+g.side.label:' of '+l.waves.length))+`<section class="inset">
     <p class="tip">${w.cue||l.tip}</p>${w.cue&&w.cue!==l.tip?'<p>'+l.tip+'</p>':''}
-    ${l.waves[n+1]?`<details class="scout"><summary>Scout wave ${n+2} · ${l.waves[n+1].name}</summary>
+    ${l.waves[n+1]&&(!g.side||g.gates&&n===4)?`<details class="scout"><summary>Scout wave ${n+2} · ${l.waves[n+1].name}</summary>
       <p>${l.waves[n+1].cue}</p>
       ${l.waves[n+1].lanes.map(lane=>{
         const lineup=l.waves[n+1].queue.filter(v=>v.lane===lane).map(v=>v.kind);

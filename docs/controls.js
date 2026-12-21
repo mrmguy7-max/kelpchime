@@ -28,6 +28,10 @@ export function situation(g,sel,prefs) {
   let label=l.fixture?'Private layout test':l.scene.painting?l.scene.title:'Survey art';
   let text=s.wave===0&&s.mode==='plan'&&l.intro?l.intro:l.tip;
   if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Start the wave. Use Ring Bell to push swimmers back.';
+  if(g.side){
+    label=g.side.label+' · '+g.rules.name;
+    text=g.gates?(s.wave===4?'The short east channel needs cover.':'Jellypods west, Flick rush east.'):g.side.hint;
+  }
   if(s.mode==='sail') {
     text=g.wave.queue.some(q=>q.kind==='w')?'The shell cracks twice. Each crack brings escorts and recharges Ring Bell.':
       'Use Ring Bell '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. '+(prefs.pauseEdit?'Tap a site to pause and build.':'The wave keeps moving while you edit.');
@@ -152,7 +156,7 @@ export function controls(g,sel,prefs,seconds=null) {
   } else {
     const launch=seconds!==null?cancelAuto(seconds):`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
     const peal=`<button class="primary peal" data-do="ring" aria-label="Ring Bell, ${s.bell} ${s.bell===1?'charge':'charges'} left. Push swimmers back." ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring Bell'+(g.peals>1?' · '+s.bell:''):'Ring Bell · 0'}</button>`;
-    action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${autoChoice(prefs)}${s.mode==='plan'?launch:peal}`;
+    action=`<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${g.side?'<button class="minor pace" data-do="reset">'+icon('restart')+'Reset</button>':autoChoice(prefs)}${s.mode==='plan'?launch:peal}`;
   }
   return {title,action};
 }

@@ -18,6 +18,13 @@ Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover
 - Keep at least one heart to unlock the next island. Retrying a lost wave restores your towers and budget at the start of that wave. All difficulties give full refunds while preparing a retry or planning any wave at Ferry Switch.
 - After a saved victory, choose six extra Freeplay waves or sail on. Freeplay starts with your surviving formation, hearts and balance. Resume Freeplay from the sea chart until you replay that island on the same difficulty. Win again for a fresh Freeplay run. Freeplay never changes your campaign stars.
 
+## Practice and Rescue Watch
+
+Both are available from the home screen. Start each wave yourself. **Reset** immediately restores the starting position. Use **Pause → Return to campaign** to leave. Reloading also ends the attempt. Your campaign, Freeplay and saved settings stay as you left them.
+
+- **Practice** uses all 15 towers on Lace Reef at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
+- **Rescue Watch** puts you in charge of Breakwater Mouth on Surge. You inherit two western towers, three hearts and 130 shells. Defend waves 5 and 6. Watch the short eastern channel. Check each gate’s escapes before you plan the second wave.
+
 ## Four seas
 
 Each chart has six islands, each with its own recorded score. The campaign includes 414 waves. Each island offers a selection from 15 tower families. Check the Field Guide for the tower branches, ten kinds of swimmers and the effects of armor, slowing and healing.

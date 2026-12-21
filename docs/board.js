@@ -585,6 +585,16 @@ export class Board {
   const sel=this.selection,info=preview(g,sel);
   if(info)showReach(ctx,g,sel,info);
   drawingTethers(ctx,g,info?.type==='loom'?info.i:null);
+  const east=g.gates&&s.mode==='plan'&&!info;
+  if(east){
+    // Trace only the short channel, using the same samples as swimmers.
+    const q=l.routes[1].samples;
+    ctx.save();ctx.setLineDash([4,7]);ctx.lineWidth=2.4;ctx.strokeStyle='#fff1a8';
+    ctx.beginPath();for(let j=14;j<q.length-33;j+=3)ctx.lineTo(q[j].x,q[j].y);
+    ctx.stroke();ctx.restore();
+    oval(405,q[0].y,14,14,null,cream,1.8);
+    oval(394,q.at(-1).y-5,24,27,null,cream,2);
+  }
   const wantHint=!l.id&&!s.towers.some(Boolean)&&!info&&!s.wave;
   for(let i=0;i<l.pads.length;i++){
     const slot=this.slots[i],p=slot.foot,t=s.towers[i],chosen=i===sel.index;
@@ -601,6 +611,7 @@ export class Board {
      oval(p.x,p.y,r+3,(r+3)*.78,null,ink,4.5);
      oval(p.x,p.y,r+3,(r+3)*.78,null,chosen?cream:bonus?gold:'#fff',2.1)
     }
+    if(east&&!t&&p.x>250)oval(p.x,p.y,r+3,(r+3)*.78,null,cream,1.7);
     if(bonus)sparkle(ctx,p.x+r*.83,p.y-r*.53,4.9,'#ffe274');
     if(!t&&!chosen){
       const focus=wantHint&&i===1;
