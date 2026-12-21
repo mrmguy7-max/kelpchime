@@ -1,4 +1,4 @@
-// Shore and Surface share export transforms. Reef and Abyss use painted landmarks.
+
 import {raster} from './ink.js';
 export function portFor(level,lane){
  const end=level.routes[lane].samples.at(-1),{id,region}=level;
@@ -16,15 +16,15 @@ export function portFor(level,lane){
    if(id===8){x+=lane?2:-1.5;y+=11;sx=1.25;sy=1.56}
    if(id===22)x=lane?36:387;
    if(id===23){
-     // Private, replaceable study. No entry or exit changes here.
+
      x+=lane?1:2.5;y+=lane?18:0;sx=lane?1.08:1.24;sy=lane?.88:1
    }
  }else family='forge';
  return {family,x,y,sx,sy,trim,end,lane}
 }
-// Screen-facing parts of the *same* painted landmark. The rear deck and
-// the gaps under the lintel stay in the ground layer. An occluding strip
-// above each near sill separates the final approach from the apron.
+
+
+
 const shapes={
  wharf:[
   'M-15 4L-15 -20L-5 -25L14 -20L14 6L10 6L10 -16L-11 -18L-11 3Z',
@@ -59,14 +59,14 @@ export function gatesFor(level){
    }
    const toWorld=new DOMMatrix([sx,0,0,sy,x,y]);
    for(const shape of shapes[family])piece(new Path2D(shape),toWorld);
-   // A side mouth at the edge of the Arch opens into the dark shelf
-   // under its rear jamb. Keep that return in front as well, otherwise
-   // a lure or a tail can resurface on the far side of the same post.
+
+
+
    if(level.id===22){
      const facing=lane===0?1:-1;
-     // On compact or wide screens drape() extends the sea past the
-     // painting. Carry the back of the arch into that visible margin
-     // by one full swimmer, including its high-contrast stroke.
+
+
+
      const returnWall=new Path2D('M-3 0Q-2 9 9 11L17 14L29 36H84V-36H29L18 -18L8 -13Z');
      port.returnSide=facing;
      piece(returnWall,new DOMMatrix([facing,0,0,1,x,y]));
@@ -76,7 +76,7 @@ export function gatesFor(level){
  }
  return gates
 }
-// Bake faces separately so reflected walls cannot cancel each other.
+
 export function liftPorts(base,gates){
  if(!gates.length)return;
  const m=base.getContext('2d').getTransform();
@@ -103,9 +103,9 @@ export function foreground(ctx,gates,game,active){
  for(const p of gates){
    if(!p.face||!active.some(([e,q])=>p.lanes.includes(e.lane)&&game.level.routes[e.lane].length-q.d<98))continue;
    ctx.drawImage(p.face,p.left,p.top);
-   // Draw-space samples are fresh each frame. Once a swimmer's center
-   // passes behind this solid return, its bar must follow it under the
-   // stone. Use the same world-space mask, including either reflection.
+
+
+
    if(p.returnMask)for(const [e,q] of active){
      if(p.lanes.includes(e.lane)&&game.level.routes[e.lane].length-q.d<98&&
         ctx.isPointInPath(p.returnMask,q.x,q.y))q.behindReturn=true
@@ -113,8 +113,8 @@ export function foreground(ctx,gates,game,active){
  }
  ctx.restore()
 }
-// Tiny chime and wash tied to an actual loss of life. One set per bell.
-// A still glint at the lip carries the same information in reduced motion.
+
+
 export function contact(ctx,hit,motion,contrast){
  const {x,y,family,sx,sy}=hit.port;
  const t=hit.age/hit.ttl,ring=motion?Math.min(1,t*3):.4;
