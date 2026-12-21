@@ -106,6 +106,10 @@ export async function controls(t,scan=false) {
   assert.equal(await t.button('sail').isEnabled(),false);
   await t.act('sea','[data-id="0"]');
   await t.act('island','[data-id="0"]');await t.act('sail');
+  // The scene art loads asynchronously; the visible seabed deliberately
+  // catches taps until the board is ready. Assert the whole board is
+  // reachable after that real readiness signal, not after CSS alone.
+  await p.locator('#seabed').waitFor({state:'hidden',timeout:10000});
   await check('battle');await t.act('forecast');await check('forecast');
   await t.act('guide');await t.act('dismiss');assert.ok(await t.panel('forecast').isVisible());await t.act('dismiss');
   await t.act('pick','[data-type="bomb"]');
