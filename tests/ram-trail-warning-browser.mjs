@@ -90,7 +90,12 @@ async function one(size,spec){
    await t.p.screenshot({path:join(out,label+'-'+angle+'-dial.png')});
    await t.act('aimDone');
    assert.match(await t.p.locator('[data-target-value]').textContent(),new RegExp('Fixed.*'+angle+'°'));
-   assert.equal(await t.p.locator('#targetNote').innerText(),expected||'Holds its direction.');
+   const note=t.p.locator('#targetNote');
+   assert.equal(await note.innerText(),expected||'Holds its direction.');
+   // Done returns to the selected tower. Do not scroll the controls first:
+   // the warning must be painted in this first return state.
+   await workshopGlyphs(note,{button:false});
+   await t.p.screenshot({path:join(out,label+'-'+angle+'-placed-initial.png')});
    await visible(t,'trackRam');await visible(t,'point');await visible(t,'sell');await visible(t,'cancel');await clearBoard(t,g,view);
    const s=await t.state(id,'classic',false,3);assert.equal(s.towers[i].azimuth,angle);assert.equal(s.money,paid);
    if(spec.rankII){

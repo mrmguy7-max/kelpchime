@@ -102,6 +102,12 @@ async function run(engine,b,id,width,height){
   assert.equal(tag.tower,'Towers');assert.match(tag.new,/New/);
   assert(tag.towerFit,JSON.stringify(tag)+' New badge obscures launcher');
   await t.act('trayOpen');await t.button('trayClose').waitFor();
+  const hint=record.rosterHint=await p.locator('#towerTray .trayDetail p').evaluate(e=>{
+   const r=e.getBoundingClientRect();
+   return {text:e.innerText,box:r.toJSON(),client:[e.clientWidth,e.clientHeight],content:[e.scrollWidth,e.scrollHeight],
+    fits:r.width>0&&r.height>0&&e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1}
+  });
+  assert.equal(hint.text,'Swipe or tap a tower.');assert(hint.fits,JSON.stringify(hint)+' clipped tower roster hint');
   assert.deepEqual(await rect(),board);
   const sample=p.locator('#hud .bossReadout b');
   await sample.waitFor();

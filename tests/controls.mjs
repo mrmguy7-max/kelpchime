@@ -148,10 +148,24 @@ export async function controls(t,scan=false) {
     await t.act('aim');assert.equal(await t.button('aim').locator('[data-target-value]').innerText(),name);
   }
   await t.act('upgrade');assert.equal(await t.money(),45);
-  await check('branches');
+  // Verify the product's immediate focus before the geometry check deliberately
+  // uses keyboard focus to reveal real branches on mobile WebKit.
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'cancel');
+  await check('branches');
   assert.equal(await t.button('upgrade').count(),2);
   assert.equal(await t.button('upgrade','[data-id="1"]').isEnabled(),false);
+  await p.getByRole('region',{name:'Tower details and upgrades'}).focus();
+  let doneReachable=false;
+  for(let i=0;i<8;i++){
+   await p.keyboard.press('Tab');
+   const where=await p.evaluate(()=>{
+    const active=document.activeElement;
+    return active.closest('#towerWorkshop')?(active.dataset.do||'in-workshop'):'outside'
+   });
+   if(where==='cancel'){doneReachable=true;break}
+   if(where==='outside')break;
+  }
+  assert(doneReachable,'native Tab must return to Done past unavailable upgrade choices');
   await t.act('sell');assert.equal(await t.money(),140);
   await t.site(2);await t.act('build');
   await t.act('start');await t.button('ring').waitFor();

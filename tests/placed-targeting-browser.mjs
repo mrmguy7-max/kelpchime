@@ -357,9 +357,8 @@ async function profile(size,name,type){
   t=await watchPage(c,session.url,name);video=t.p.video();
   await review(t,type,sample);meta.cases.push(sample);
  }catch(e){
-  if(t)await t.screenshot('targeting-failure',true);
-  if(record)throw e;
   meta.failures.push({...sample,reason:e.message});console.error(name,e);
+  if(t)await t.screenshot('targeting-failure',true).catch(capture=>console.error(name,capture));
  }
  finally{
   await c.close();
@@ -376,10 +375,20 @@ async function live(pauseEdit){
   const keeper=await raw(t,KEY);
   await t.act('start');await t.button('ring').waitFor();await openPlaced(t,g,i);
   if(pauseEdit)assert.match(await t.p.locator('#hud .kicker').innerText(),/Wave on hold/i);
-  const before=await gameState(t,s);
   await action(t,'aim');assert.equal(await value(t),'Strong');
+  let heldTick=null;
   if(pauseEdit){
-   await t.p.waitForTimeout(520);assert.equal((await gameState(t,s)).tick,before.tick);
+   // Start from a native action that actually wrote current runtime state.
+   // Opening Hold itself stops the clock but does not write the latest tick.
+   heldTick=(await gameState(t,s)).tick;
+   await t.p.waitForTimeout(520);
+   for(const aim of ['Hunt','Last','Weak','First','Strong']){
+    assert.match(await t.p.locator('#hud .kicker').innerText(),/Wave on hold/i);
+    await action(t,'aim');assert.equal(await value(t),aim);
+    const held=await gameState(t,s);
+    assert.equal(held.mode,'sail');assert.equal(held.tick,heldTick,'actual held aim writes must not advance the gameplay clock');
+    assert.equal(priorityOf(held.towers[i]),aim);
+   }
    await away(t);
   }
   await t.p.waitForFunction(k=>{const s=JSON.parse(localStorage.getItem(k))?.state;return s?.mode==='sail'&&s.wave===11&&s.tick>=5},k,{timeout:40000});
@@ -389,6 +398,7 @@ async function live(pauseEdit){
   await t.act('pause');await t.panel('pause').waitFor();const held=await raw(t,k);
   await c.setOffline(true);await t.p.reload();await t.ready();await t.offlineReady();
   await assertWorker(t,release);await t.act('go');await t.panel('pause').waitFor();assert.equal(await raw(t,k),held);
+  meta.cases.push({name:pauseEdit?'live-held-targeting':'live-unpaused-targeting',heldTick,realOfflineResume:true});
  }finally{await c.close()}
 }
 async function urchinLiveCost(){

@@ -122,7 +122,25 @@ async function run(browser,engine,source,spec) {
   // Deselect any tower inspector before the native launch button.
   await t.site(site+1);
   await t.act('start');
-  await t.p.waitForFunction(()=>window.ramPaintQA.frames.length===3,null,{timeout:26000});
+  try{
+   await t.p.waitForFunction(()=>window.ramPaintQA.frames.length===3,null,{timeout:26000});
+  }catch(error){
+   // Keep the real deadline and collected limbs/contact evidence; show
+   // which exact prior/candidate step never reached its capture threshold.
+   const detail=await t.p.evaluate(()=>{
+    const q=window.ramPaintQA,s=q?.board?.game?.s;
+    return {startedAt:q?.startedAt??null,seenEvent:q?.event??null,frames:q?.frames?.map(({image,...frame})=>frame),
+     live:s?{tick:s.tick,wave:s.wave,mode:s.mode}:null,hidden:document.hidden,
+     motion:q?.board?.motion??null,contrast:q?.board?.contrast??null,
+     kicker:document.querySelector('#hud .kicker')?.innerText??null,
+     dialog:document.querySelector('dialog[open]')?.getAttribute('aria-label')??null};
+   }).catch(problem=>({captureError:problem.message}));
+   const failure={label,worker:source.release,workerHash:source.hash,case:spec,detail,error:error.message};
+   console.error('Actual Ram capture failed:',JSON.stringify(failure));
+   await Promise.allSettled([writeFile(join(output,label+'-capture-failed.json'),JSON.stringify(failure,null,2)+'\n'),
+    t.p.screenshot({path:join(output,label+'-capture-failed.png'),animations:'disabled'})]);
+   throw error;
+  }
   const q=await t.p.evaluate(()=>{const {event,frames,paint,board}=window.ramPaintQA;
    return {event,frames,paint,view:board.canvas.getBoundingClientRect().toJSON()}
   });

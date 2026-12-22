@@ -4,19 +4,48 @@ on:
     branches: [review/workshop-geometry-preview-20261222]
 permissions:
   contents: read
+env:
+  KELP_HOSTED_VISUAL_QA: '1'
+  KELP_WORKSHOP_WORKER: '2b73d7a000847daa'
+  KELP_WORKSHOP_WORKER_SHA256: '3b2f8daa959e98c90d07e3feed0c1dce1243776371bbef5d62e3c4caf4de6329'
+  KELP_TARGETING_RELEASE: '2b73d7a000847daa'
+  KELP_ROSTER_CANDIDATE_SHA256: '3b2f8daa959e98c90d07e3feed0c1dce1243776371bbef5d62e3c4caf4de6329'
+  KELP_RAM_PAINT_CANDIDATE_SHA256: '3b2f8daa959e98c90d07e3feed0c1dce1243776371bbef5d62e3c4caf4de6329'
+  KELP_RAM_PAINT_BASE_SHA256: 'd6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6'
 jobs:
-  workshop-evidence:
-    name: Workshop geometry (${{ matrix.browser }})
+  exact-model:
+    name: Exact candidate and published model regressions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install pinned dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify exact candidate and predecessor and run unchanged runtime checks
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' "$KELP_WORKSHOP_WORKER_SHA256" docs/sw.js | sha256sum --check --status
+          baseline="$RUNNER_TEMP/kelp-3390-preview"
+          mkdir -p "$baseline"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs package.json | tar -x -C "$baseline"
+          printf '%s  %s\n' "$KELP_RAM_PAINT_BASE_SHA256" "$baseline/docs/sw.js" | sha256sum --check --status
+          KELP_ROSTER_OLD_DOCS="$baseline/docs" KELP_TARGETING_OLD_DOCS="$baseline/docs" npm run check
+          node tools/release-guard.cjs --artifact docs
+  native:
+    name: Exact ${{ matrix.suite }} (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 24
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-    env:
-      KELP_HOSTED_VISUAL_QA: '1'
-      KELP_WORKSHOP_WORKER: 'a220efba4fb329ce'
-      KELP_WORKSHOP_WORKER_SHA256: '2ca08924caf22b5ea007371499eb098f5c0a7e2783ffca61d0fb0f221e7cced9'
+        suite: [workshop, shared, ram]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -27,56 +56,98 @@ jobs:
           node-version: '24'
       - name: Install pinned test dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify exact worker, packed product and offline package
+      - name: Verify exact candidate and published predecessor
+        id: exact_seals
         run: |
-          node --input-type=module -e 'import assert from "node:assert/strict"; import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const b=readFileSync("docs/sw.js"); assert.equal(createHash("sha256").update(b).digest("hex"),process.env.KELP_WORKSHOP_WORKER_SHA256); assert.ok(b.toString().includes("const RELEASE=" + JSON.stringify(process.env.KELP_WORKSHOP_WORKER) + ";")); console.log(process.env.KELP_WORKSHOP_WORKER,process.env.KELP_WORKSHOP_WORKER_SHA256);'
+          set -euo pipefail
+          printf '%s  %s\n' "$KELP_WORKSHOP_WORKER_SHA256" docs/sw.js | sha256sum --check --status
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {releaseOf} from "./tests/release-origin.mjs"; assert.equal(await releaseOf("docs"),process.env.KELP_WORKSHOP_WORKER);'
           node tools/pack-runtime.mjs --check
           node tools/seal.mjs --check
-          node tools/release-guard.cjs --artifact docs
+          baseline="$RUNNER_TEMP/kelp-3390-preview"
+          mkdir -p "$baseline"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs package.json | tar -x -C "$baseline"
+          printf '%s  %s\n' "$KELP_RAM_PAINT_BASE_SHA256" "$baseline/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_RAM_PAINT_BASE_DOCS=$baseline/docs" "KELP_VISUAL_BASE_DOCS=$baseline/docs" >> "$GITHUB_ENV"
       - name: Install the exact native browser
         id: exact_browser
         run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
-      - name: Use and capture genuine compact paid workshop controls
-        run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}" preview
-      - name: Verify all four live bosses and the normal Wave rail in compact orientations
-        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
+      - name: Record the five real mobile interaction chapters
+        id: recording
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'workshop' && matrix.browser == 'chromium' }}
+        run: node tests/placed-targeting-browser.mjs chromium record
+      - name: Verify all five genuine recorded native paths
+        if: ${{ !cancelled() && steps.recording.outcome == 'success' }}
+        run: node tools/verify-native-targeting-capture.mjs
+      - name: Exercise all 16 paid tower families through both branches and every rank at 320, 390, and 568
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'workshop' }}
+        run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Exercise actual unlocked Practice placement, free refits and isolation
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
+        run: node tests/practice-sandbox-browser.mjs "${{ matrix.browser }}"
+      - name: Exercise Veteran paid outlet loss and confirmation before and after Instant settlement
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
+        run: node tests/keel-pressure-browser.mjs "${{ matrix.browser }}"
+      - name: Verify actual paid placement and both Keel directions while retaining price
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
+        run: node tests/placement-coverage-browser.mjs "${{ matrix.browser }}"
+      - name: Verify actual first-return dry, quiet and clear Ram directions before scrolling
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
+        run: node tests/ram-trail-warning-browser.mjs "${{ matrix.browser }}"
+      - name: Verify actual shared focus, Hold, ranked loss, retry and win
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
+        env:
+          KELP_PLAY_PROFILE: ${{ matrix.browser == 'webkit' && 'webkit' || 'compact' }}
+        run: node tests/play.mjs "$KELP_PLAY_PROFILE"
+      - name: Exercise the same ranked compact branch and Loom checks
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' && matrix.browser == 'chromium' }}
+        run: node tests/expansion.mjs compact
+      - name: Verify actual four boss phase and roster hints with the original board and controls
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
           KELP_BOSS_ROSTER_WIDTHS: '320,568'
         run: node tests/boss-roster-browser.mjs
-      - name: Verify normal and unranked Hold rail ink, actual touches and progress isolation
-        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
+      - name: Verify normal and unranked Hold rail with actual native input
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'shared' }}
         run: node tests/trophy-hold.mjs "${{ matrix.browser }}"
-      - name: Compare the exact 390px Sunken Kiln case with installed predecessor
-        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && matrix.browser == 'chromium' }}
+      - name: Compare every real fixed and automatic Ram shot at 1x with the exact published worker
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'ram' }}
+        env:
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_RAM_PAINT_OUT: test-results/ram-fixed-paint-${{ matrix.browser }}
+          KELP_RAM_PAINT_VIDEO: '1'
+        run: node tests/ram-fixed-paint-browser.mjs
+      - name: Compare the exact 390px Sunken Kiln case with the installed predecessor
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && steps.exact_seals.outcome == 'success' && matrix.suite == 'ram' && matrix.browser == 'chromium' }}
         env:
           KELP_VISUAL_MAPS: '19'
           KELP_VISUAL_SIZES: '390'
           KELP_VISUAL_RESULTS: test-results/coast-workshop-preview
           KELP_VISUAL_SETUP_DIAGNOSTICS: '1'
           KELP_VISUAL_PERF: '1'
-        run: |
-          set -euo pipefail
-          baseline="$RUNNER_TEMP/kelp-3390-visual-baseline"
-          mkdir -p "$baseline"
-          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs | tar -x -C "$baseline"
-          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$baseline/docs/sw.js" | sha256sum --check --status
-          KELP_VISUAL_BASE_DOCS="$baseline/docs" KELP_VISUAL_EXPECT="$KELP_WORKSHOP_WORKER" node tests/coast-visual-browser.mjs chromium atlas
-      - name: Retain proof even if a real workshop case fails
+        run: KELP_VISUAL_EXPECT="$KELP_WORKSHOP_WORKER" node tests/coast-visual-browser.mjs chromium atlas
+      - name: Retain only actual scoped browser receipts, including originating failures
         if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: kelp-exact-workshop-preview-${{ matrix.browser }}
+          name: kelp-exact-workshop-${{ matrix.suite }}-${{ matrix.browser }}
           path: |
-            test-results/targeting/${{ env.KELP_WORKSHOP_WORKER }}/${{ matrix.browser }}/
-            test-results/*targeting-failure*.png
-            test-results/workshop-preview-${{ matrix.browser }}/
-            test-results/boss-roster-${{ matrix.browser }}-*-open-phase.png
-            test-results/boss-roster-${{ matrix.browser }}-*-closed-after-phase.png
-            test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png
+            test-results/targeting/2b73d7a000847daa/${{ matrix.browser }}/*.json
+            test-results/targeting/2b73d7a000847daa/${{ matrix.browser }}/*.png
+            test-results/targeting/2b73d7a000847daa/${{ matrix.browser }}/*.webm
+            test-results/practice-sandbox-${{ matrix.browser }}/
+            test-results/keel-pressure-${{ matrix.browser }}/
+            test-results/coverage-${{ matrix.browser }}/
+            test-results/ram-trail-warning/2b73d7a000847daa/${{ matrix.browser }}/
+            test-results/*-failure*.png
+            test-results/boss-roster-${{ matrix.browser }}-*-*.png
             test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
             test-results/boss-ordinary-${{ matrix.browser }}-*
             test-results/trophy-hold-${{ matrix.browser }}/
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*.json
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/clips/*-south.webm
             test-results/coast-workshop-preview/${{ matrix.browser }}-atlas/
           retention-days: 3
           if-no-files-found: error

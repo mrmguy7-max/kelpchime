@@ -4,13 +4,23 @@ import {controls} from '../docs/controls.js';
 import {gear,partners,linked} from '../docs/catalog.js';
 import {Game} from '../docs/game.js';
 import {autoRam} from '../docs/tactics.js';
+import {keelOutlets} from '../docs/keel.js';
 import {placedFixture} from './placed-target-fixture.mjs';
 
 const card=(g,i,other={})=>controls(g,{index:i,...other},{}).panel;
 const changeKinds=/data-do="(?:aim|turn|point|trackRam)"/g;
 function markup(g,i){
  const before=JSON.stringify(g.s),html=card(g,i);
- assert.match(html,/Targeting ·/);assert.match(html,/data-target-value/);
+ if(g.s.towers[i].type==='keel'){
+  const row=html.match(/<div class="targeting targetRead keelDuty">([\s\S]*?)<\/div>/)?.[1];assert(row);
+  const groups=keelOutlets(g,i,g.s.towers[i]).map(p=>p.lanes.map(x=>'ABC'[x]).join('+'));
+  const count=groups.length?groups.length+' outlet'+(groups.length===1?'':'s'):'No active outlet';
+  assert.ok(row.includes('<small>Automatic channels</small>'));
+  assert.ok(row.includes('<b data-target-value>'+count+'</b>'));
+  if(groups.length)assert.ok(row.includes('Gates '+groups.join(' / ')));
+  else assert.doesNotMatch(row,/Gates /);
+ }else assert.match(html,/Targeting ·/);
+ assert.match(html,/data-target-value/);
  const cycling=html.match(/<button type="button" class="targeting minor targetCycle"([^>]*)>([\s\S]*?)<\/button>/);
  if(cycling){
   assert.doesNotMatch(cycling[1],/aria-(?:label|describedby)/,'native button text is its name');

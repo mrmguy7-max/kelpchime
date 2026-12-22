@@ -12,8 +12,15 @@ function position(node){
  const p=node.closest('.placedWorkshop');
  if(!p)return null;
  const r=node.getBoundingClientRect(),b=p.getBoundingClientRect(),l=b.left+p.clientLeft,t=b.top+p.clientTop;
+ const layout=e=>{
+  if(!e)return null;
+  const q=e.getBoundingClientRect(),css=getComputedStyle(e);
+  return {box:[q.x,q.y,q.width,q.height],rows:css.gridTemplateRows,columns:css.gridTemplateColumns,
+   maxWidth:css.maxWidth,align:css.alignSelf,font:css.fontSize,gap:css.gap}
+ };
  return {node:[r.left,r.top,r.right,r.bottom],port:[l,t,l+p.clientWidth,t+p.clientHeight],
-  top:p.scrollTop,scroll:p.scrollHeight,client:p.clientHeight,label:node.innerText||node.getAttribute('aria-label')};
+  top:p.scrollTop,scroll:p.scrollHeight,client:p.clientHeight,label:node.innerText||node.getAttribute('aria-label'),
+  layout:{target:layout(node),lead:layout(p.querySelector('.workshopLead')),stats:layout(p.querySelector('.targetTitle .stats'))}};
 }
 export const portState=loc=>loc.evaluate(position);
 export async function workshopDisclosure(p){
@@ -123,13 +130,17 @@ export async function revealWorkshop(loc,{method='wheel'}={}){
  // Playwright cannot wheel a mobile WebKit context. Select the native
  // key path by runner, not viewport touch-point heuristics.
  const input=method==='keyboard'||runner==='webkit'?'keyboard':'wheel';
- const seen=q=>q.node[0]>=q.port[0]-1&&q.node[1]>=q.port[1]-1&&q.node[2]<=q.port[2]+1&&q.node[3]<=q.port[3]+1;
+ const button=await loc.evaluate(n=>n.matches('button'));
+ const usable=(q,i)=>Math.min(q.node[i+2],q.port[i+2])-Math.max(q.node[i],q.port[i]);
+ // Fractional leading tolerance is not permission to clip a 44px target.
+ const seen=q=>q.node[0]>=q.port[0]-1&&q.node[1]>=q.port[1]-1&&q.node[2]<=q.port[2]+1&&q.node[3]<=q.port[3]+1&&
+  (!button||(usable(q,0)>=43.9&&usable(q,1)>=43.9));
  const field=await workshopView(p),footer=await stickyWorkshop(p);
  assert.deepEqual(field.outer,[0,0,0,0],'workshop has already scrolled the battlefield');
  let after=before,steps=0;
  const scroll=p.getByRole('region',{name:'Tower details and upgrades'});
  while(!seen(after)&&steps++<18){
-  const dy=after.node[1]<after.port[1]?-1:1,old=after.top;
+  const dy=after.node[1]<after.port[1]&&after.node[3]<=after.port[3]?-1:1,old=after.top;
   assert(after.client>=43.9&&after.node[3]-after.node[1]<=after.client+1,
    'the whole target must fit in this scrollport '+JSON.stringify(after));
   if(input==='keyboard'){
@@ -186,7 +197,9 @@ export async function workshopGlyphs(loc,{button=true}={}){
   const inside=r=>fits(r,clip)&&fits(r,inner),hasInk=paint.some(x=>x.rects.length);
   const ink=hasInk&&paint.every(p=>p.rects.every(inside))&&icons.every(inside);
   const hit=node.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2));
-  return {text:node.innerText,box:inner,clip,ink,hit,paint,icons,valid:fits(q,clip)&&ink&&(!button||(q.width>=43.9&&q.height>=43.9&&(node.disabled||hit)))}
+  const visible=[Math.min(q.right,clip[2])-Math.max(q.left,clip[0]),Math.min(q.bottom,clip[3])-Math.max(q.top,clip[1])];
+  return {text:node.innerText,box:inner,clip,ink,hit,paint,icons,visible,
+   valid:fits(q,clip)&&ink&&(!button||(visible.every(v=>v>=43.9)&&(node.disabled||hit)))}
  },button);
  assert(r.valid,'fully legible and actionable within the declared scrollport '+JSON.stringify(r));
  return r
