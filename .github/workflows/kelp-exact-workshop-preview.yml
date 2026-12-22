@@ -15,8 +15,8 @@ jobs:
         browser: [chromium, webkit]
     env:
       KELP_HOSTED_VISUAL_QA: '1'
-      KELP_WORKSHOP_WORKER: '33f8f25cb7869c03'
-      KELP_WORKSHOP_WORKER_SHA256: 'fb25ed6498b3b9abae11d9346a2ecdee9d1a3e768a69d062c4dfa405d48c8d23'
+      KELP_WORKSHOP_WORKER: 'a220efba4fb329ce'
+      KELP_WORKSHOP_WORKER_SHA256: '2ca08924caf22b5ea007371499eb098f5c0a7e2783ffca61d0fb0f221e7cced9'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

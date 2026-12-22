@@ -336,9 +336,9 @@
  #hud.bossPeek{grid-template:"status forecast pause" 30px "counters forecast pause" 14px /minmax(0,1fr) 44px 44px}
  #hud:has(.stopAuto){display:flex}
  #hud .heading{grid-area:status;height:100%}
- #battle #hud .kicker{display:block;font-size:9px;line-height:12px;letter-spacing:.04em}
+ #battle #hud .kicker{display:block;height:12px;font-size:9px;line-height:10px;letter-spacing:.04em}
  #battle #hud .heading h2{font-size:clamp(14px,8cqi,16px);line-height:18px;white-space:nowrap;margin:0}
- #hud .assets{grid-area:counters;gap:8px;font-size:12px;line-height:14px}
+ #hud .assets{grid-area:counters;align-self:end;gap:8px;font-size:12px;line-height:13px}
  #hud .assets .icon{width:13px;height:13px}
  #hud .hudForecast{grid-area:forecast}
  #hud [data-do=pause]{grid-area:pause}
@@ -414,9 +414,12 @@
 
 /* A placed tower has a persistent targeting row. The buy preview and
    the board's fixed footprint are independent of this workshop. */
-#towerWorkshop .targetTitle{gap:4px}
-#towerWorkshop .targetTitle .towerName{flex:1 1 auto;white-space:normal}
-#towerWorkshop .targetTitle .stats{flex:0 1 auto;max-width:44%;text-align:right}
+#towerWorkshop .targetTitle{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%);gap:4px}
+#towerWorkshop .towerName{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 4px;min-width:0}
+#towerWorkshop .towerName b{grid-area:1/1/2/-1;overflow-wrap:anywhere}
+#towerWorkshop .towerName small{white-space:nowrap}
+#towerWorkshop .towerName .sprite{width:19px;height:19px}
+#towerWorkshop .targetTitle .stats{min-width:0;max-width:none;white-space:normal;overflow-wrap:anywhere}
 #towerWorkshop .targeting{
  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
  width:100%;min-height:44px;min-width:0;padding:3px 6px;text-align:left;justify-content:stretch;
@@ -460,7 +463,10 @@
 #towerWorkshop .placedWorkshop .branch .coins{grid-area:cost;white-space:nowrap;font-size:12px}
 #towerWorkshop .workshopFooter{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px}
 #towerWorkshop .workshopHints{min-width:0}
-#towerWorkshop .workshopScrollCue{display:block;color:#deeee6;font-size:11px;line-height:1.05}
+/* Reserve the hint's place even when no scroll is needed. Hiding it
+   must not change the size that determines whether it should be shown. */
+.workshopScrollCue{display:block;visibility:hidden;color:#deeee6;font-size:11px;line-height:1.05}
+.workshopScrollCue[data-overflow]{visibility:visible}
 #towerWorkshop .workshopFooter .keelDuty{
  min-height:0;padding:0;border:0;background:none;display:block;line-height:1.12
 }
@@ -476,9 +482,8 @@
 #towerWorkshop .targetRam [data-do=point]{width:64px;white-space:normal}
 @media(orientation:portrait) and (max-width:420px) and (max-height:680px){
  #towerWorkshop .workshopLead:has(.targeting){grid-template-columns:minmax(80px,1fr) minmax(0,2fr);gap:4px}
- #towerWorkshop .workshopLead:has(.targeting) .targetTitle{display:grid;align-content:center;gap:2px}
- #towerWorkshop .workshopLead .towerName{line-height:1.1}
- #towerWorkshop .workshopLead .towerName b{font-size:12px;overflow-wrap:anywhere}
+ #towerWorkshop .workshopLead:has(.targeting) .targetTitle{grid-template-columns:minmax(0,1fr);gap:2px}
+ #towerWorkshop .workshopLead .towerName b{font-size:12px}
  #towerWorkshop .workshopLead .towerName small{font-size:10px}
  #towerWorkshop .workshopLead :is(.stats,.loomStats){max-width:none;text-align:left;font-size:10px;white-space:normal}
 }

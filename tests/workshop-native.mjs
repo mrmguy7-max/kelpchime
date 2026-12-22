@@ -16,6 +16,55 @@ function position(node){
   top:p.scrollTop,scroll:p.scrollHeight,client:p.clientHeight,label:node.innerText||node.getAttribute('aria-label')};
 }
 export const portState=loc=>loc.evaluate(position);
+export async function workshopDisclosure(p){
+ const cue=p.locator('.workshopScrollCue'),port=p.locator('.placedWorkshop');
+ if(!await port.count())return null;
+ // Let layout/ResizeObserver settle; independently compare visibility to
+ // actual content rather than trusting the cue's claimed overflow state.
+ await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const sizes=await port.evaluate(e=>({content:e.scrollHeight,client:e.clientHeight}));
+ const cueVisible=await cue.isVisible();
+ assert.equal(cueVisible,sizes.content>sizes.client+1,'workshop overflow must have a truthful scroll cue');
+ return {...sizes,cueVisible}
+}
+export async function workshopIdentity(p,{reveal=false}={}){
+ const identity=p.locator('.targetTitle');
+ if(!await identity.count())return null;
+ const shown=reveal?await revealWorkshop(identity):null;
+ const r=await identity.evaluate(root=>{
+  const own=root.getBoundingClientRect().toJSON();
+  const name=root.querySelector('.towerName b'),rank=root.querySelector('.towerName small');
+  const stats=[...root.children].filter(n=>!n.classList.contains('towerName'));
+  function textInk(n){
+   const q=document.createRange(),w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),ink=[];
+   for(let t=w.nextNode();t;t=w.nextNode()){
+    if(!t.nodeValue.trim())continue;
+    const sr=t.parentElement.closest('.sr');
+    if(sr&&n.contains(sr)){
+     const r=sr.getBoundingClientRect(),style=getComputedStyle(sr);
+     if(r.width<=1&&r.height<=1&&style.position==='absolute'&&style.clipPath!=='none'&&style.overflow==='hidden')continue;
+    }
+    q.selectNodeContents(t);
+    ink.push(...[...q.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>r.toJSON()))
+   }
+   return ink
+  }
+  const n=textInk(name),k=textInk(rank),s=stats.flatMap(textInk);
+  const inside=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
+  const apart=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||
+    Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1;
+  const fits=n.length>0&&k.length>0&&s.length>0&&[...n,...k,...s].every(r=>inside(r,own))&&
+    n.every(r=>k.every(t=>r.bottom<=t.top+1))&&[...n,...k].every(r=>s.every(t=>apart(r,t)));
+  return {name:name.textContent,rank:rank.textContent,nameInk:n,rankInk:k,statsInk:s,box:own,fits}
+ });
+ assert(r.fits,'tower name, rank and stats must retain independent readable bands '+JSON.stringify(r));
+ if(shown){
+  const [l,t,rt,b]=shown.after.port;
+  assert([...r.nameInk,...r.rankInk,...r.statsInk].every(q=>q.left>=l-1&&q.right<=rt+1&&q.top>=t-1&&q.bottom<=b+1),
+    'native return to tower identity must reveal its full name, rank and stats');
+ }
+ return shown?{...r,shown}:r
+}
 export async function stickyWorkshop(p){
  const footer=p.locator('.workshopFooter');if(!await footer.count())return null;
  const result=[];
@@ -38,21 +87,36 @@ export async function stickyWorkshop(p){
  return result
 }
 export async function revealWorkshop(loc,{method='wheel'}={}){
- const p=loc.page(),before=await portState(loc);
- if(!before)return null;
+ const p=loc.page();
+ if(!await portState(loc))return null;
+ const disclosure=await workshopDisclosure(p),before=await portState(loc);
+ const mobileWebKit=p.context().browser()?.browserType().name()==='webkit'&&
+   await p.evaluate(()=>navigator.maxTouchPoints>0);
+ // Playwright does not send a mouse-wheel event to mobile WebKit. Keep
+ // its real taps, but move the focusable pane with trusted native keys.
+ const input=method==='keyboard'||mobileWebKit?'keyboard':'wheel';
  const seen=q=>q.node[0]>=q.port[0]-1&&q.node[1]>=q.port[1]-1&&q.node[2]<=q.port[2]+1&&q.node[3]<=q.port[3]+1;
  const field=await workshopView(p),footer=await stickyWorkshop(p);
  assert.deepEqual(field.outer,[0,0,0,0],'workshop has already scrolled the battlefield');
- if(before.scroll>before.client+1)assert(await p.locator('.workshopScrollCue').isVisible(),'overflow must be discoverable');
  let after=before,steps=0;
  const scroll=p.getByRole('region',{name:'Tower details and upgrades'});
  while(!seen(after)&&steps++<18){
   const dy=after.node[1]<after.port[1]?-1:1,old=after.top;
   assert(after.client>=43.9&&after.node[3]-after.node[1]<=after.client+1,
    'the whole target must fit in this scrollport '+JSON.stringify(after));
-  if(method==='keyboard'){
+  if(input==='keyboard'){
+   const info=await loc.evaluate(n=>({tab:n.matches('button:not(:disabled),[tabindex="0"]'),end:n.matches('.upgrades .max'),home:n.matches('.targetTitle')}));
    if(!await scroll.evaluate(n=>n===document.activeElement))await scroll.focus();
-   await p.keyboard.press(dy<0?'ArrowUp':'ArrowDown');
+   if(info.tab&&steps===1){
+    let focused=false;
+    for(let tabs=0;tabs<18;tabs++){
+     await p.keyboard.press('Tab');
+     focused=await loc.evaluate(n=>n===document.activeElement);if(focused)break;
+     assert(await scroll.evaluate(n=>n.contains(document.activeElement)),'Tab left the expected Workshop region');
+    }
+    assert(focused,'native Tab did not reach the requested Workshop action');
+    if((await portState(loc)).top===old)await p.keyboard.press(dy<0?'ArrowUp':'ArrowDown');
+   }else await p.keyboard.press(info.home?'Home':info.end?(dy<0?'Home':'End'):(dy<0?'ArrowUp':'ArrowDown'));
   }else{
    const [l,t,r,b]=after.port;
    await p.mouse.move((l+r)/2,(t+b)/2);
@@ -66,7 +130,7 @@ export async function revealWorkshop(loc,{method='wheel'}={}){
  assert(seen(after),'real scroll did not fully reveal the requested control '+JSON.stringify(after));
  assert.deepEqual(await workshopView(p),field,'native scroll moved the HUD, map or the battlefield itself');
  assert.deepEqual(await stickyWorkshop(p),footer,'native scroll moved the persistent actions');
- return {action:before.label,before,after,method:steps?method:'none',steps}
+ return {action:before.label,before,after,disclosure,method:steps?input:'none',steps}
 }
 export async function workshopGlyphs(loc,{button=true}={}){
  const r=await loc.evaluate((node,button)=>{

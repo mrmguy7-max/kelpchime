@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {accessibility} from './controls.mjs';
@@ -10,6 +10,7 @@ const engine=process.argv[2]||'chromium';
 const {server,url}=await serve(0),browser=await launch(engine);
 const skin='kelpchime.v3.appearance.bell',dir='test-results/trophy-hold-'+engine;
 await mkdir(dir,{recursive:true});
+const railReads=[];
 const ledger=(()=>{
  const classic=Array(24).fill(0),surge=classic.slice(),tempest=classic.slice();
  for(const m of chapters[0].ids)surge[m]=tempest[m]=1;
@@ -80,6 +81,7 @@ function fits(rect,why){
   why+' visible glyphs interfere with other text, resources or actions: '+JSON.stringify(rect));
 }
 async function checkRail(t,rect,why){
+ railReads.push({viewport:t.p.viewportSize(),phase:why,...rect});
  try{fits(rect,t.label+' '+why)}
  catch(e){await t.p.screenshot({path:dir+'/'+t.p.viewportSize().width+'-'+why.replaceAll(' ','-')+'-FAILED.png'});throw e}
 }
@@ -140,4 +142,7 @@ try{
   await c.close();
   console.log(t.label+': live touch selecting empty and built pads passed three unranked watches and Classic; full accessible Hold meaning, no HUD overlap/reflow, WCAG axe, unranked bytes/write calls unchanged.');
  }
-}finally{await browser.close();server.close()}
+}finally{
+ await writeFile(dir+'/actual-hold-rail-bounds.json',JSON.stringify({engine,railReads},null,2));
+ await browser.close();server.close()
+}

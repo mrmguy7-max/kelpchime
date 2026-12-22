@@ -362,9 +362,14 @@ function reselectTower(show){
  $('towerTray').querySelector(show?'[data-do=pick][aria-pressed=true]':'[data-do=changeTower]')?.focus({preventScroll:true});
  announce(show?'Choose a tower for site '+(index+1)+'. No tower placed.':'Site '+(index+1)+' · '+gear[sel.type].name);
 }
-function workshopCue(work){
+const workshopSizer=new ResizeObserver(()=>workshopCue($('towerWorkshop')));
+function workshopCue(work,observe){
  const body=work.querySelector('.placedWorkshop'),cue=work.querySelector('.workshopScrollCue');
- if(body&&cue)cue.hidden=body.scrollHeight<=body.clientHeight+1
+ if(observe){
+  workshopSizer.disconnect();
+  if(body)for(const el of [body,...body.children])workshopSizer.observe(el)
+ }
+ if(body&&cue)cue.toggleAttribute('data-overflow',body.scrollHeight>body.clientHeight+1)
 }
 function workshopFocus(target){
  if(!target)return;
@@ -413,8 +418,9 @@ function renderCommands(){
     }
     body.scrollTop=prev
    }
-   decorate(work);workshopCue(work);
+   decorate(work);
   }
+  workshopCue(work,true);
   if(!area.hidden){
     $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
        '<div><b>Pick a tower</b><p>Swipe for more. Tap a card to see what it does.</p></div>'}

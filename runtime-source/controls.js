@@ -268,7 +268,7 @@ function workshop(g,t,i,sel) {
       ${t.type==='loom'?loomSummary(g,t,i):t.type==='keel'?'<span class="stats">'+summary(t,g,i,true)+'</span>':summary(t,g,i)}</div>
     ${keel?summary(t,g,i):aim}</div>
     <div class="upgrades">${upgrade}</div></div>
-    <div class="workshopFooter"><div class="workshopHints">${keel?aim:''}<small class="workshopScrollCue" aria-hidden="true" hidden>Scroll for more ↓</small></div>
+    <div class="workshopFooter"><div class="workshopHints">${keel?aim:''}<small class="workshopScrollCue" aria-hidden="true">Scroll for more</small></div>
     <div class="orders tools">
       ${lock?'':`<button data-do="sell" class="minor"${g.side?.sandbox?'':' aria-label="Sell '+refund+' shells"'}>${g.side?.sandbox?'Remove':'Sell '+coin(refund)}</button>`}
       <button data-do="cancel" class="primary">Done</button>

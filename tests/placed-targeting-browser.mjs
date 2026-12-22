@@ -14,7 +14,7 @@ import {ramDialNote} from '../docs/controls.js';
 import {KEY,runKey} from '../docs/storage.js';
 import {launch,options,watchPage,compact,phone,desktop} from './ui.mjs';
 import {hit} from './controls.mjs';
-import {revealWorkshop,stickyWorkshop,tabToWorkshop} from './workshop-native.mjs';
+import {revealWorkshop,stickyWorkshop,tabToWorkshop,workshopDisclosure,workshopIdentity} from './workshop-native.mjs';
 import {clone,loadWatch,openWatch} from './scenario.mjs';
 import {assertWorker,releaseOf} from './release-origin.mjs';
 import {placedFixture} from './placed-target-fixture.mjs';
@@ -128,6 +128,7 @@ async function openPlaced(t,g,i,expected=rank(g.s.towers[i])){
  assert.equal(rank(owned),expected,'native paid state matches the expected rank');
  assert.ok(title.includes(titleOf(owned)),title);
  assert.match(title,new RegExp('Rank '+['I','II','III','IV'][expected-1]+'$'));
+ await workshopIdentity(t.p);await workshopDisclosure(t.p);
  return before
 }
 async function away(t){
@@ -254,6 +255,7 @@ async function review(t,type,sample){
  if(!record){
   await openPlaced(t,g,i);await action(t,'upgrade');
   assert.equal((await gameState(t,g.s)).towers[i].grade,1);
+  sample.identityII=await workshopIdentity(t.p);assert.equal(sample.identityII.rank,'Rank II');
   assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
   await workshop(t).locator('.branch').first().waitFor();
   const footerBefore=await stickyWorkshop(t.p);
@@ -307,6 +309,7 @@ async function review(t,type,sample){
     data.tabs=await tabToWorkshop(t.button('upgrade',ids));await t.p.keyboard.press('Enter');
    }else await action(t,'upgrade',ids);
    assert.equal((await gameState(t,g.s)).towers[i].grade,2+branch);
+   data.identityIII=await workshopIdentity(t.p);assert.equal(data.identityIII.rank,'Rank III');
    assert.equal(await t.money(),initial-char.price[1]);
    const crown=t.button('upgrade',ids),stamp=await camera(t.p),note=crown.locator('small');
    assert.equal(await t.button('upgrade').count(),1);
@@ -326,6 +329,10 @@ async function review(t,type,sample){
     await t.p.screenshot({path:join(output,sample.name+'-ranked-workshop-III-'+branch+'.png')});
    await action(t,'upgrade',ids);
    assert.equal((await gameState(t,g.s)).towers[i].grade,4+branch);
+   const revealIdentity=type==='keel'&&sample.viewport.width===568;
+   data.identityIV=await workshopIdentity(t.p,{reveal:revealIdentity});assert.equal(data.identityIV.rank,'Rank IV');
+   if(revealIdentity)await t.p.screenshot({path:join(output,sample.name+'-rank-IV-identity-'+branch+'.png')});
+   data.disclosureIV=await workshopDisclosure(t.p);
    assert.equal(await t.money(),initial-char.price[1]-char.price[2]);
    assert.equal(await t.button('upgrade').count(),0);
    const max=workshop(t).locator('.max'),summary=await physical(t,max,{min:false,scroll:false,records:data.maximum});
