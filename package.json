@@ -10,7 +10,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",
-    "seal": "node tools/pack-runtime.mjs && node tools/seal.mjs",
+    "seal": "node tools/pack-runtime.mjs && node tools/seal.mjs && node tools/release-guard.cjs --artifact docs",
     "check": "node tools/pack-runtime.mjs --check && node tools/seal.mjs --check && npm test && npm run test:legacy",
     "test:exercises": "node tests/exercises.mjs",
     "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs && node tests/trophy-guide.mjs && node tests/trophy-hold.mjs && node tests/bonus-watches-name.mjs && node tests/long-score-browser.mjs && node tests/score-keel-browser.mjs && node tests/late-art-offline.mjs",

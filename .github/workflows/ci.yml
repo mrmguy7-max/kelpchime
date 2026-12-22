@@ -61,8 +61,12 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - name: Check tracked files and record change attribution
+      - name: Exercise release checks with synthetic fixtures
+        run: node tools/release-guard.cjs --self-test
+      - name: Check tracked files and publication tree and record attribution
         env:
           RELEASE_PR_OPENER: ${{ github.event.pull_request.user.login }}
           RELEASE_PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: node tools/release-guard.cjs
+      - name: Check the complete Pages directory including generated files
+        run: node tools/release-guard.cjs --artifact docs

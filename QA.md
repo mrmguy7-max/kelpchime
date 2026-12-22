@@ -6,7 +6,7 @@ Use Node 24 in CI. Install development dependencies with `npm ci --ignore-script
 
 | Command | What to look for |
 | --- | --- |
-| `node tools/release-guard.cjs` | Tracked-file hygiene and attribution from the GitHub event in CI |
+| `node tools/release-guard.cjs` | Tracked files, complete docs output and CI attribution |
 | `npm audit --audit-level=high` | High-severity dependencies |
 | `npm run check` | Offline shell digests, campaign and save invariants, game economy, controls, worker identity, music and historical unit tests |
 | `npm run test:balance` | A reproducible win on every island at each difficulty, deliberate failures, mastery timing and exact settlement |
