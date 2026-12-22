@@ -1,3 +1,4 @@
+import {trophyTrial} from './trophy-challenge.private.js';
 import {levels} from './levels.js';
 import {Game} from './game.js';
 import {coin,icon} from './icons.js';
@@ -65,6 +66,7 @@ export function practiceBook(settings={},challenge=false){
   }
 }
 export function exercise(key,emit){
+  if(typeof key==='string'&&key.startsWith('reward:'))return trophyTrial(key,emit);
   const p=key==='rescue'?rescue:presets.find(p=>p.key===key);
   if(!p)return;
   return p===rescue?rescueWatch(emit):makePracticeGame(p,emit)
@@ -96,15 +98,15 @@ export function sidePause(g){
     <div class="statusline"><span>Wave ${g.s.wave+1}</span><span>${icon('heart')} ${g.s.life}</span>${coin(g.s.money)}</div>
     ${action('resume','Resume')}
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
-    ${minor('reset','restart',g.gates?'Reset rescue':'Reset practice')}
+    ${minor('reset','restart',g.side.reward?'Reset watch':g.gates?'Reset rescue':'Reset practice')}
     <small class="note">Leaving ends this attempt. No campaign progress is affected.</small>
-    ${g.gates?'':startPractice()}${exit()}</section>`
+    ${(g.gates||g.side.reward)?'':startPractice()}${exit()}</section>`
 }
 export function sideReport(g){
   const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.wave;
   const next=g.gates&&!fail&&wave===5;
-  const label=g.gates?'Rescue Watch':'Practice';
-  const title=fail?'Bell tower breached':next?'Wave 5 defended':g.gates?'Both towers saved':'Practice wave cleared';
+  const label=g.side.reward?g.side.label:g.gates?'Rescue Watch':'Practice';
+  const title=fail?'Bell tower breached':next?'Wave 5 defended':g.gates?'Both towers saved':g.side.reward?'Unranked watch cleared':'Practice wave cleared';
   const gates=g.gates?.map(({stops,leaks},i)=>
     '<p><b>'+['A · West','B · East'][i]+'</b> · '+stops+' stopped · '+leaks+' escaped</p>').join('');
   const lines=fail?'No clear pay. Reset to try a new defense.':
@@ -115,5 +117,5 @@ export function sideReport(g){
     <p>${lines}</p>
     ${next?'<p>Next, Jellypods split in the west. Flicks rush the short eastern lane.</p>'+action('dismiss','Plan wave 6'):
       '<small class="note">No campaign rewards or saves.</small>'+action('reset',g.gates?'Try the rescue again':'Try the same wave')}
-    ${g.gates?'':startPractice()}${exit()}</section>`
+    ${(g.gates||g.side.reward)?'':startPractice()}${exit()}</section>`
 }

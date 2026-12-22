@@ -12,8 +12,8 @@ const validNum = (n,min=0,max=1e8)=>Number.isFinite(n)&&n>=min&&n<=max;
 const validInt = (n,min,max)=>Number.isInteger(n)&&validNum(n,min,max);
 const stopAt = value=>Math.max(0,value);
 const safeKey = (dict,key)=>typeof key==='string'&&Object.hasOwn(dict,key);
-// Grades 0,1 are shared. 2/4 and 3/5 are the two specializations and their
-// respective final upgrades. A tower can never cross from one to the other.
+
+
 export const rank = t=>t.grade<2?t.grade+1:t.grade<4?3:4;
 export const branchOf = t=>t.grade%2;
 export const stats = t=>gear[t.type].levels[t.grade];
@@ -26,9 +26,9 @@ const damage=(e,n)=>Math.round(n*(1+e.vulnerable/100));
 function rewind(s,refit){
   Object.assign(s,s.checkpoint,{checkpoint:null,rewound:refit,tick:0,mode:'plan',next:0,bell:0,bounty:0,enemies:[],leaks:[],flights:[]});
 }
-// Only a verified earlier layout reaches this point. Never relocate live
-// bodies, projectiles or the old spawn cursor to a shorter, differently
-// timed lane. Resume the same paid wave start. A loss retains its refit.
+
+
+
 function changeCourse(game,level){
   const {s}=game,old=game.level;
   if(s.mode==='sail'||s.mode==='lost'){
@@ -41,8 +41,8 @@ function changeCourse(game,level){
     if(t?.type!=='urchin')continue;
     const before=options({level:old},i,t).find(p=>p.key===t.link);
     const possible=options(game,i,t);
-    // Keep the original gate when the same post can still reach it.
-    // Among valid anchors use physical proximity, not old path distance.
+
+
     const same=possible.filter(q=>q.lane===before.lane);
     const nearest=[...(same.length?same:possible)].sort((a,b)=>
       distance2(a.end,before.end)-distance2(b.end,before.end)||a.key-b.key)[0];
@@ -51,7 +51,7 @@ function changeCourse(game,level){
     resetGear(game,t,i)
   }
   s.layout=level.layout;
-  // Recheck even the migrated links against their actual new route.
+
   return Game.restore(s,game.emit,s.difficulty)
 }
 
@@ -168,8 +168,8 @@ export class Game {
     return true;
   }
   spawn(kind,lane,d=0) {
-    // A Jellypod can be hit on the exact step it would have escaped.
-    // Keep each new child on the route until its own first movement step.
+
+
     d=Math.min(this.level.routes[lane].length,stopAt(d));
     const max=this.health(kind);
     const e={id:++this.s.serial,kind,lane,d:stopAt(d),hp:max,max,age:0,stun:0,slow:0,chill:0,
@@ -267,8 +267,8 @@ export class Game {
       s.towers.forEach((t,i)=>{if(t){t.cooldown=0;resetGear(this,t,i)}});
       const interest=this.interest(s.checkpoint.money);
       s.checkpoint=null;
-      // Bounties have already been credited on each pop. Credit the clear award
-      // once, before either transition, so the last wave follows the same rule.
+
+
       const award=this.level.stipend;
       s.money+=award+interest;
       s.receipt={wave:s.wave+1,bounty:s.bounty,award,interest,balance:s.money};
@@ -284,8 +284,8 @@ export class Game {
       }
     }
   }
-  // A win may be staged in a watch until the durable ledger confirms it.
-  // Loading a pending win never reruns step(), nor credits its shells a second time.
+
+
   static restore(value,emit,expected=value?.difficulty) {
     if(!value||typeof value!=='object')return null;
     let s;
@@ -298,8 +298,8 @@ export class Game {
     if(s.recharted!==undefined&&(!s.layout||s.recharted!==true||s.mode!=='plan'))return null;
     if(retired)game.level={...current,routes:current.retiredRoutes,waves:s.free?current.waves:current.retiredWaves};
     const l=game.level;
-    // Old courses carry no extra marker. A temporary route can never
-    // become a victory or live watch on a future authored course.
+
+
     if(s.fixture!==l.fixture)return null;
     const N=l.pads.length,index=n=>validInt(n,0,N-1);
     if(typeof s.runId!=='string'||s.runId.length>96||typeof s.rewound!=='boolean'||(s.rewound&&s.mode!=='plan'))return null;
@@ -320,15 +320,15 @@ export class Game {
       if(t.azimuth!==undefined&&(t.type!=='ram'||compass(t.azimuth)!==t.azimuth))return false;
       if(t.tracking!==undefined){
         if(t.type!=='ram'||!validInt(t.tracking,15,40000))return false;
-        // A prior reader can still choose a new preset or compass angle.
-        // Keep that choice if this watch returns after a rollback.
+
+
         if(t.azimuth!==undefined||t.link!==t.tracking)delete t.tracking;
       }
       if(incoming&&directed.includes(t.type)){
         const old=savedLink({level:oldLevel},i,t);
         if(!old)return false;
-        // Work only on the cloned snapshot, including its rewind state.
-        // A previously launched stroke keeps its immutable endpoints.
+
+
         if(t.type==='ram'){delete t.azimuth;delete t.tracking;t.link=null}
         if(t.type==='urchin'){
           const sameGate=options(game,i,t).filter(p=>p.lane===old.lane);

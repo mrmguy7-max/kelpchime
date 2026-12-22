@@ -1,5 +1,5 @@
-// Integer-tick abilities shared by the campaign and saved Freeplay watches.
-// Combat positions always use the released arc-length table, never the paint layer.
+
+
 import {gear,beasts,partners,linked,directed,HZ} from './catalog.js';
 import {at,distance} from './routes.js';
 const stat=t=>gear[t.type].levels[t.grade];
@@ -14,7 +14,7 @@ const along=(p,q,r)=>{const len=Math.max(.01,distance(p,q));return {x:p.x+(q.x-p
 const normal=(p,q)=>{let d=diff(p,q),n=Math.hypot(d.x,d.y)||1;return {x:d.x/n,y:d.y/n}};
 export const reach=(level,a)=>a.range*(level.id===8?1.21:1);
 export const maxShove=kind=>beasts[kind].boss?46:96;
-// A swimmer leaves at the bell line. Never draw or collect a follow-up there.
+
 export const loomFollowDistance=(route,d)=>d+28<route.length?d+28:null;
 export function displace(e,amount) {
   const step=Math.min(e.d,Math.max(0,maxShove(e.kind)-e.pushed),Math.max(0,amount));
@@ -26,8 +26,8 @@ export function interrupt(e,ticks){
   e.stun=Math.ceil(ticks);e.recovery=e.stun+(beasts[e.kind].boss?74:26);e.dash=0;
   return true;
 }
-// Only the first traversal of fresh ground is eligible. A mark applied during
-// a shove cannot collect a second payment on the retraced distance.
+
+
 export function accrue(e){
   e.high=Math.max(e.high,e.d);
   if(!e.traces?.length)return;
@@ -88,10 +88,10 @@ function anchors(level,index,t) {
   mem.set(key,opts);
   return opts;
 }
-// A rerouted channel can leave an already-laid bed outside deployment
-// range. Retain only its old, verifiable lane and distance. A fresh build
-// has no UID, traps or link. Selling retires the exception, and upgrading
-// immediately prefers the current chart's legal anchors.
+
+
+
+
 const archivedLevels=new WeakMap();
 function inheritedBed(level,i,t){
   if(!level.reefTrial||t.type!=='urchin'||!t.uid||!t.traps||t.link==null)return [];
@@ -100,8 +100,8 @@ function inheritedBed(level,i,t){
   if(!original)return [];
   return [{...original,label:'Saved '+original.label,end:xy(at(level.routes[original.lane],original.d))}]
 }
-// Only offer a longer wire if it can reach distinct water. A shorter
-// offered wire must match each cut (and follow-up) on the same lane.
+
+
 const offered=new WeakMap();
 function loomChoices(level,i,t,entries){
   if(offered.has(entries))return offered.get(entries);
@@ -139,8 +139,8 @@ export function options(game,i,t) {
     return [{key:j,label:gear[partner.type].name+' '+(j+1),end}];
   }).sort((a,b)=>near(origin,a.end)-near(origin,b.end)||a.key-b.key);
 }
-// An already rigged wire can be a valid saved link without being offered
-// for a new build. Do not silently move a wire on restore, upgrade or rewind.
+
+
 export function savedLink(g,i,t){
   if(!g.level.pads[i]||t.link==null)return;
   const list=t.type==='loom'?anchors(g.level,i,t):options(g,i,t);
@@ -149,8 +149,8 @@ export function savedLink(g,i,t){
 export function compass(degrees){
   return Number.isFinite(degrees)&&degrees>=0&&degrees<=360?Math.round(degrees*10)%3600/10:null
 }
-// A brief look downrange while winding a carriage. This returns a visual
-// bearing only. A real event remains the sole authority for a release.
+
+
 export function carriageLead(g,i,t) {
  if(!t||(t.type!=='dart'&&t.type!=='lens'&&t.type!=='ember')||t.cooldown>7||g.relays?.get(i))return;
  const r=sq(reach(g.level,stat(t))),site=g.level.pads[i];
@@ -158,7 +158,7 @@ export function carriageLead(g,i,t) {
  for(const e of g.s.enemies) {
    if(e.hp<=0)continue;
    const route=g.level.routes[e.lane];
-   // An idle carriage can start turning three ticks before range entry.
+
    const d=predict(e,t.cooldown||(g.level.reefTrial?1:3));
    if(d>=route.length)continue;
    const meet=at(route,d);
@@ -179,31 +179,31 @@ function predict(e,ticks){
  }
  return d
 }
-// Pick one incoming contact. Lead it through the ten-tick fill, then
-// complete the stroke on that heading even when a different fish passes.
+
+
 export function interception(g,index,t) {
  const p=g.level.pads[index],radius=reach(g.level,stat(t));
  let best,score=Infinity;
  for(const e of g.s.enemies){
   if(e.hp<=0||near(p,g.point(e))>radius*radius)continue;
   const type=beasts[e.kind],r=g.level.routes[e.lane];
-  // Leave room for a full stroke and let a new arrival clear the gate.
-  // A grazing shot at the end of coverage is still worth taking.
+
+
   const paceAhead=type.speed/HZ;
   if(e.d<Math.min(27,stat(t).shove)&&near(at(r,e.d+paceAhead*12),p)<=sq(radius))continue;
   const d=predict(e,10);
   if(d>=r.length)continue;
   const meet=xy(at(r,d));
   if(near(meet,p)>sq(radius))continue;
-  // Prefer swimmers with room to move. Armor stripping still helps when
-  // the only opponent left is anchored or has reached its push limit.
+
+
   const rank=g.left(e)+(type.boss||e.pushed>=maxShove(e.kind)?2000:0);
   if(rank<score||(rank===score&&e.id<best.id)){best={id:e.id,meet};score=rank}
  }
  return best
 }
-// A saved bearing or lane is intentional. Only newly placed campaign
-// wheels opt in, with a legal lane retained for earlier readers.
+
+
 export function autoRam(g,t){
   return t?.type==='ram'&&(g.level.reefTrial||t.tracking!=null&&t.tracking===t.link||
     (!t.uid&&t.link==null&&t.azimuth==null));
@@ -309,7 +309,7 @@ export function strike(e,a,power=a.power,secondary=false) {
   }
 }
 const reload=(g,i,n)=>Math.max(1,Math.round(n*(g.gold.includes(i)?.8:1)));
-// Select one relay per partner. A support never fires a support, echo or proc.
+
 export function prepare(g){
   g.relays=new Map();
   g.s.towers.forEach((t,i)=>{
@@ -337,7 +337,7 @@ function echo(g,t,i,first,power){
     c.cooldown=reload(g,j,a.delay);
     for(const e of hits)strike(e,{strip:a.strip,pierce:true},Math.round(a.power+power*a.echo));
     event(g,c,j,hits,{partner:i});
-    // Each primary trigger has at most one response. No echo chain.
+
     break;
   }
 }
@@ -369,8 +369,8 @@ function trip(g,t,i,a){
   for(const cut of target.crossings){
     for(const e of g.s.enemies){
       if(e.lane!==cut.lane||e.hp<=0||e.lastHigh>=cut.d||e.high<cut.d)continue;
-      // A swimmer must cross fresh water. Replacing or redirecting a Loom
-      // never pays damage for a previous crossing.
+
+
       if(hits.includes(e))continue;
       hits.push(e);strike(e,a);
     }
@@ -408,8 +408,8 @@ function hitEcho(g,f,hit) {
   if(!hit.length||!owner||owner.uid!==f.uid)return;
   echo(g,owner,f.index,hit.find(e=>e.id===f.victim)||hit[0],f.power)
 }
-// Transient actions carry positions, not live target references. A turn or sale
-// cannot drag an airborne shell, return path or Ram stream to a different lane.
+
+
 export function settle(g){
   const s=g.s,remaining=[];
   for(const f of s.flights) {
@@ -444,11 +444,11 @@ export function settle(g){
   s.flights=remaining;
 }
 function flight(g,t,i,delay,start,end,extra={}){
-  // Valid firing rates and ten posts are well below this ceiling. Keeping it
-  // explicit bounds corrupt saves and prevents an unbounded queue.
+
+
   if(g.s.flights.length>=64)return false;
-  // Keep a relay's release pose through a save, even after a sale or
-  // upgrade. Only a matching physical mount should turn on restoration.
+
+
   const buoy=extra.relay!=null?g.s.towers[extra.relay]:null;
   const socket=buoy?{relayGrade:buoy.grade,relayUid:buoy.uid}:{};
   g.s.flights.push({type:t.type,index:i,grade:t.grade,uid:t.uid,due:g.s.tick+delay,
@@ -493,8 +493,8 @@ export function fire(t,index,units) {
     relay&&near(g.point(e),relay.site)<=sq(radius*relay.reach)));
   if(!inRange.length)return;
   if(key==='well'){
-    // The mark belongs to the post as well as the tower. Selling and
-    // rebuilding cannot stack repeated marks on the same route segment.
+
+
     for(let n=inRange.length-1;n>=0;n--)if(inRange[n].traces.some(m=>m.by===t.uid||m.site===index))inRange.splice(n,1);
     if(!inRange.length)return
   }

@@ -164,6 +164,11 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 #hud .heading{flex:1;min-width:0;white-space:nowrap;container-type:inline-size}
 #hud .heading h2{font-size:clamp(19px,5.5vw,27px);margin-top:3px;overflow:hidden;text-overflow:ellipsis}
 #hud .kicker{font-size:10px;letter-spacing:.1em}
+#hud .watchHoldGlyph{display:none;width:.8em;height:.8em;margin-inline-start:.23em;vertical-align:0}
+@container (max-width:200px){
+ #hud .watchHoldWords{display:none}
+ #hud .watchHoldGlyph{display:inline-block}
+}
 .assets{display:flex;gap:14px;align-items:center;font-size:18px}
 .life{color:#ffe0c4}
 .wallet{min-width:53px}
