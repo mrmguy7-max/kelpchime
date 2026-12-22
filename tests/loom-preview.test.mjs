@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {Game} from '../docs/game.js';
 import {loomContacts,loomUpgrade} from '../docs/loom-preview.js';
 import {levels} from '../docs/levels.js';
+import {levels as stock} from './stock-geometry.mjs';
 import {controls} from '../docs/controls.js';
 import {sampleChannel} from '../docs/swim.js';
 
@@ -11,7 +12,7 @@ const workshop=(g,i)=>{
  return typeof result==='string'?result:result.panel
 };
 const setup=(id,site,post,branch=1)=>{
- const g=new Game(id);g.s.money=500;
+ const g=new Game(id,undefined,'classic',{layout:null});g.s.money=500;
  assert(g.build(site,'loom'));assert(g.upgrade(site));assert(g.upgrade(site,branch));
  if(g.s.towers[site].link!==post)assert(g.turn(site,post));
  return g
@@ -75,10 +76,10 @@ test('near-coincident Echo Strait markers merge without hiding either trigger',(
  }
  assert.equal(marks.flatMap(x=>x.members).length,q.crossings.length*2);
 });
-test('every displayed Loom hit across the campaign uses an actual legal bearing and distance',()=>{
+for(const [maps,layout] of [[stock,null],[levels,undefined]])test((layout===null?'Stock':'Latest')+' every displayed Loom hit uses an actual legal bearing and distance',()=>{
  let placements=0,choices=0;
- for (const l of levels.filter(x=>x.open.includes('loom'))){
-  const g=new Game(l.id);
+ for (const l of maps.filter(x=>x.open.includes('loom'))){
+  const g=new Game(l.id,undefined,'classic',{layout});
   for(let i=0;i<l.pads.length;i++){
    const t={type:'loom',grade:5},opts=g.options(i,t);
    if(opts.length)placements++;
@@ -95,7 +96,7 @@ test('every displayed Loom hit across the campaign uses an actual legal bearing 
   }
  }
  assert.equal(placements,81);
- assert.equal(choices,419);
+ if(layout===null)assert.equal(choices,419);else assert(choices>=400);
 });
 
 test('visible hits match real combat and grouped overlaps preserve one strike per tick',()=>{

@@ -4,7 +4,7 @@ import {levels,freeWaves,levelFor} from '../docs/levels.js';
 import {Game} from '../docs/game.js';
 import {LogBook,KEY,runKey} from '../docs/storage.js';
 import {newBosses,finalBoss,findEscortGate,bossHit,weakPoint} from '../docs/bosses.js';
-import {orders,trial} from './plans.mjs';
+import {orders,trial} from './stock-geometry.mjs';
 
 const endings=[3,7,11,17];
 const base=levels.map(l=>JSON.stringify(l.waves));
@@ -13,7 +13,7 @@ const memory=()=>{
  const m=new Map();return {m,getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}
 };
 const oldGame=(id,mode)=>{const g=trial(id,mode).game;assert.equal(g.s.mode,'won');return g};
-function legalGame(id,mode,emit=()=>{}){const g=new Game(id,emit,mode,{revision:2});g.s.runId='score2-'+id+'-'+mode;return g}
+function legalGame(id,mode,emit=()=>{}){const g=new Game(id,emit,mode,{revision:2,layout:null});g.s.runId='score2-'+id+'-'+mode;return g}
 function spend(g,q){while(q.length){const [f,i,k]=q[0];if(!g[f](i,k))break;q.shift()}}
 function drive(g,queue,{rehydrate=false,ring=false}={}){
  const q=queue.slice(), rows=[];let peak=0,s=g.s, restored=0, waits=[];

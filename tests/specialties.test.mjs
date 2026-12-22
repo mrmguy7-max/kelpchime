@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import {Game,stats} from '../docs/game.js';
 import {prepare,settle,accrue,displace,maxShove} from '../docs/tactics.js';
 import {distance} from '../docs/routes.js';
-import {run,plan} from '../tools/bench.mjs';
+// These exact paid formations certify the original Watch mechanics.
+import {run,plan} from './stock-geometry.mjs';
 const field=()=>{
  const log=[],g=new Game(17,e=>log.push(e));
  const s=g.s;g.s.money=4000;

@@ -2,11 +2,9 @@
 // sample of the infinite seed space, never a claim that all seeds will clear.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {levels} from '../docs/levels.js';
+import {levels,orders,run,Game} from './stock-geometry.mjs';
 import {difficulties} from '../docs/catalog.js';
-import {additions,orders} from './plans.mjs';
-import {run} from '../tools/bench.mjs';
-import {Game} from '../docs/game.js';
+import {additions} from './plans.mjs';
 import {spend,sail} from './scenario.mjs';
 
 const expected={

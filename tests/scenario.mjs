@@ -5,6 +5,7 @@ import {levels} from '../docs/levels.js';
 import {orders} from './plans.mjs';
 import assert from 'node:assert/strict';
 import {KEY,runKey} from '../docs/storage.js';
+import {trackFor} from '../docs/map-layout.js';
 export const clone=o=>JSON.parse(JSON.stringify(o));
 export function spend(g,queue) {
  const acted=[];
@@ -23,9 +24,9 @@ export function sail(g,ring=false){
  }
  return g.s
 }
-export function checkpoint(id,wave,mode='classic',sequence=null,buy=true){
- const q=sequence||orders(id,mode);
- const game=new Game(id,undefined,mode);game.s.runId='qa-'+id+'-'+mode;
+export function checkpoint(id,wave,mode='classic',sequence=null,buy=true,layout){
+ const q=sequence||orders(id,mode,undefined,layout);
+ const game=new Game(id,undefined,mode,{layout});game.s.runId='qa-'+id+'-'+mode;
  for(let i=1;i<wave;i++){
    spend(game,q);sail(game);
    assert.equal(game.s.mode,'plan','lost before snapshot at '+id+' wave '+i)
@@ -35,13 +36,19 @@ export function checkpoint(id,wave,mode='classic',sequence=null,buy=true){
  return {game,state:clone(game.s),queue:q}
 }
 export async function loadWatch(t,state,prefs={},wins={}){
- const {id,difficulty:mode,free}=state;
+ const {id,difficulty:mode,free,layout,scoreRevision:revision=1}=state;
  const stars=levels.map((l,i)=>l.ordinal<levels[id].ordinal||wins[i]?3:0);
- const keeper={schema:3,selected:mode,charts:{[mode]:{stars,last:id,wins,passage:{version:1,through:null}}},prefs:{muted:true,...prefs}};
- await t.p.evaluate(({keeper,KEY,key,state})=>{
+ const chart={stars,last:id,wins:{},passage:{version:1,through:null}};
+ for(const [i,credit] of Object.entries(wins)){
+   const track=trackFor(Number(i),credit.layout),key=track?track+'Wins':'wins';
+   (chart[key]??={})[i]=credit;
+ }
+ const keeper={schema:3,selected:mode,scoreRevision:revision,charts:{[mode]:revision===2?{extended:chart}:chart},prefs:{muted:true,...prefs}};
+ const watch={schema:state.towers.some(x=>x?.type==='keel')?5:layout?4:3,state};
+ await t.p.evaluate(({keeper,KEY,key,watch})=>{
    localStorage.setItem(KEY,JSON.stringify(keeper));
-   localStorage.setItem(key,JSON.stringify({schema:3,state}))
- },{keeper,KEY,key:runKey(id,mode,free),state});
+   localStorage.setItem(key,JSON.stringify(watch))
+ },{keeper,KEY,key:runKey(id,mode,free,revision,layout),watch});
  await t.p.reload();await t.ready();await t.offlineReady()
 }
 export async function openWatch(t,state,prefs={},wins={}){

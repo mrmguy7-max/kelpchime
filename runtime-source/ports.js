@@ -1,6 +1,10 @@
 // Shore and Surface share export transforms. Reef and Abyss use painted landmarks.
 import {raster} from './ink.js';
 export function portFor(level,lane){
+ if(level.transform){
+   const old=portFor(level.original,lane);
+   return {...old,y:level.transform.y(old.y),end:level.routes[lane].samples.at(-1)}
+ }
  const end=level.routes[lane].samples.at(-1),{id,region}=level;
  let family,x=end.x,y=end.y,sx=1,sy=1,trim=false;
  if(region===0){

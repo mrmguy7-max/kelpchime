@@ -1,0 +1,209 @@
+import {gear,beasts,HZ,passive,linked,directed} from './catalog.js';
+import {newBosses} from './bosses.js';
+import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
+import {number,coin,icon,sprite} from './icons.js';
+import {reach,autoRam} from './tactics.js';
+import {preview} from './board.js';
+
+import {keelBuy,keelOutlets,keelDelay} from './keel.js';
+import {loomContacts,loomUpgrade} from './loom-preview.js';
+import {control,minor,price,autoChoice} from './panels.js';
+
+function cancelAuto(seconds,editorWave,held){
+  const left=`<span id="autoLeft">${seconds}</span>s`;
+  if(editorWave)return `<button class="minor stopAuto" data-do="stopAuto"><span>Wave ${editorWave} ${held?'on hold':seconds?'in '+left:'next'}</span>Cancel auto-start</button>`;
+  if(!seconds)return '<button data-do="stopAuto" class="primary stopAuto">Cancel auto-start</button>';
+  return `<button data-do="stopAuto" class="primary stopAuto">${icon('close')}Cancel<span class="sr"> auto-start in </span> <span>${left}</span></button>`
+}
+export function hud(g,prefs,editorSeconds=null,held=false) {
+  const s=g.s,l=g.level;
+  const heading=editorSeconds!==null?cancelAuto(editorSeconds,s.wave+1,held):`<span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
+    <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2>`;
+  return `<div class="heading">${heading}</div>
+    <div class="assets">
+      <span class="life" aria-label="${s.life} ${s.life===1?'heart':'hearts'}">${icon('heart')}<b id="life">${s.life}</b></span>
+      <span class="wallet" aria-label="${s.money} shells">${icon('shell')}<b id="wallet">${s.money}</b></span>
+    </div>
+    ${control('pause','pause','Pause game')}`;
+}
+export function situation(g,sel,prefs) {
+  const s=g.s,l=g.level,building=sel.type||sel.index!=null;
+  let label=l.fixture?'Private layout test':l.scene.painting?l.scene.title:'Survey art';
+  let text=s.wave===0&&s.mode==='plan'&&l.intro?l.intro:l.tip;
+  if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Start the wave. Use Ring Bell to push swimmers back.';
+  if(g.side){
+    label=g.side.label+' · '+g.rules.name;
+    text=g.gates?(s.wave===4?'The short east channel needs cover.':'Jellypods west, Flick rush east.'):(g.side.hint||l.tip);
+  }
+  if(s.mode==='sail') {
+    const profile=g.wave.queue.find(q=>Object.hasOwn(newBosses,q.kind));
+    text=g.noBell?'Bell disabled. '+(prefs.pauseEdit?'Tap a site to pause and build.':'The wave keeps moving while you edit.'):
+      profile?newBosses[profile.kind].info:g.wave.queue.some(q=>q.kind==='w')?'The shell cracks twice. Each crack brings escorts and recharges Ring Bell.':
+      'Use Ring Bell '+(g.peals>1?'twice':'once')+' this wave to push every swimmer back. '+(prefs.pauseEdit?'Tap a site to pause and build.':'The wave keeps moving while you edit.');
+    label='Wave in progress';
+  }
+  if(building) {
+    const t=s.towers[sel.index];
+    const type=t?.type||sel.type;
+    label=t?titleOf(t)+' · Rank '+rank(t):gear[type].name+' · '+gear[type].tag;
+    text=t?.grade>=2?gear[type].notes[branchOf(t)]:gear[type].info;
+    if(t?.grade>=4) {
+      const total=invested(t),back=g.refund(sel.index);
+      label=gear[type].name+' · Mastered';
+      text=total+' shells invested. '+(g.freeRefit?'Full refunds until the wave starts.':
+        back===total?'Sell before launch for a full refund.':'Sell now to recover '+back+' shells.');
+    }
+  }
+  if(sel.type==='keel'&&g.s.towers.some(t=>t?.type==='keel'))text='Only one Leviathan Keel at a time.';
+  if(sel.type==='keel'&&s.mode==='sail')text='Build or upgrade the Keel between waves.';
+  return `<div class="kicker">${label}</div><p>${text}</p>`;
+}
+export function waveForecast(g) {
+  const s=g.s,l=g.level,w=g.wave,counts={};
+  for(let q of w.queue)counts[q.kind]=(counts[q.kind]||0)+1;
+  const label=Object.entries(counts).map(([k,n])=>n+' '+beasts[k].name).join(', ');
+  const active=s.mode==='sail';
+  const lanes=w.lanes.map(letter).join('+');
+  const head=g.side?g.noBell?'Bell disabled':'Watch rules':active?'In water':w.alert||w.name;
+  return `<button type="button" class="forecast${g.side?' watchRules':''}" data-do="forecast" title="${g.side?'Watch rules · ':''}Wave ${s.wave+1} · ${w.name}" aria-describedby="wave-details">
+    <span class="gates">${lanes}</span><span class="inlineTip"></span>
+    <span class="waveName">${head}</span><span class="queueSize">${w.queue.length} swimmers</span>
+    <span class="swimmers">${active?'<span id="count"></span>':Object.entries(counts).map(([k,n])=>`<span>${sprite(k)}${n}</span>`).join('')}</span>${icon('info')}
+    ${active?'<i id="progress"></i>':''}
+    </button><span id="wave-details" hidden>Wave ${s.wave+1} forecast. Gates ${lanes}. ${label}</span>`;
+}
+export function summary(t,g,i,note=false){
+ const a=stats(t),gold=g.gold.includes(i);
+ const period=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
+ const extra=a.shots?'×'+a.shots:a.links?'×'+a.links:a.burn?' + burn':' hit';
+ let hit=({buoy:'Relay',chorus:'Echo',urchin:a.spots+' traps',well:a.power+'/100',kiln:'Pressure',loom:a.power+' cut',shoal:a.visits+' visits'})[t.type]||a.power+extra;
+ if(t.type==='keel'){
+  if(note)return a.power+' damage · '+a.cap+' per crest';
+  const paths=keelOutlets(g,i,t),d=keelDelay(g,t)/HZ,detail=paths.map((q,j)=>(j+1)+' · Gate '+q.lanes.map(letter).join('+')).join(' / ');
+  return `<span class="stats keelStats" id="keelCoverage">${i==null?'One at a time':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small></span>`;
+ }
+ let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
+ if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
+ return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':''}</span>`
+}
+function loomSummary(g,t,i) {
+ const a=stats(t),aim=g.bearing(i,t),n=g.options(i,t).length;
+ const marks=loomContacts(g.level,aim,a.strands),cuts=aim?.crossings.length??0;
+ const follow=marks.flatMap(q=>q.members).filter(x=>x.kind==='follow').length;
+ const legend=marks.some(m=>m.label.endsWith('*'))?'# Cut · + Next · * Both':follow?'Cut # · + Follow-up':'Numbers mark the cuts';
+ const info=cuts+' '+(cuts===1?'crossing':'crossings')+(follow?' and '+follow+' possible follow-ups':'')+' on one tether';
+ return `<span class="stats loomStats">${a.power} base cut · ${n} ${n===1?'post':'posts'}<small>${legend}</small><span id="loomCoverage" class="sr">${info}.</span></span>`;
+}
+function loomMastery(g,t,i,branch) {
+ const next=4+branch,{added}=loomUpgrade(g,i,t,next),after=stats({...t,grade:next});
+ return `${stats(t).power}→${after.power} base cut · ${branch?'Adds a slow':'60% extra on heavy swimmers'}<br>${added?('+'+added+' '+(added===1?'post':'posts')+' here'):'No new posts here'}`;
+}
+function turnControl(g,t,i,sel) {
+ const q=g.bearing(i,t),list=g.options(i,t);
+ const k=t.type;
+ if(k==='ram'&&g.level.reefTrial)return '<span class="passive">Auto-aim</span>';
+ if(k==='ram'&&q&&autoRam(g,t))return '<button class="minor" data-do="point" aria-label="Tide Ram auto-aim. Set a fixed direction">Auto-aim</button>';
+ if(k==='ram'&&q){
+  const ctr=g.level.pads[i];
+  const degrees=q?Math.round((Math.atan2(q.end.y-ctr.y,q.end.x-ctr.x)*180/Math.PI+450)%360):0;
+  return `<button class="minor" data-do="point" aria-label="${degrees}° · Set Tide Ram direction">${icon('aim')}${degrees}°</button>`
+ }
+ if(linked.includes(k)||directed.includes(k)) {
+   if(!q)return `<span class="passive">${linked.includes(k)?'No link':'Out of reach'}</span>`;
+   const label=linked.includes(k)?'Link '+(q.key+1):q.label;
+   if(k==='loom'){
+    const detail=g.s.towers[i]!==t?'': ' aria-describedby="loomCoverage"';
+    const name=(list.some(p=>p.key===q.key)?'':'Saved ')+label,change=list.some(p=>p.key!==q.key);
+    return `<button class="minor" data-do="turn" aria-label="${name} · ${q.crossings.length} ${q.crossings.length===1?'crossing':'crossings'} · ${change?'Change post':'Only available post'}"${detail} ${change?'':'disabled'}>${icon('aim')}${name}</button>`
+   }
+   return `<button class="minor" data-do="turn" aria-label="${label} · ${list.length>1?'Change':'Selected'} target, ${q.label}" ${list.length<2?'disabled':''}>${icon('aim')}${label}</button>`
+ }
+ if(k==='keel')return '<span class="passive">Auto-aim</span>';
+ if(passive.includes(k))return '<span class="passive">Area pulse</span>';
+ return `<button data-do="aim" class="minor" aria-label="Aim, ${t.aim}">${icon('aim')}${t.aim}</button>`;
+}
+function compassView(g,t,i){
+ const ctr=g.level.pads[i],p=g.bearing(i,t).end;
+ const d=Math.round((Math.atan2(p.y-ctr.y,p.x-ctr.x)*180/Math.PI+450)%360)%360;
+ return `<div class="inspectRow"><b>Tide Ram · Aim</b><output for="azimuth" id="degrees">${d}°</output></div>
+ <label class="dial"><span>Tap or drag to aim. 0° points up.</span><input type="range" min="0" max="360" step="1" value="${d}" id="azimuth" aria-label="Tap or drag to aim. 0° points up. Direction in degrees"></label>
+ <div class="orders">${minor('trackRam','aim','Auto')}${minor('turn','aim','Gate')}<button class="primary" data-do="aimDone">Done</button></div>`
+}
+function workshop(g,t,i,sel) {
+  const s=g.s,k=gear[t.type],refund=g.refund(i),cash=s.money,next=k.levels[1],full=invested(t)===refund,b=branchOf(t);
+  if(sel.aiming)return compassView(g,t,i);
+  if(sel.sell)return `<div class="inspectRow"><strong>Sell ${titleOf(t)}?</strong>${coin(refund)}</div>
+    <div class="confirmSell">${sprite(t.type,t.grade)}<span>${full?'Full refund':g.rules.refund+'% of '+(t.credit?'earlier costs':'total cost')}<small>${full?'All '+refund+' shells back.':(t.credit?'New spending returned in full. ':'')+'Lose '+(invested(t)-refund)+' shells.'}${sel.autoCancelled?' Auto-start cancelled.':''}</small></span></div>
+    <div class="orders">${minor('unsell','left','Keep')}<button class="primary" data-do="confirmSell">Sell for ${coin(refund)}</button></div>`;
+  const target=b=>`data-id="${b}" data-uid="${t.uid}" data-grade="${t.grade}"`;
+  const lock=t.type==='keel'&&s.mode!=='plan';
+  const upgrade=lock?'<p class="note">Refit Keel between waves.</p>':rank(t)===1?
+    price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step',target(0)):
+    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch',target(b))).join(''):
+    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${t.type==='loom'?loomMastery(g,t,i,b):k.perks[b]}</small></span>`,k.price[2],cash,'step crown',target(b)):
+    `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
+  return `<div class="inspectRow"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>${['I','II','III','IV'][rank(t)-1]}</small></span>
+      ${t.type==='loom'?loomSummary(g,t,i):summary(t,g,i)}</div>
+    <div class="upgrades">${upgrade}</div>
+    <div class="orders tools">
+      ${lock?'':`<button data-do="sell" class="minor">Sell ${coin(refund)}<span class="sr">shells</span></button>`}
+      ${turnControl(g,t,i,sel)}
+      <button data-do="cancel" class="primary">Done</button>
+    </div>`;
+}
+export function waveActions(g,prefs,seconds=null){
+  const s=g.s;
+  const launch=seconds!==null?cancelAuto(seconds):`<button class="primary" data-do="start">${icon('play')}Start wave ${s.wave+1}</button>`;
+  const peal=g.noBell?'<span class="placement" data-bell-off>Bell disabled</span>':`<button class="primary peal" data-do="ring" aria-label="Ring Bell, ${s.bell} ${s.bell===1?'charge':'charges'} left. Push swimmers back." ${s.bell&&s.enemies.length?'':'disabled'}>${icon('bell')}${s.bell?'Ring Bell'+(g.peals>1?' · '+s.bell:''):'Ring Bell · 0'}</button>`;
+  return `<button class="minor speed" data-do="speed" aria-label="${prefs.speed}× speed">${icon('fast')}${prefs.speed}×</button>${g.side?'<button class="minor pace" data-do="reset">'+icon('restart')+'Reset</button>':autoChoice(prefs)}${s.mode==='plan'?launch:peal}`
+}
+export function controls(g,sel,prefs,seconds=null) {
+  const s=g.s,i=sel.index,t=s.towers[i],type=sel.type;
+  if(sel.aiming)return {panel:compassView(g,t||preview(g,sel).t,i)};
+  if(t)return {panel:workshop(g,t,i,sel)};
+  let title=waveForecast(g);
+  if(type) {
+    const k=gear[type],previewed=preview(g,sel);
+    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:g.gold.includes(i)?'Fast site '+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i,sel):summary({type,grade:0},g,i)}</div>`;
+  }
+  let action;
+  if(i!=null) {
+    const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
+    if(!can)return {title,action:`${minor('cancel','close','Cancel')}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel at a time':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
+    action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
+  } else if(type) {
+    action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
+  } else {
+    action=waveActions(g,prefs,seconds)
+  }
+  return {title,action};
+}
+export function quickUpdate(g,sel) {
+  const s=g.s;
+  const hud=document.getElementById('hud');
+  if(hud.querySelector('#life').textContent!==String(s.life)){
+    hud.querySelector('#life').textContent=s.life;
+    hud.querySelector('.life').setAttribute('aria-label',s.life+(s.life===1?' heart':' hearts'));
+  }
+  if(hud.querySelector('#wallet').textContent!==String(s.money)){
+    hud.querySelector('#wallet').textContent=s.money;
+    hud.querySelector('.wallet').setAttribute('aria-label',s.money+' shells');
+    for(const btn of document.querySelectorAll('.pick'))btn.classList.toggle('dim',gear[btn.dataset.type].cost>s.money);
+  }
+  if(s.mode!=='sail'||sel.type||sel.index!=null)return;
+  const remain=g.wave.queue.length-s.next;
+  const count=document.getElementById('count'),bar=document.getElementById('progress');
+  const creatures=s.enemies.length;
+  const boss=s.enemies.find(e=>Object.hasOwn(newBosses,e.kind))||s.enemies.find(e=>beasts[e.kind].boss);
+  const txt=boss?creatures+' here':creatures+' here · '+remain+' next';
+  const label=document.querySelector('.forecast .waveName');
+  const title=boss?(boss.kind==='w'?'Soundless':beasts[boss.kind].name)+' '+Math.ceil(boss.hp*100/boss.max)+'%':'In water';
+  if(label&&label.textContent!==title)label.textContent=title;
+  if(count&&count.textContent!==txt)count.textContent=txt;
+  if(bar) {
+    bar.classList.toggle('boss',!!boss);
+    bar.style.transform='scaleX('+(boss?boss.hp/boss.max:s.next/g.wave.queue.length)+')';
+  }
+  const ring=document.querySelector('[data-do="ring"]');
+  if(ring)ring.disabled=!s.bell||!creatures;
+}

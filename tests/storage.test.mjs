@@ -1,9 +1,10 @@
 // Persistence contracts. The original v2 cases remain frozen under released/.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {Game} from '../docs/game.js';
+import {StockGame as Game} from './stock-save-fixture.mjs';
+import {Game as CurrentGame} from '../docs/game.js';
 import {KEY,runKey,LEGACY,PREVIOUS,LogBook} from '../docs/storage.js';
-import {trial} from './plans.mjs';
+import {stockTrial as trial} from './stock-save-fixture.mjs';
 import {clone,sail} from './scenario.mjs';
 
 class Store {
@@ -123,6 +124,8 @@ test('legacy Freeplay uses the existing seed, new envelopes require the actual w
  const legacy={schema:3,state:clone(first.s)};disk.put(key,legacy);
  const reopened=new LogBook(disk),resumed=reopened.freeWatch(0);
  assert.deepEqual(resumed.s,first.s);assert.deepEqual(disk.json(key),legacy,'read only');
+ assert(reopened.checkpoint(resumed));assert.deepEqual(disk.json(key),legacy,'unchanged reopen does not rewrite the envelope');
+ resumed.paused=false;resumed.step();assert.notDeepEqual(resumed.s,legacy.state);
  assert(reopened.checkpoint(resumed));
  assert.equal(disk.json(key).campaignRunId,reopened.wins.get(0).runId);
  const tagged=disk.json(key);tagged.campaignRunId='a different win with the same seed';disk.put(key,tagged);
@@ -177,4 +180,27 @@ test('a Jellypod popped on the exit step produces a reloadable brood',()=>{
  const parent=g.spawn('j',0,end-.01);g.s.enemies.pop();g.move(parent);assert.ok(parent.d>end);
  parent.hp=0;g.resolve(parent);
  assert.equal(g.s.enemies.at(-3).d,end);assert.ok(Game.restore(g.s))
+});
+
+test('an unsupported layout envelope is protected without affecting the other route',()=>{
+ const disk=new Store(),book=new LogBook(disk),old=new Game(0),fresh=new CurrentGame(0);
+ const geometry=fresh.s.layout,oldKey=runKey(0),newKey=runKey(0,'classic',false,1,geometry);
+ assert(geometry);assert.notEqual(oldKey,newKey);
+ assert(book.checkpoint(old));assert(book.checkpoint(fresh));
+ for(const [protectedKey,otherKey,protectedGame,otherGame,protectedLayout] of [
+  [newKey,oldKey,fresh,old,geometry],[oldKey,newKey,old,fresh,null]
+ ]){
+  const future={...disk.json(protectedKey),schema:44};
+  const valid=disk.getItem(protectedKey);disk.put(protectedKey,future);
+  const reopened=new LogBook(disk);
+  assert(reopened.protected(0,false,protectedLayout));
+  assert.equal(reopened.checkpoint(protectedGame,true),false);
+  assert.deepEqual(disk.json(protectedKey),future);
+  const healthy=reopened.state(0,'runs',otherGame.s.layout??null);
+  assert.deepEqual(healthy,otherGame.s);
+  const changed=CurrentGame.restore(healthy);assert(changed.build(1,'dart'));
+  assert(reopened.checkpoint(changed));assert.deepEqual(disk.json(otherKey).state,changed.s);
+  Object.assign(otherGame.s,changed.s);
+  disk.setItem(protectedKey,valid);
+ }
 });

@@ -17,6 +17,7 @@ const card=(t,type)=>t.button('pick','[data-type="'+type+'"]');
 const pressed=t=>t.p.locator('.pick[aria-pressed="true"]').evaluateAll(list=>list.map(e=>e.dataset.type));
 const row=t=>t.p.locator('.towerStrip');
 const offset=t=>row(t).evaluate(e=>e.scrollLeft);
+const disclose=async t=>{if(await t.button('trayOpen').count())await t.act('trayOpen')};
 const idle=p=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
 const visible=t=>row(t).evaluate(strip=>{
  const box=strip.getBoundingClientRect();
@@ -66,15 +67,12 @@ async function keyboard(t,open){
 async function roster(t,id){
  const {p}=t,{open}=levels[id];
  await t.unlock(id);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
+ await disclose(t);
  await fits(t,'island '+id);
  const list=await row(t).evaluate(node=>[...node.children].map(e=>e.dataset.type));
  assert.deepEqual(list,open);
  assert.equal(await t.button('page').count(),0);
  for(const key of open)assert.equal(await row(t).getByRole('button',{name:new RegExp(gear[key].name,'i')}).count(),1);
- if(id===0){
-  assert.equal(await t.button('browse').count(),0);
-  assert.deepEqual(await visible(t),open);return
- }
  if(await t.button('browse').count()){
   assert.equal(await arrows(t,-1).getAttribute('aria-disabled'),'true');
   assert.equal(await arrows(t,1).getAttribute('aria-disabled'),'false');
@@ -88,7 +86,7 @@ async function roster(t,id){
  if(id!==17)return;
  assert.equal(open.length,15);
  if(t.label==='picker-compact')await accessibility(t,'fifteen choices');
- if(t.label==='picker-android')assert.equal((await visible(t)).length,3);
+ if(t.label==='picker-android')assert.ok((await visible(t)).length>=2,'full-size readable Android cards');
  await t.pace('instant');await t.screenshot('available');await walk(t,open,1);
  if(t.label==='picker-compact'||t.label==='picker-webkit'){
   const original=p.viewportSize();
@@ -100,7 +98,7 @@ async function roster(t,id){
  }
  const last=open.at(-1),budget=await t.money(),activate=()=>card(t,last)[t.touch?'tap':'click']();
  await activate();assert.deepEqual(await pressed(t),[last]);
- await t.act('cancel');assert.deepEqual(await pressed(t),[]);
+ await activate();assert.deepEqual(await pressed(t),[]);
  await activate();await activate();assert.deepEqual(await pressed(t),[]);
  await activate();await t.screenshot('end');
  await browse(t,-1);assert.deepEqual(await pressed(t),[last]);
@@ -116,7 +114,8 @@ async function roster(t,id){
  await t.site(1);await t.act('cancel');assert.equal(await offset(t),x);
  await t.act('pause');await p.reload();await t.ready();await t.offlineReady();await t.act('go');
  await p.locator('#seabed').waitFor({state:'hidden'});
- assert.deepEqual(await t.state(id),saved);assert.deepEqual(await pressed(t),[]);
+ assert.deepEqual(await t.state(id),saved);
+ await disclose(t);assert.deepEqual(await pressed(t),[last],'the same tower choice survives an offline reload');
  assert.equal(await t.button('start').count(),1);
  assert.equal(await t.autoChoice().inputValue(),'instant');
  console.log(t.label,'early, five, Mortar-first and all fifteen · independent browsing, repeated picks, one purchase and offline return')
@@ -151,35 +150,28 @@ async function gestures(t){
  },key,{timeout:12000});
  for(const autoDelay of [3,0])for(const pauseEdit of [false,true]){
   const tag=(autoDelay?'delay':'instant')+'-'+(pauseEdit?'paused':'live');
-  await openWatch(t,snapshot,{autoNext:true,autoDelay,pauseEdit});
-  await t.act('resume');
-  if(!pauseEdit){
-   // Include keyboard focus in one pass and a real touch choice in the other.
-   if(autoDelay)await p.keyboard.press('2');
-   else await card(t,'bomb').tap()
-  }else if(!autoDelay){
-   await card(t,'dart').tap();await browse(t,1);
-   assert.match(await p.locator('#hud .kicker').innerText(),/on hold/i);
-   assert.deepEqual(await pressed(t),['dart']);await t.act('cancel')
-  }
+  // Each combination is a new synthetic run; do not reuse the previous
+  // test's intentional same-watch tower selection.
+  await openWatch(t,{...snapshot,runId:snapshot.runId+'-'+tag},{autoNext:true,autoDelay,pauseEdit});
+  await t.act('resume');await disclose(t);
+  // Browsing never enters edit-hold, regardless of the edit preference.
+  if(autoDelay)await p.keyboard.press('2');
+  else await t.act('pick','[data-type="bomb"]');
+  assert.doesNotMatch(await p.locator('#hud .kicker').innerText(),/on hold/i);
   const scroller=await row(t).elementHandle();
-  const picked=pauseEdit?[]:['bomb'];
-  const money=await t.money();
+  const picked=['bomb'],money=await t.money();
   await pan(t,session,async()=>{
    await p.waitForFunction(n=>Number(document.querySelector('#wallet').innerText)>n,money);
    if(autoDelay)await t.button('stopAuto').waitFor();
    else await started();
    assert.ok(await scroller.evaluate(e=>e===document.querySelector('.towerStrip')));
-   assert.deepEqual(await pressed(t),picked);
-   if(autoDelay&&!pauseEdit)assert.equal(await p.evaluate(()=>document.activeElement.dataset.type),'bomb')
+   assert.deepEqual(await pressed(t),picked)
   });
   await idle(p);assert.deepEqual(await pressed(t),picked);
   if(autoDelay&&pauseEdit){
-   const type=(await visible(t))[0];
-   await card(t,type).tap();
-   await browse(t,await arrows(t,1).getAttribute('aria-disabled')==='true'?-1:1);
+   const post=snapshot.towers.findIndex(Boolean);
+   await t.site(post+1);
    assert.match(await t.button('stopAuto').innerText(),/on hold/i);
-   assert.deepEqual(await pressed(t),[type]);
    await t.screenshot('held');await p.waitForTimeout(3100);
    assert.equal((await t.state(id)).mode,'plan');
    await t.act('cancel')

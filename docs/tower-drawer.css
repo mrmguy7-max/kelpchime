@@ -1,0 +1,160 @@
+/* The control layer is a disclosure over the sea, not a row in its layout. */
+#battle #commands{display:flex;flex-direction:column;gap:6px}
+#watchForecast,#towerTray,#towerLauncher,#towerWorkshop,#waveBar{
+ background:linear-gradient(145deg,#104253ed,#082935f2);
+ border:1px solid #81bcc3a0;border-radius:14px;padding:5px 8px;min-width:0
+}
+#watchForecast{padding:1px 7px}
+#watchForecast .forecast{min-height:44px;border:0;padding:2px}
+#watchForecast .forecast .waveName{font-weight:700}
+#towerLauncher{width:100%;display:flex;justify-content:flex-start;gap:9px;min-height:46px;text-align:left;color:#fff2cf}
+#towerLauncher span{display:grid;flex:1;min-width:0}
+#towerLauncher b,.trayHead b{font-size:15px}
+#towerLauncher small,.trayDetail small{font-size:11px;color:#c9e5e4;font-weight:700}
+#towerLauncher>.icon:first-child{width:26px;height:26px}
+.newTower{background:#ffe199;color:#352318;border-radius:9px;padding:2px 4px;font:bold 10px var(--face)}
+.pick .newTower{position:absolute;right:2px;top:2px}
+#towerLauncher .trayChevron{width:14px;color:var(--gold);transform:rotate(-90deg)}
+#towerTray .trayHead{display:flex;align-items:center;justify-content:space-between;padding-inline:4px;gap:6px}
+.trayHead b{color:var(--gold);letter-spacing:.065em}
+#towerTray .trayHead button{min-height:44px;padding:3px 11px;font-size:13px;box-shadow:none}
+#towerTray[data-open=false] .trayHead{display:none}
+.trayDetail{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;gap:6px;padding:4px 5px 5px}
+.trayDetail>div:first-child{min-width:0}
+.trayDetail b{font:700 16px var(--face);color:#fff2cd}
+.trayDetail p{color:#d7efec;font-size:11.5px;line-height:1.25;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trayDetail .siteCue{flex:0 0 66px;font-size:12px;line-height:1.13;text-align:center;color:#adf9da}
+.trayDetail:has(.placeAction){grid-template-columns:minmax(0,1fr) minmax(96px,54%)}
+.trayDetail .placeAction{display:grid;grid-template-columns:44px minmax(0,1fr);width:100%;gap:3px;max-width:none}
+.placeAction .closePick{min-width:44px;width:44px;padding:3px}
+.placeAction .primary{padding:3px 4px;font-size:12px;min-height:44px;min-width:0;line-height:1.12}
+.placeAction .primary .coins{font-size:11px}
+#towerTray .placeReadout .inspectRow{min-height:28px;border:0}
+#towerTray .placeReadout .inspectRow .minor{min-height:44px}
+#towerTray .placeReadout .inspectRow .stats{font-size:11px}
+#towerKit .kit{gap:5px;min-height:82px;margin:0 0 4px}
+#towerKit .kit .pick{padding:3px 4px 4px;min-height:74px;gap:1px}
+#towerKit .pick .sprite{width:30px;height:30px}
+#towerKit .pick .tier{line-height:1.05;gap:1px}
+#towerKit .kit .pick b{font-size:12px;white-space:normal;text-align:center;text-wrap:balance;color:#f9f5de}
+#towerKit .pick small{display:none}
+#towerKit .pick .coins{font-size:11.5px;white-space:nowrap}
+#towerKit .kit .browse{flex-basis:44px;min-width:44px;align-self:stretch;height:auto}
+#towerKit .kit.scrollable:after{bottom:-3px}
+#towerWorkshop{display:grid;gap:7px}
+#towerWorkshop .inspectRow{min-height:38px}
+#towerWorkshop .upgrades>*{min-height:44px}
+#towerWorkshop .orders{min-height:44px;margin-top:1px}
+#waveBar{gap:5px}
+#waveBar>*{min-height:44px}
+#waveBar .speed{width:auto;min-width:45px;padding:3px 6px;font-size:14px;gap:3px}
+#waveBar .pace{max-width:104px}
+#waveBar .primary{font-size:14px;padding:4px 6px;min-width:105px;white-space:nowrap}
+#posts .post[data-preview=legal]::after,#posts .post[data-preview=blocked]::after{
+ content:"";position:absolute;inset:12%;border-radius:50%;pointer-events:none
+}
+#posts .post[data-preview=legal]::after{border:2px solid #adffdc;box-shadow:0 0 0 2px #062d2e,0 0 8px #4ce6b698}
+#posts .post[data-preview=blocked]::after{border:1px dashed #e2a083a0}
+.contrast #watchForecast,.contrast #towerTray,.contrast #towerLauncher,.contrast #towerWorkshop,.contrast #waveBar{
+ background:#021e2b;border-color:#d2ece7
+}
+.contrast #posts .post[data-preview=legal]::after{border-width:3px;border-color:#fff}
+@media(orientation:portrait) {
+ #battle{position:relative;grid-template-rows:auto minmax(0,1fr)}
+ #battle #hud{box-shadow:none;border-bottom:0}
+ #stage.mapFirst #board,#stage.mapFirst #posts{height:var(--map-end)}
+ #battle #dock{position:absolute;z-index:3;inset:auto 0 0;background:none;border:0;box-shadow:none;pointer-events:none;
+   padding:4px calc(8px + var(--r)) calc(5px + var(--b)) calc(8px + var(--l))}
+ #battle #dock :is(#watchForecast,#towerTray,#towerLauncher,#towerWorkshop,#waveBar){pointer-events:auto}
+ #battle #dock #situation,#battle #dockLinks{display:none}
+ #watchForecast.trayPeek{display:none}
+ #stage #banner{bottom:calc(115px + var(--b))}
+ #towerTray .trayHead button{background:#134451}
+}
+@media(orientation:portrait) and (max-width:359px) {
+ #towerKit .kit{min-height:71px}
+ #towerKit .kit .pick{min-height:70px}
+ #towerKit .pick .sprite{width:24px;height:24px}
+ #towerKit .kit .pick b{font-size:11px}
+ #towerKit .browse .icon{width:18px}
+ #towerLauncher small{font-size:10px}
+ .trayDetail .siteCue{font-size:11px;flex-basis:58px}
+ .placeAction .primary{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:450px) {
+ #battle #dock{justify-content:flex-end}
+ #battle #situation,#battle #dockLinks{display:none}
+ #battle #commands{gap:4px}
+ #watchForecast.trayPeek{display:none}
+ #towerTray .trayHead button{padding-block:0}
+ #towerKit .kit{min-height:75px}
+ #towerKit .kit .pick{min-height:70px}
+ #towerWorkshop .upgrades{flex-direction:row}
+ #waveBar .primary{min-width:0}#waveBar .primary .icon{display:none}
+ #waveBar .pace{min-width:64px}
+}
+@media(orientation:landscape) and (max-width:599px){
+ #towerKit .kit .pick b{font-size:11px;overflow-wrap:anywhere}
+ #towerKit .pick .tier{max-width:100%}
+}
+@media(orientation:portrait) and (max-width:420px) and (max-height:680px){
+ #commands[data-view=closed]{display:grid!important;grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);grid-template-rows:auto auto}
+ #waveBar{grid-column:1/-1}
+ #towerLauncher{padding-inline:5px;gap:4px}
+ #towerLauncher>.icon:first-child{width:18px}
+ #towerLauncher small{display:none}
+ #towerTray{position:relative;display:flex;flex-direction:column}
+ #towerTray .trayHead{position:absolute;inset:5px auto auto 6px;padding:0}
+ #towerTray .trayHead b,.trayHideWord{display:none}
+ #towerTray .trayHead button{padding:2px;width:44px}
+ #towerKit{margin-left:45px;order:0}
+ #towerKit .kit{min-height:68px}
+ #towerKit .kit .pick{min-height:66px}
+ #towerKit .kit:not(.scrollable) .pick{flex-direction:column}
+ #buildCard{order:1}
+ #towerTray[data-placing=false] #buildCard{display:none}
+ #towerTray .trayDetail{min-height:43px;padding:2px 0}
+ #towerTray .trayDetail b{font-size:13px}
+ #towerTray .trayDetail p{font-size:10px;-webkit-line-clamp:1}
+ #towerTray .trayDetail small{display:none}
+ #towerTray[data-placing=true] #buildCard:has(.placeReadout button){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px}
+ #towerTray .placeReadout:has(button){min-height:44px}
+ #towerTray .placeReadout .inspectRow b,#towerTray .placeReadout .inspectRow .icon{display:none}
+ #towerTray .placeReadout .inspectRow button{min-width:44px;max-width:61px;padding:3px;font-size:10px;line-height:1.12}
+ #towerTray .placeReadout:not(:has(button)){display:none}
+}
+#hud [data-tray-before]{display:block;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:portrait) and (max-width:420px) and (max-height:680px){
+ #towerWorkshop{gap:4px;padding:4px 6px}
+ #towerWorkshop .inspectRow{min-height:30px;font-size:12px}
+ #towerWorkshop .towerName .sprite{width:24px;height:24px}
+ #towerWorkshop .max{flex-direction:row;text-align:left;font-size:11.5px;line-height:1.16;gap:7px}
+ #towerWorkshop .max b{font-size:14px;white-space:nowrap}
+ #towerWorkshop .upgrades{gap:4px}
+ #towerWorkshop :is(.step,.branch){padding:2px 4px;font-size:13px;line-height:1.12;gap:3px}
+ #towerWorkshop :is(.step,.branch) small{font-size:11px;line-height:1.1}
+ #towerWorkshop .dial{grid-template-columns:minmax(0,83px) 1fr;align-items:center;font-size:11px;gap:6px}
+ #towerWorkshop .confirmSell .sprite{width:33px;height:33px}
+ #towerWorkshop .confirmSell span{font-size:13px}
+ #towerWorkshop .confirmSell small{font-size:11px}
+}
+
+/* The board is fixed; this calm sea below it has no lane or controls. */
+#stage.coveWater::before{content:"";position:absolute;inset:var(--map-end) 0 0;pointer-events:none;background:radial-gradient(85% 72% at 15% -12%,#298a8f80,transparent 73%),radial-gradient(90% 90% at 86% -27%,#258186,transparent 71%),linear-gradient(#206e78,#164f60 57%,#0a394c)}
+#stage.coveWater::after{content:"";position:absolute;inset:calc(var(--map-end) - 8px) 0 auto;height:8px;z-index:1;pointer-events:none;background:linear-gradient(transparent,#267b82)}
+
+/* Compact controls retain a real, labeled way into side-watch rules. */
+@media(max-width:799px){
+ #watchForecast .watchRules :is(.swimmers,.queueSize){display:none}
+ #watchForecast .watchRules .waveName{display:block}
+}
+
+/* On deep phone boards, move Hide beside the cards, not above the map. */
+@media(orientation:portrait) and (min-height:681px){
+ #battle:has(#stage.lowObjectives) #towerTray{position:relative;display:flex;flex-direction:column}
+ #battle:has(#stage.lowObjectives) .trayHead{position:absolute;inset:5px auto auto 6px;padding:0}
+ #battle:has(#stage.lowObjectives) .trayHead :is(b,.trayHideWord){display:none}
+ #battle:has(#stage.lowObjectives) .trayHead button{padding:2px;width:44px}
+ #battle:has(#stage.lowObjectives) #towerKit{margin-left:45px;order:0}
+ #battle:has(#stage.lowObjectives) #buildCard{order:1}
+}

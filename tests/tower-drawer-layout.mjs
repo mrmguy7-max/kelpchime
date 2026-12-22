@@ -1,0 +1,93 @@
+// Measure player-facing coordinates without hard-coding a second pad camera.
+// A map release can run this against every authored island. No WebKit lane.
+import assert from 'node:assert/strict';
+import {serve} from '../tools/serve.mjs';
+import {launch,contextFor,watchPage} from './ui.mjs';
+import {levels} from '../docs/levels.js';
+import {checkpoint,loadWatch} from './scenario.mjs';
+import {preview} from '../docs/board.js';
+
+const origin=await serve(),browser=await launch();
+const profiles={compact:[320,568],phone:[390,844],landscape:[740,360]};
+const settle=p=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+const rects=p=>p.evaluate(()=>{
+ const c=document.getElementById('board'),band=document.getElementById('dock'),ps=[...document.querySelectorAll('#posts button')];
+ const pos=e=>{const a=e.getBoundingClientRect();return [a.x,a.y,a.width,a.height]};
+ const body=[...document.querySelectorAll('#commands button,#commands select')].filter(x=>x.getClientRects().length&&!x.closest('.towerStrip')).map(x=>[x.dataset.do,...pos(x)]);
+ return {camera:pos(c),dock:pos(band),pads:ps.map(pos),occluded:ps.flatMap((x,i)=>{
+   const [left,top,w,h]=pos(x),center=document.elementFromPoint(left+w/2,top+h/2);
+   return x.contains(center)?[]:[[i+1,center?.closest('button,[id]')?.getAttribute('id')||center?.closest('button')?.dataset.do||center?.tagName]]
+ }),body}
+});
+const snap=async(t,key)=>t.p.screenshot({path:'test-results/tower-drawer-'+key+'.png'});
+async function catalog(name,[width,height]){
+ const c=await contextFor(browser,{width,height}),bad=[];
+ try{
+ const t=await watchPage(c,origin.url,'drawer-map-matrix-'+name),p=t.p;
+ for(const l of levels){
+  await t.unlock(l.id);
+  await t.act('go');await p.locator('#seabed').waitFor({state:'hidden',timeout:25000});await settle(p);
+  const a=await rects(p);
+  await t.act('trayOpen');await settle(p);const b=await rects(p);
+  assert.deepEqual([a.camera,a.pads],[b.camera,b.pads],l.name+' moved pads across disclosure');
+  if(a.occluded.length||b.occluded.length)bad.push({id:l.id,name:l.name,closed:a.occluded,open:b.occluded});
+  await t.act('pause');await t.act('home');t.noErrors();
+ }
+ console.log(JSON.stringify({name,maps:levels.length,occlusion:bad}));
+ assert.deepEqual(bad,[],name+' map controls cover pad centers');return bad
+ }finally{await c.close()}
+}
+async function directed(){
+ const c=await contextFor(browser,{width:320,height:568});
+ try{
+  const t=await watchPage(c,origin.url,'drawer-short-editors'),p=t.p;
+  const {game,state}=checkpoint(17,12);
+  await loadWatch(t,state,{contrast:true,reduced:true});await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
+  const closed=await rects(p);
+  await t.act('trayOpen');
+  for(const type of ['ram','loom']){
+   const post=state.towers.findIndex((x,i)=>!x&&preview(game,{type,index:i})?.legal);
+   if(post<0)continue;
+   await t.act('pick','[data-type="'+type+'"]');await t.site(post+1);await settle(p);
+   const shown=await rects(p);
+   assert.deepEqual(shown.camera,closed.camera);
+   assert.equal(await t.button('build').count(),1);
+   assert.ok(shown.body.every(([action,x,y,w,h])=>x>=-.51&&y>=-.51&&x+w<=320.51&&y+h<=568.51),type+' editor clipped');
+   console.log(JSON.stringify({type,post:post+1,dock:shown.dock,camera:shown.camera,occluded:shown.occluded,buttonBounds:shown.body}));
+   await snap(t,'320-placement-'+type);
+   if(type==='ram'&&await t.button('point').count()){
+    await t.act('point');const compass=await rects(p);
+    assert.ok(compass.body.every(([action,x,y,w,h])=>x>=-.51&&x+w<=320.51&&y>=-.51&&y+h<=568.51),'short compass clipped');
+    console.log(JSON.stringify({type:'compass',dock:compass.dock,camera:compass.camera,occluded:compass.occluded}));
+    await t.act('aimDone')
+   }
+   await t.act('cancel');
+  }
+  const tower=state.towers.findIndex(Boolean);
+  await t.site(tower+1);await settle(p);
+  const upgrade=await rects(p);
+  assert.ok(upgrade.body.every(([action,x,y,w,h])=>x>=-.51&&x+w<=320.51&&y>=-.51&&y+h<=568.51),'short workshop clipped');
+  console.log(JSON.stringify({type:'workshop',dock:upgrade.dock,camera:upgrade.camera,occluded:upgrade.occluded}));await snap(t,'320-workshop');
+  t.noErrors()
+ }finally{await c.close()}
+}
+async function rotate(){
+ const c=await contextFor(browser,{width:390,height:844});
+ try{
+ const t=await watchPage(c,origin.url,'drawer-rotation'),p=t.p;
+ await t.unlock(17);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
+ await t.act('trayOpen');await t.act('browse','[data-id="1"]');
+ const x=await p.locator('.towerStrip').evaluate(e=>e.scrollLeft);
+ for(const [width,height] of [[740,360],[390,844]]){
+  await p.setViewportSize({width,height});await settle(p);
+  const a=await rects(p);await t.act('trayClose');await t.act('trayOpen');await settle(p);
+  const b=await rects(p);assert.deepEqual([a.camera,a.pads],[b.camera,b.pads]);assert.deepEqual(b.occluded,[]);
+ }
+ assert.ok(Math.abs((await p.locator('.towerStrip').evaluate(e=>e.scrollLeft))-x)<10);
+ console.log('Rotating the same watch kept the roster’s position and all pad centers tappable; hiding/showing never moved them.')
+ }finally{await c.close()}
+}
+try{
+ const args=process.argv.slice(2),names=args.length?args:['compact','phone','landscape','directed','rotate'];
+ for(const n of names)if(profiles[n])await catalog(n,profiles[n]);else if(n==='directed')await directed();else if(n==='rotate')await rotate();else throw Error(n)
+}finally{await browser.close();origin.server.close()}

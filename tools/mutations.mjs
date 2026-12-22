@@ -19,21 +19,21 @@ const dir=await mkdtemp(join(tmpdir(),'kelpchime-check-'));
 const shell=join(dir,'docs');
 const cases=[
  ['scope','manifest.webmanifest','"start_url": "./"','"start_url": "/"','package','project-relative identity','start_url must resolve'],
- ['save identity','storage.js',"'kelpchime.v3.keeper'","'kelpchime.v3.keper'",'storage','stable island and mode keys','kelpchime.v3.keper'],
+ ['save identity','storage.js','"kelpchime.v3.keeper"','"kelpchime.v3.keper"','storage','stable island and mode keys','kelpchime.v3.keper'],
  ['upgrade price','game.js','s.money-=price;','s.money+=price;','economy','all 30 ordinary masteries','437 !== 337'],
  ['wave clock','clock.js','dt*speed*HZ/1000','dt*speed*HZ/2000','rules','fixed step','165 !== 330'],
- ['manual pause','game.js',"if(this.paused||s.mode!=='sail') return;","if(s.mode!=='sail') return;",'rules','manual and system pause','tick: 2'],
+ ['manual pause','game.js','if(this.paused||s.mode!=="sail")return;','if(s.mode!=="sail")return;','rules','manual and system pause','tick: 2'],
  ['skipped final pay','game.js','const award=this.level.stipend;','const award=s.wave+1===this.level.waves.length?0:this.level.stipend;','economy','Drydock twelve fixed','68 !== 126'],
  ['ordinary hard sale','catalog.js','hp:140,refund:50','hp:140,refund:100','economy','all 30 ordinary masteries','45 !== 22'],
  ['wrong boss scale','game.js','*this.rules.hp/100','*(kind==="w"?100:this.rules.hp)/100','rules','regular health and both phases','10800 !== 12960'],
  ['cross-branch upgrade','game.js','rank(t)===3&&branch!==branchOf(t)','false','economy','all 30 ordinary masteries','true !== false'],
- ['failed keeper cleanup','storage.js','if(!this.save(s))return false;','this.save(s);','custody','failed and silently discarded keeper','true !== false'],
+ ['failed keeper cleanup','storage.js','if(!this.save(s))return false','this.save(s)','custody','failed and silently discarded keeper','true !== false'],
  ['Freeplay countdown','clock.js',"s.mode==='plan'&&s.wave>0","s.mode==='plan'&&!s.free&&s.wave>0",'rules','Freeplay gives three seconds','false !== true'],
  ['fixed side outlet','rig.js','return Math.atan2(point.y-p.y,point.x-p.x)','return point.x<p.x?Math.PI:0','motion','continuous projection','distance(anchor,pose.tip)'],
  ['shove cap','tactics.js','maxShove(e.kind)-e.pushed','maxShove(e.kind)','rules','shared shove budget','46 !== 14'],
  ['multiple Deepwell marks','tactics.js','m.by===t.uid||m.site===index','m.by===t.uid','specialties','Deepwell cannot stack','11 !== 1'],
  ['touch registration','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','must hit exactly one site'],
- ['sound control','main.js',"key==='audio'?'muted':data.key","key==='audio'?'music':data.key",'ui','audio','mute did not persist'],
+ ['sound control','main.js','key==="audio"?"muted":data.key','key==="audio"?"music":data.key' ,'ui','audio','mute did not persist'],
  ['touch through cancellation','main.js','consumeRelease&&e.detail','false&&e.detail','ui','cancel','canceled countdown launched']
 ];
 const controls=[
@@ -41,7 +41,7 @@ const controls=[
  ['equivalent payout','game.js','s.money+=award+interest;','s.money+=interest+award;','economy','Drydock twelve fixed'],
  ['manifest whitespace','manifest.webmanifest','"scope": "./"','"scope":  "./"','package','project-relative identity'],
  ['palette','style.css','#fa8252','#fa8650','ui','aim'],
- ['comment','main.js','function applyPrefs() {','// Apply preferences\nfunction applyPrefs() {','ui','audio'],
+ ['comment','main.js','function applyPrefs(){','\n// Apply preferences\nfunction applyPrefs(){','ui','audio'],
  ['identical delay','clock.js','delay=3000','delay=3*1000','ui','cancel']
 ];
 let browser;

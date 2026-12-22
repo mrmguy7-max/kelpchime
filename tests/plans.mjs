@@ -1,6 +1,7 @@
 // Validation certificates for one no-bell defense per map and difficulty.
 // This drives only tests and never ships with the app.
 import {plan,run} from '../tools/bench.mjs';
+import {twinId} from '../docs/twin-cove.js';
 // Pin every pad explicitly. Later changes to the heuristic search cannot
 // silently move towers in a saved test route or loosen a balance check.
 export const campaigns={
@@ -75,11 +76,15 @@ export const additions={
  22:{plans:[["b6 k5 P9 a2 E8 b3 k7",2],["b6 k5 P9 T2 E8 b3 a7",2]],encore:["H4 P10 E1",2]},
  23:{plans:[["q4 e11 k8 P9 h1 p6 b5",0],["b4 q11 P9 K8 e7 q2 E5",0]],encore:["q2 P3 e7 B10",2],otherEncore:["q1 P3 e6 B10",2]},
 };
-export function certificate(id,mode='classic'){
+// Paid openings tuned to the longer lower cove. Stock formations remain
+// in campaigns[] and are still exercised against the old course.
+export const covePlan=['A4 B7 k5 b2 A6 P3 k1 b8',2],coveAlt=['A4 D7 k5 b2 A6 P3 k1 b8',2];
+export function certificate(id,mode='classic',layout){
+ if(id===twinId&&layout!==null)return covePlan;
  return campaigns[mode][id]??additions[id]?.[mode]??additions[id]?.plans[0]
 }
-export function orders(id,difficulty='classic',details=certificate(id,difficulty)){
- const [sequence,n,variant=0]=details;
- return plan(id,sequence,n,variant===0?2:variant===1?6:.7,variant*3)
+export function orders(id,difficulty='classic',details,layout){
+ const [sequence,n,variant=0]=details??certificate(id,difficulty,layout);
+ return plan(id,sequence,n,variant===0?2:variant===1?6:.7,variant*3,99,layout)
 }
-export const trial=(id,difficulty='classic',details,options={})=>run(id,difficulty,orders(id,difficulty,details),{trace:true,...options});
+export const trial=(id,difficulty='classic',details,options={})=>run(id,difficulty,orders(id,difficulty,details,options.layout),{trace:true,...options});

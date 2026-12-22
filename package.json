@@ -13,7 +13,7 @@
     "seal": "node tools/pack-runtime.mjs && node tools/seal.mjs && node tools/release-guard.cjs --artifact docs",
     "check": "node tools/pack-runtime.mjs --check && node tools/seal.mjs --check && npm test && npm run test:legacy",
     "test:exercises": "node tests/exercises.mjs",
-    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs && node tests/trophy-guide.mjs && node tests/trophy-hold.mjs && node tests/bonus-watches-name.mjs && node tests/long-score-browser.mjs && node tests/score-keel-browser.mjs && node tests/late-art-offline.mjs",
+    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs && node tests/trophy-guide.mjs && node tests/trophy-hold.mjs && node tests/bonus-watches-name.mjs && node tests/long-score-browser.mjs && node tests/score-keel-browser.mjs && node tests/late-art-offline.mjs && npm run test:tower-drawer && npm run test:keel-discovery && npm run test:deep-drawer",
     "test:drydock": "node tests/drydock.mjs",
     "test:expansion": "node tests/expansion.mjs",
     "test:migration": "node tests/migration.mjs",
@@ -24,7 +24,7 @@
     "test:settings-keys": "node tests/settings-keys.mjs",
     "test:panels": "node tests/panel-scroll.mjs",
     "test:offline": "node tests/offline.mjs",
-    "test:layout": "node tests/layout.mjs",
+    "test:layout": "node tests/layout.mjs && npm run test:tower-drawer-layout",
     "test:balance": "node tools/audit.mjs",
     "test:mutations": "node tools/mutations.mjs",
     "test:legacy": "node --test tests/released/tests/*.test.mjs",
@@ -42,7 +42,12 @@
     "test:late-art": "node tests/late-art-browser.mjs",
     "test:late-offline": "node tests/late-art-offline.mjs",
     "test:trophy-keel-rollback": "node --test tests/trophy-keel-custody.test.mjs && node tests/trophy-keel-rollback.mjs",
-    "test:trophy-keel-quota": "node tests/trophy-keel-quota.mjs"
+    "test:trophy-keel-quota": "node tests/trophy-keel-quota.mjs",
+    "test:tower-drawer": "node tests/tower-drawer.mjs",
+    "test:tower-drawer-layout": "node tests/tower-drawer-layout.mjs",
+    "test:keel-discovery": "node tests/keel-discovery.mjs",
+    "test:registered-layouts": "node --test tests/registered-campaign.test.mjs tests/loom-grid.test.mjs tests/twin-cove.test.mjs",
+    "test:deep-drawer": "node tests/deep-tray-clearance.mjs && node tests/twin-cove-browser.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

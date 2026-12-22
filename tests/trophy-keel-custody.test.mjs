@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {Game} from '../docs/game.js';
+import {StockGame as Game} from './stock-save-fixture.mjs';
 import {KEY,LogBook,runKey} from '../docs/storage.js';
 import {trophyProjection} from '../docs/trophy-projection.private.js';
 import {appearance,oldTrophy,oldBattleKey,seedTrophy,fitKeel} from './trophy-keel-fixture.mjs';

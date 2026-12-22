@@ -2,10 +2,9 @@ import {gear} from './catalog.js';
 import {coin,icon,sprite} from './icons.js';
 
 export const hotkeys='1234567890QWERTY';
-const brief={buoy:'Buoy',urchin:'Urchin',shoal:'Shoal',loom:'Loom',kiln:'Kiln',ram:'Ram',keel:'Keel'};
 
 // Browsing and focus never select a tower or hold a wave.
-export function towerPicker(open){
+export function towerPicker(open,startAt=0){
   const root=document.createElement('div');
   root.className='kit';
   const arrow=(dir,label)=>`<button class="browse" type="button" data-do="browse" data-id="${dir}"
@@ -14,13 +13,14 @@ export function towerPicker(open){
     const k=gear[type],hot=hotkeys[i];
     return `<button class="pick" type="button" style="--tone:${k.color}" data-do="pick" data-type="${type}"
       aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
-      ${sprite(type)}<span class="tier"><b>${brief[type]||k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span>
-      <span class="sr"> shells${brief[type]?' · '+k.name:''} · ${i+1} of ${open.length}</span>
+      ${type==='keel'?'<i class="newTower" hidden>New</i>':''}${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span>
+      <span class="sr"> shells · ${i+1} of ${open.length}</span>
       <span class="hotkey" aria-hidden="true">${hot}</span></button>`
   }).join('');
   root.innerHTML=arrow(-1,'previous')+`<div class="towerStrip" role="group" aria-label="Available towers">${choices}</div>`+arrow(1,'next');
   const [back,strip,next]=root.children,cards=[...strip.children];
-  let anchor=0,step,visible,width;
+  const keel=root.querySelector('.newTower');
+  let anchor=startAt,step,visible,width;
   function position(){
     if(root.clientWidth!==width)return;
     const total=strip.scrollWidth,w=strip.clientWidth;
@@ -35,14 +35,18 @@ export function towerPicker(open){
     root.style.setProperty('--to',(x+w)/total*100+'%')
   }
   function layout(mount=false){
-    if(!root.isConnected||!mount&&width===root.clientWidth)return;
+    if(!root.isConnected||!root.clientWidth||!mount&&width===root.clientWidth)return;
     width=root.clientWidth;
     root.classList.toggle('narrow',width<280);
-    if(!root.classList.toggle('scrollable',open.length>4&&width<open.length*77-5))return;
-    // Allow a sliver of the next card, or fit two whole cards in landscape.
-    const space=strip.clientWidth+(width<280?5:-16);
-    visible=Math.max(2,Math.floor(space/74));
-    step=Math.floor(space/visible);
+    // A compact roster still fits two full-size thumb cards. Full names
+    // wrap inside cards instead of being replaced by different game names.
+    if(!root.classList.toggle('scrollable',open.length>Math.floor(width/88))){
+      root.style.removeProperty('--card');return
+    }
+    const space=strip.clientWidth;
+    visible=Math.max(2,Math.floor(space/89));
+    const shortWide=matchMedia('(orientation:landscape) and (max-width:599px)').matches;
+    step=Math.max(shortWide?49:74,Math.floor(space/visible));
     root.style.setProperty('--card',step-5+'px');
     strip.scrollLeft=anchor*step;position();
     if(strip.contains(document.activeElement))reveal(document.activeElement.dataset.type)
@@ -72,11 +76,12 @@ export function towerPicker(open){
     e.preventDefault();
     cards[index]?.focus({preventScroll:true})
   });
-  function update(type,money){
+  function update(type,money,newKeel){
+    if(keel)keel.hidden=!newKeel;
     for(const card of cards){
       card.setAttribute('aria-pressed',String(card.dataset.type===type));
       card.classList.toggle('dim',gear[card.dataset.type].cost>money)
     }
   }
-  return {root,layout,browse,reveal,update,count:open.length}
+  return {root,layout,browse,reveal,update,count:open.length,anchor:()=>anchor}
 }

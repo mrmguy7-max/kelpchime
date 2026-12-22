@@ -16,6 +16,7 @@
   <link rel="preload" href="./assets/Fraunces_700Bold.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="./assets/DMSans_700Bold.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./tower-drawer.css">
   <script src="./install.js" defer></script>
   <script type="module" src="./main.js"></script>
 <link rel="stylesheet" href="./trophy-stage.private.css"><script type="module" src="./trophy-stage.private.js"></script></head>
@@ -54,7 +55,17 @@
       </div>
       <aside id="dock" aria-label="Defense controls">
         <div id="situation"></div>
-        <div id="commands"></div>
+        <div id="commands">
+          <div id="watchForecast"></div>
+          <button id="towerLauncher" class="minor" type="button" data-do="trayOpen" aria-expanded="false" aria-controls="towerTray"></button>
+          <section id="towerTray" aria-label="Tower choices" hidden>
+            <header class="trayHead"><b>Towers</b><button type="button" class="minor" data-do="trayClose" aria-label="Hide tower roster" aria-controls="towerTray"><span class="trayHideWord">Hide</span> <span aria-hidden="true">⌄</span></button></header>
+            <div id="buildCard"></div>
+            <div id="towerKit"></div>
+          </section>
+          <div id="towerWorkshop" hidden></div>
+          <div id="waveBar" class="orders"></div>
+        </div>
         <div id="dockLinks"></div>
       </aside>
     </section>

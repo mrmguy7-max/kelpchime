@@ -6,7 +6,8 @@ import {WaveClock,NextWave,sailing} from '../docs/clock.js';
 import {strike,interrupt,displace,accrue} from '../docs/tactics.js';
 import {Chimes,score} from '../docs/chimes.js';
 import {healthLayout} from '../docs/wake.js';
-import {checkpoint,clone,sail} from './scenario.mjs';
+import {checkpoint} from './stock-geometry.mjs';
+import {clone,sail} from './scenario.mjs';
 test('fixed step, capped catch-up, freeze and resume never rewind a partial presentation step',()=>{
  assert.equal(HZ,30);
  for(const hz of [17,30,60,90,120,144])for(const speed of [1,2,3]){

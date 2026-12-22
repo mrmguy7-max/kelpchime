@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import {stop,following,preceding,chapters,journey,finaleId} from '../docs/navigation.js';
-import {levels,freeWaves} from '../docs/levels.js';
+import {levels,freeWaves,levelFor} from '../docs/levels.js';
+import {twinId,twinCove} from '../docs/twin-cove.js';
+import {trackFor} from '../docs/map-layout.js';
 import {paintedAssets,recordedAssets} from '../docs/media.js';
 import {difficulties,beasts} from '../docs/catalog.js';
 import {Game} from '../docs/game.js';
 import {KEY,runKey,LogBook} from '../docs/storage.js';
 import {orders,trial} from './plans.mjs';
+import {registeredPlans} from './registered-plans.mjs';
 import {run} from '../tools/bench.mjs';
 
 const chart=[0,1,18,2,19,3,4,20,5,6,21,7,8,22,9,10,23,11,12,13,14,15,16,17];
@@ -22,7 +25,10 @@ class Scratch{
  get data(){return JSON.parse(this.getItem(KEY))}
 }
 function complete(book,id){
- const g=trial(id,book.difficulty).game;
+ const results=registeredPlans(id,book.difficulty,1).map(chosen=>trial(id,book.difficulty,chosen));
+ const winner=results.find(r=>r.win&&r.hp===r.game.maxLife);
+ assert(winner,levels[id].name+' newest three-star campaign win');
+ const g=winner.game;
  const plan=new Game(id,undefined,book.difficulty);
  assert.ok(book.checkpoint(plan,true));g.s.runId=plan.s.runId;
  assert.equal(g.s.mode,'won');
@@ -37,8 +43,8 @@ test('b77812b: 18 original boards, full campaign inputs and 90 seeded encores ar
     if(w.cue!=='Razorfins dash. Interrupt the burst with Kelp or Ring Bell.')return w;
     changed++;return {...w,cue:'Razorfins dash. Interrupt the burst with Kelp or the bell.'}
  });
- const proofs=levels.slice(0,18).map(l=>digest([l.id,l.name,l.bank,l.hp,l.stipend,l.gold,l.lights,l.open,l.height,l.region,
-  l.routes.map(r=>r.samples),l.pads,original(l.waves),...seeds.map(seed=>original(freeWaves(l.id,seed)))]));
+ const proofs=levels.slice(0,18).map(l=>levelFor(l.id,'classic',1,false,1,null)).map(l=>digest([l.id,l.name,l.bank,l.hp,l.stipend,l.gold,l.lights,l.open,l.height,l.region,
+  l.routes.map(r=>r.samples),l.pads,original(l.waves),...seeds.map(seed=>original(freeWaves(l.id,seed,l)))]));
  assert.equal(changed,69);
  assert.equal(digest(proofs),'ea72ed98cf3ebafab6d58512b8b064e787ee7d56dfe4046648e16c1fb3f90e7b');
 });
@@ -95,18 +101,20 @@ test('fresh start, every transition after an actual earned win, exact receipt, r
    assert.deepEqual(chart.filter(i=>book.canPlay(i)),chart.slice(0,n+1));
    const g=complete(book,id);
    assert.equal(book.total,3*(n+1));
-   const record=mem.data.charts.classic;
+   const record=mem.data.charts.classic,track=trackFor(id,g.s.layout);
    if(levels[id].fixture){
      assert.equal(record.stars[id],0);assert.ok(!record.wins[id]);
      assert.equal(record.probes[levels[id].fixture].stars[id],3);
      assert.ok(runKey(id).endsWith('.'+levels[id].fixture));
    }else{
-     assert.equal(record.stars[id],3);assert.equal(record.wins[id].runId,g.s.runId);
+     assert.equal(record.stars[id],3);assert.equal((track?record[track+'Wins']:record.wins)[id].runId,g.s.runId);
      assert.equal(runKey(id),'kelpchime.v3.classic.watch.'+id);
+     if(id===twinId)assert.equal(runKey(id,'classic',false,1,twinCove),'kelpchime.v3.classic.watch.3.cove2');
    }
    const persisted=mem.getItem(KEY);
-   assert.equal(record.receipt.id,id);assert.equal(record.receipt.balance,g.s.money);
-   assert.equal(record.receipt.award,levels[id].stipend);assert.ok(book.finish(g));
+   const paid=track?record[track+'Receipt']:record.receipt;
+   assert.equal(paid.id,id);assert.equal(paid.balance,g.s.money);
+   assert.equal(paid.award,levels[id].stipend);assert.ok(book.finish(g));
    assert.equal(mem.getItem(KEY),persisted);
    const fresh=new LogBook(mem),extra=fresh.freeWatch(id);
    assert.ok(extra);assert.equal(extra.level.waves.length,6);assert.equal(extra.s.id,id);assert.ok(extra.s.free);

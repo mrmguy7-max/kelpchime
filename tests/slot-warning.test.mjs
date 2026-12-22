@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LogBook,KEY,runKey} from '../docs/storage.js';
-import {Game} from '../docs/game.js';
-import {trial} from './plans.mjs';
+import {StockGame as Game} from './stock-save-fixture.mjs';
+import {stockTrial as trial} from './stock-save-fixture.mjs';
 import {pauseView,optionsView} from '../docs/panels.js';
 class Slots {
   rows=new Map();blocked=new Set();
