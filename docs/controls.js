@@ -2,7 +2,7 @@ import {gear,beasts,HZ,passive,linked,directed} from './catalog.js';
 import {newBosses} from './bosses.js';
 import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
-import {reach,autoRam} from './tactics.js';
+import {reach,autoRam,firstReach,ownRing} from './tactics.js';
 import {preview} from './board.js';
 
 import {keelBuy,keelOutlets,keelDelay} from './keel.js';
@@ -72,6 +72,13 @@ function waveForecast(g) {
     ${active?'<i id="progress"></i>':''}
     </button><span id="wave-details" hidden>Wave ${s.wave+1} forecast. Gates ${lanes}. ${label}</span>`;
 }
+// A legal post can still be too far from every channel. Say so before the sale.
+function dry(g,i,t){
+  if(i==null||!ownRing(t.type))return '';
+  const first=firstReach(g.level,i,t);
+  if(first===rank(t)-1)return '';
+  return first<0?'No channel in reach':'No channel in reach until rank '+['I','II','III','IV'][first];
+}
 export function summary(t,g,i,note=false){
  const a=stats(t),gold=g.gold.includes(i);
  const period=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
@@ -84,6 +91,8 @@ export function summary(t,g,i,note=false){
  }
  let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
  if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
+ const warning=dry(g,i,t);
+ if(warning)return `<span class="stats dry">${warning}</span>`;
  return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':''}</span>`
 }
 function loomSummary(g,t,i) {

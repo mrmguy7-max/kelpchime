@@ -191,7 +191,7 @@ const additions={
      [134,52,48,{width:69,shove:46,strip:44}],[149,79,46,{width:29,shove:23,strip:78,pierce:true}],
      [143,78,43,{width:88,shove:57,strip:50,slow:.34}],[176,112,42,{width:35,shove:27,strip:101,pierce:true,heavy:1.48}]]),
   well:family('Deepwell','Distance','#beb1ff',80,[65,85,120],
-    'Marks swimmers. Only new distance beyond their previous farthest point hurts them. Mark early, before a long run.',
+    'Marks swimmers. Only new distance beyond their previous farthest point hurts them, so pushing them back adds nothing. Mark early, before a long run.',
     ['Undersong','Tributaries'],['A long mark follows one tough swimmer.','Spread short marks across a small group.'],
     ['Eventide','Delta'],['Deep marks last ten seconds and punish bosses.','Tag five swimmers at once with short marks.'],
     [[114,29,48,{span:131,marks:1}],[129,41,44,{span:150,marks:1}],
