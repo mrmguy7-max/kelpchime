@@ -15,8 +15,8 @@ jobs:
         browser: [chromium, webkit]
     env:
       KELP_HOSTED_VISUAL_QA: '1'
-      KELP_WORKSHOP_WORKER: '436db184c1e9de60'
-      KELP_WORKSHOP_WORKER_SHA256: 'f0429d8d54c643d482c7548d224df714b3dd98480c48fcb9fb0f6ab372f467b6'
+      KELP_WORKSHOP_WORKER: '33f8f25cb7869c03'
+      KELP_WORKSHOP_WORKER_SHA256: 'fb25ed6498b3b9abae11d9346a2ecdee9d1a3e768a69d062c4dfa405d48c8d23'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -44,6 +44,9 @@ jobs:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
           KELP_BOSS_ROSTER_WIDTHS: '320,568'
         run: node tests/boss-roster-browser.mjs
+      - name: Verify normal and unranked Hold rail ink, actual touches and progress isolation
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
+        run: node tests/trophy-hold.mjs "${{ matrix.browser }}"
       - name: Compare the exact 390px Sunken Kiln case with installed predecessor
         if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && matrix.browser == 'chromium' }}
         env:
@@ -73,6 +76,7 @@ jobs:
             test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png
             test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
             test-results/boss-ordinary-${{ matrix.browser }}-*
+            test-results/trophy-hold-${{ matrix.browser }}/
             test-results/coast-workshop-preview/${{ matrix.browser }}-atlas/
           retention-days: 3
           if-no-files-found: error

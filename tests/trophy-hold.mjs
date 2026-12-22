@@ -6,8 +6,9 @@ import {accessibility} from './controls.mjs';
 import {chapters} from '../docs/navigation.js';
 import {KEY,runKey} from '../docs/storage.js';
 
-const {server,url}=await serve(0),browser=await launch();
-const skin='kelpchime.v3.appearance.bell',dir='test-results/trophy-hold';
+const engine=process.argv[2]||'chromium';
+const {server,url}=await serve(0),browser=await launch(engine);
+const skin='kelpchime.v3.appearance.bell',dir='test-results/trophy-hold-'+engine;
 await mkdir(dir,{recursive:true});
 const ledger=(()=>{
  const classic=Array(24).fill(0),surge=classic.slice(),tempest=classic.slice();
@@ -45,19 +46,42 @@ const board=p=>p.locator('#battle:not([hidden]) #board');
 const watchModes=['Surge Trial','Tempest No Bell','Lean Budget Watch'];
 async function layout(p){
  return p.evaluate(()=>{
-  const head=document.querySelector('#hud .heading'),line=head.querySelector('.kicker'),title=head.querySelector('h2'),hearts=document.querySelector('#hud .life'),wallet=document.querySelector('#hud .wallet');
-  const nodes=[...line.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE||n.nodeType===Node.ELEMENT_NODE&&!n.matches('.sr')&&getComputedStyle(n).display!=='none')
-  const parts=nodes.flatMap(n=>{
-    if(n.nodeType===Node.ELEMENT_NODE)return [n.getBoundingClientRect()];
-    const r=new Range();r.selectNodeContents(n);return [...r.getClientRects()]
+  const hud=document.querySelector('#hud'),head=hud.querySelector('.heading'),line=head.querySelector('.kicker'),title=head.querySelector('h2'),
+    rect=r=>[r.left,r.top,r.right,r.bottom],at=e=>rect(e.getBoundingClientRect());
+  const ink=e=>{
+   const it=document.createTreeWalker(e,NodeFilter.SHOW_TEXT),out=[];
+   for(let n;n=it.nextNode();){
+    if(!n.textContent.trim()||n.parentElement.closest('.sr'))continue;
+    const r=new Range();r.selectNodeContents(n);
+    out.push(...[...r.getClientRects()].filter(q=>q.width>0&&q.height>0).map(rect));
+   }
+   return out;
+  };
+  const icons=[...line.querySelectorAll('svg')].map(at).filter(q=>q[2]>q[0]&&q[3]>q[1]);
+  const actions=[...hud.querySelectorAll('button:not([hidden])')].map(e=>{
+   const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+   return {name:e.dataset.do,rect:rect(r),hit:r.width>=43.9&&r.height>=43.9&&e.contains(hit)};
   });
-  const furthest=Math.max(...parts.map(r=>r.right));
-  return {headingRight:head.getBoundingClientRect().right,textRight:furthest,heartsLeft:hearts.getBoundingClientRect().left,walletLeft:wallet.getBoundingClientRect().left,titleTop:title.getBoundingClientRect().top};
+  return {rail:at(hud),caption:[...ink(line),...icons],title:ink(title),titleTop:at(title)[1],titleFit:title.scrollWidth<=title.clientWidth,
+   resources:[at(hud.querySelector('.life')),at(hud.querySelector('.wallet'))],actions,
+   board:at(document.querySelector('#board'))};
  });
 }
 function fits(rect,why){
- assert.ok(rect.textRight<=rect.headingRight+.51,why+' paints after heading: '+JSON.stringify(rect));
- assert.ok(rect.textRight<=Math.min(rect.heartsLeft,rect.walletLeft)+.51,why+' paints into resources: '+JSON.stringify(rect));
+ const gap=(a,b,d)=>Math.max(a[d],b[d])-Math.min(a[d+2],b[d+2]);
+ const inside=(a,b)=>a[0]>=b[0]-.51&&a[1]>=b[1]-.51&&a[2]<=b[2]+.51&&a[3]<=b[3]+.51;
+ const intersects=(a,b)=>gap(a,b,0)<-.51&&gap(a,b,1)<-.51;
+ const separation=(a,b)=>!intersects(a,b)&&(gap(a,b,1)>=-.51||gap(a,b,0)>=4);
+ assert.ok(rect.caption.length&&rect.title.length&&rect.titleFit&&[...rect.caption,...rect.title,...rect.resources].every(q=>inside(q,rect.rail)),
+  why+' clips real caption/title/resource ink: '+JSON.stringify(rect));
+ assert.ok(rect.caption.every(q=>rect.title.every(r=>!intersects(q,r)))&&
+  [...rect.caption,...rect.title].every(q=>rect.resources.every(r=>separation(q,r)))&&
+  rect.actions.every(a=>a.hit&&inside(a.rect,rect.rail)&&[...rect.caption,...rect.title,...rect.resources].every(q=>!intersects(q,a.rect))),
+  why+' visible glyphs interfere with other text, resources or actions: '+JSON.stringify(rect));
+}
+async function checkRail(t,rect,why){
+ try{fits(rect,t.label+' '+why)}
+ catch(e){await t.p.screenshot({path:dir+'/'+t.p.viewportSize().width+'-'+why.replaceAll(' ','-')+'-FAILED.png'});throw e}
 }
 async function closeEdit(t){await t.act('cancel');}
 async function hold(t,{label,screenshot=false,normal=false}={}){
@@ -70,7 +94,9 @@ async function hold(t,{label,screenshot=false,normal=false}={}){
  const confirm=p.locator('#sheet[open] [data-do="launch"]');
  if(await confirm.isVisible())await confirm.tap();
  const old=await layout(p);
- fits(old,t.label+' '+label+' active');
+ await checkRail(t,old,label+' active');
+ // Positive control: the same real snapshot fails if the caption overlaps its heart.
+ assert.throws(()=>fits({...old,caption:[old.resources[0]]},'overlap control'),/interfere/);
  for(const [num,type] of [[2,'empty pad'],[1,'built tower']]){
   await t.site(num);
   if(normal){
@@ -85,10 +111,11 @@ async function hold(t,{label,screenshot=false,normal=false}={}){
    if(p.viewportSize().width===320&&label==='Lean Budget Watch')assert.equal(visibleIcon,true);
   }
   const paused=await layout(p);
-  fits(paused,t.label+' '+label+' '+type);
+  await checkRail(t,paused,label+' '+type);
   assert.ok(Math.abs(paused.titleTop-old.titleTop)<=.51,'title moved vertically while selecting: '+JSON.stringify({old,paused}));
+  assert.deepEqual(paused.board,old.board,'hold label changes must not shift the battlefield');
   await accessibility(t,label+' held on '+type);
-  if(screenshot&&type==='built tower')await p.screenshot({path:dir+'/'+p.viewportSize().width+'-'+label.replaceAll(' ','-')+'.png',animations:'disabled'});
+  if((screenshot||label==='Tempest No Bell')&&type==='built tower')await p.screenshot({path:dir+'/'+p.viewportSize().width+'-'+label.replaceAll(' ','-')+'.png',animations:'disabled'});
   await closeEdit(t);
   assert.equal(await icon(p).count(),0);
   assert.doesNotMatch(await headline(p).ariaSnapshot(),/wave on hold/i);

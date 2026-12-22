@@ -18,16 +18,23 @@ function position(node){
 export const portState=loc=>loc.evaluate(position);
 export async function stickyWorkshop(p){
  const footer=p.locator('.workshopFooter');if(!await footer.count())return null;
- const result=await footer.evaluate(footer=>{
-  return [...footer.querySelectorAll('button')].map(b=>{
-   const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-   const inScreen=r.left>=-.5&&r.right<=innerWidth+.5&&r.top>=-.5&&r.bottom<=innerHeight+.5;
-   const contents=document.createRange();contents.selectNodeContents(b);
-   const ink=[...contents.getClientRects()].filter(q=>q.width>1&&q.height>1);
-   return {action:b.dataset.do,box:[r.x,r.y,r.width,r.height],valid:inScreen&&r.width>=43.9&&r.height>=43.9&&b.contains(hit)&&ink.every(q=>q.left>=r.left-1&&q.right<=r.right+1&&q.top>=r.top-1&&q.bottom<=r.bottom+1)}
-  })
- });
- assert(result.some(b=>b.action==='cancel')&&result.every(b=>b.valid),'persistent workshop footer '+JSON.stringify(result));
+ const result=[];
+ for(const button of await footer.locator('button').all()){
+  const action=await button.getAttribute('data-do'),paint=await workshopGlyphs(button);
+  assert(action==='sell'||action==='cancel', 'unexpected sticky footer action '+action);
+  const coin=button.locator('.coins'),price=await coin.count()?(await coin.textContent()).trim():'';
+  const name=price?'Sell '+price+' shells':action==='sell'?'Remove':'Done';
+  const native=footer.getByRole('button',{name,exact:true});
+  assert.equal(await native.count(),1,'sticky action accessible name: '+name);
+  assert.equal(await native.getAttribute('data-do'),action);
+  const text=paint.paint.filter(q=>q.rects.length).map(q=>q.text);
+  if(price){
+   assert(/^\d+$/.test(price)&&text.includes('Sell')&&text.includes(price)&&paint.icons.length===1,
+    'paid Sell must show its word, coin and full refund '+JSON.stringify(paint));
+  }else assert(text.includes(name),'missing visible '+name);
+  result.push({action,name,price,box:paint.box})
+ }
+ assert(result.some(b=>b.action==='cancel'),'Done stays available');
  return result
 }
 export async function revealWorkshop(loc,{method='wheel'}={}){
@@ -76,12 +83,18 @@ export async function workshopGlyphs(loc,{button=true}={}){
   for(let n=walk.nextNode();n;n=walk.nextNode()){
    const text=n.nodeValue.trim();if(!text)continue;
    const sr=n.parentElement.closest('.sr');
-   if(sr&&node.contains(sr)&&sr.getBoundingClientRect().width<=1&&getComputedStyle(sr).clipPath!=='none')continue;
+   if(sr&&node.contains(sr)){
+    const box=sr.getBoundingClientRect(),style=getComputedStyle(sr);
+    if(box.width<=1&&box.height<=1&&style.position==='absolute'&&style.clipPath!=='none'&&style.overflow==='hidden')continue;
+   }
    range.selectNodeContents(n);paint.push({text,rects:[...range.getClientRects()].filter(v=>v.width>1&&v.height>1).map(v=>v.toJSON())})
   }
-  const hasInk=paint.some(x=>x.rects.length),ink=hasInk&&paint.every(p=>p.rects.every(r=>fits(r,clip)&&fits(r,inner)));
+  const icons=[...node.querySelectorAll('svg.icon')].map(e=>e.getBoundingClientRect())
+   .filter(r=>r.width>1&&r.height>1).map(r=>r.toJSON());
+  const inside=r=>fits(r,clip)&&fits(r,inner),hasInk=paint.some(x=>x.rects.length);
+  const ink=hasInk&&paint.every(p=>p.rects.every(inside))&&icons.every(inside);
   const hit=node.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2));
-  return {text:node.innerText,box:inner,clip,ink,hit,paint,valid:fits(q,clip)&&ink&&(!button||(q.width>=43.9&&q.height>=43.9&&(node.disabled||hit)))}
+  return {text:node.innerText,box:inner,clip,ink,hit,paint,icons,valid:fits(q,clip)&&ink&&(!button||(q.width>=43.9&&q.height>=43.9&&(node.disabled||hit)))}
  },button);
  assert(r.valid,'fully legible and actionable within the declared scrollport '+JSON.stringify(r));
  return r

@@ -327,6 +327,24 @@
 #hud .bossReadout b{font-size:11px}
 #hud .bossTell{font-size:clamp(10px,8.8cqi,13px);font-weight:700;color:#fff0cc;margin-bottom:2px}
 #hud .bossReadout{white-space:normal}
+/* On the smallest portrait rail, Forecast may appear without changing the
+   map: reserve the same height and put life/shells under the full title. */
+@media(orientation:portrait) and (max-width:359px){
+ #hud{
+  display:grid;grid-template:"status pause" 30px "counters pause" 14px /minmax(0,1fr) 44px;row-gap:0
+ }
+ #hud.bossPeek{grid-template:"status forecast pause" 30px "counters forecast pause" 14px /minmax(0,1fr) 44px 44px}
+ #hud:has(.stopAuto){display:flex}
+ #hud .heading{grid-area:status;height:100%}
+ #battle #hud .kicker{display:block;font-size:9px;line-height:12px;letter-spacing:.04em}
+ #battle #hud .heading h2{font-size:clamp(14px,8cqi,16px);line-height:18px;white-space:nowrap;margin:0}
+ #hud .assets{grid-area:counters;gap:8px;font-size:12px;line-height:14px}
+ #hud .assets .icon{width:13px;height:13px}
+ #hud .hudForecast{grid-area:forecast}
+ #hud [data-do=pause]{grid-area:pause}
+ #hud .watchHoldWords{display:none}
+ #hud .watchHoldGlyph{display:inline-block}
+}
 /* The two core actions keep their 44px rail. A compact living boss
    uses both left columns above the counters, never the roster or map. */
 @media(orientation:portrait) and (max-width:359px),(orientation:landscape) and (max-width:599px){
@@ -447,8 +465,12 @@
  min-height:0;padding:0;border:0;background:none;display:block;line-height:1.12
 }
 #towerWorkshop .workshopFooter .keelDuty small{display:block;font-size:9.5px;text-transform:uppercase}
-#towerWorkshop .workshopFooter .orders{display:flex;gap:4px;margin:0}
-#towerWorkshop .workshopFooter :is(button,.minor){min-width:44px;min-height:44px;padding:3px 6px;font-size:12px}
+/* The right actions retain their own text, shell and padded hitboxes.
+   Only the explanatory hint column may take the remaining width. */
+#towerWorkshop .workshopFooter .orders{display:flex;width:max-content;gap:4px;margin:0}
+#towerWorkshop .workshopFooter .orders button{
+ flex:none;min-width:44px;min-height:44px;gap:4px;padding:3px 6px;font-size:12px;white-space:nowrap
+}
 #towerWorkshop .workshopFooter .orders .icon{display:none}
 #towerWorkshop .workshopFooter .coins .icon{display:inline}
 #towerWorkshop .targetRam [data-do=point]{width:64px;white-space:normal}

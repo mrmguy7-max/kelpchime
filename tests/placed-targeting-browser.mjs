@@ -102,10 +102,15 @@ async function glyphDiscrimination(t,sell,refund){
    else {node.setAttribute('aria-hidden','true');node.style.cssText='position:absolute;left:-22px;top:12px;white-space:nowrap'}
    b.append(node)
  },readOnly);
- try{await probe(true);await physical(t,sell);}
+ const original=await stickyWorkshop(t.p);
+ try{await probe(true);await physical(t,sell);assert.deepEqual(await stickyWorkshop(t.p),original);}
  finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
- try{await probe(false);await assert.rejects(physical(t,sell),/clipped visible content: deliberate overflowing label/)}
- finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
+ try{
+  await probe(false);
+  await assert.rejects(physical(t,sell),/clipped visible content: deliberate overflowing label/);
+  await assert.rejects(stickyWorkshop(t.p),/fully legible.*deliberate overflowing label/);
+ }finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
+ assert.deepEqual(await stickyWorkshop(t.p),original);
 }
 async function action(t,do_,attr=''){
  const a=t.button(do_,attr);await a.waitFor();await physical(t,a);
