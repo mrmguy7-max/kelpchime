@@ -7,7 +7,8 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {serve} from '../tools/serve.mjs';
 import {gear,linked,partners} from '../docs/catalog.js';
-import {rank,priorityOf,titleOf,aimCycle} from '../docs/game.js';
+import {Game,rank,priorityOf,titleOf,aimCycle} from '../docs/game.js';
+import {normalScore} from '../docs/scores.js';
 import {autoRam} from '../docs/tactics.js';
 import {ramDialNote} from '../docs/controls.js';
 import {KEY,runKey} from '../docs/storage.js';
@@ -25,11 +26,21 @@ const release=await releaseOf(docs);
 const digest=createHash('sha256').update(await readFile(join(docs,'sw.js'))).digest('hex');
 const output=resolve('test-results','targeting',release,engine);
 await mkdir(output,{recursive:true});
-const meta={release,workerSha256:digest,engine,device:'automated browser with touch or keyboard; not physical hardware',cases:[]};
+const meta={release,workerSha256:digest,engine,device:'automated browser with touch or keyboard; not physical hardware',cases:[],failures:[]};
 const session=await serve(0,docs),browser=await launch(engine);
 const workshop=t=>t.p.locator('#towerWorkshop');
 const row=t=>workshop(t).locator('.targeting');
 const value=t=>row(t).locator('[data-target-value]').textContent();
+async function nativeTargetName(t){
+ const b=workshop(t).locator('button.targetCycle');
+ if(!await b.count())return '';
+ const label=await b.evaluate(node=>Array.from(node.querySelectorAll('.targetCopy small,[data-target-value],#targetNote,.targetAction'))
+  .map(n=>n.textContent.replace(/›/g,'').trim()).join(' ').replace(/\s+/g,' '));
+ if(!label||await workshop(t).getByRole('button',{name:label,exact:true}).count()!==1)
+  assert.fail('actual accessibility name must match the visible targeting words: '+label+': '+await b.ariaSnapshot());
+ assert.equal(await b.getAttribute('aria-describedby'),null,'do not announce the note twice');
+ return label;
+}
 const keyOf=s=>runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout);
 const raw=(t,key)=>t.p.evaluate(k=>localStorage.getItem(k),key);
 const gameState=async(t,s)=>JSON.parse(await raw(t,keyOf(s))).state;
@@ -40,7 +51,7 @@ const camera=p=>p.locator('#board').evaluate(c=>{
 });
 const prefs={pauseEdit:false,autoNext:false,music:false,reduced:true};
 
-async function physical(t,control,{min=true,scroll=true}={}){
+async function physical(t,control,{min=true,scroll=true,records=null}={}){
  if(scroll)await control.scrollIntoViewIfNeeded();
  return control.evaluate((b,min)=>{
   const r=b.getBoundingClientRect(),issues=[],outside=g=>g.width>1&&g.height>1&&
@@ -48,8 +59,20 @@ async function physical(t,control,{min=true,scroll=true}={}){
   const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
   if(r.x<-.6||r.y<-.6||r.right>innerWidth+.6||r.bottom>innerHeight+.6)issues.push('outside viewport');
   if(min&&(r.width<43.8||r.height<43.8))issues.push('under 44px');
+  const limits={left:0,top:0,right:innerWidth,bottom:innerHeight},clippers=[];
+  if(b.matches('#towerWorkshop button'))for(let p=b.parentElement;p;p=p.parentElement){
+   const s=getComputedStyle(p),a=p.getBoundingClientRect();
+   const x=/auto|scroll|hidden|clip/.test(s.overflowX),y=/auto|scroll|hidden|clip/.test(s.overflowY);
+   // display:contents is not a box or clipping surface.
+   if((!x&&!y)||!a.width||!a.height)continue;
+   if(x){limits.left=Math.max(limits.left,a.left+p.clientLeft);limits.right=Math.min(limits.right,a.left+p.clientLeft+p.clientWidth)}
+   if(y){limits.top=Math.max(limits.top,a.top+p.clientTop);limits.bottom=Math.min(limits.bottom,a.top+p.clientTop+p.clientHeight)}
+   clippers.push({name:p.id||p.className,at:a.toJSON(),x,y,scroll:[p.scrollLeft,p.scrollTop]});
+  }
+  const within=q=>q.left>=limits.left-1&&q.right<=limits.right+1&&q.top>=limits.top-1&&q.bottom<=limits.bottom+1;
+  if(!within(r))issues.push('button clipped by workshop');
   if(!b.contains(hit))issues.push('tap covered by '+hit?.outerHTML.slice(0,150));
-  const q=document.createRange(),walk=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
+  const q=document.createRange(),walk=document.createTreeWalker(b,NodeFilter.SHOW_TEXT),glyphs=[];
   for(let n=walk.nextNode();n;n=walk.nextNode()){
    if(!n.nodeValue.trim())continue;
    const sr=n.parentElement.closest('.sr');
@@ -57,14 +80,16 @@ async function physical(t,control,{min=true,scroll=true}={}){
    // painted; Range reports the unpainted glyph's full width nevertheless.
    if(sr&&b.contains(sr)&&sr.getBoundingClientRect().width<=1&&getComputedStyle(sr).clipPath!=='none')continue;
    q.selectNodeContents(n);
-   if([...q.getClientRects()].some(outside))issues.push('clipped visible content: '+n.nodeValue.trim());
+   const ink=[...q.getClientRects()].filter(r=>r.width>1&&r.height>1);
+   glyphs.push({text:n.nodeValue.trim(),rects:ink.map(r=>r.toJSON())});
+   if(ink.some(r=>outside(r)||!within(r)))issues.push('clipped visible content: '+n.nodeValue.trim());
   }
   if([...b.querySelectorAll('svg.icon')].some(e=>outside(e.getBoundingClientRect())))issues.push('clipped icon');
-  return {text:b.innerText,issues,at:[r.x,r.y,r.width,r.height]}
- },min).then(result=>{assert.deepEqual(result.issues,[],t.label+' '+JSON.stringify(result));return result});
+  return {text:b.innerText,issues,at:[r.x,r.y,r.width,r.height],glyphs,limits,clippers}
+ },min).then(result=>{if(records)records.push(result);assert.deepEqual(result.issues,[],t.label+' '+JSON.stringify(result));return result});
 }
 async function glyphDiscrimination(t,sell,refund){
- assert.equal(await sell.getAttribute('aria-label'),'Sell for '+refund+' shells');
+ assert.equal(await sell.getAttribute('aria-label'),'Sell '+refund+' shells');
  const probe=async readOnly=>sell.evaluate((b,readOnly)=>{
    const node=document.createElement('span');node.dataset.glyphProbe='true';node.textContent='deliberate overflowing label';
    if(readOnly)node.className='sr';
@@ -85,6 +110,7 @@ async function action(t,do_,attr=''){
 async function openPlaced(t,g,i){
  const before=await camera(t.p);await hit(t,g.s.id,i+1);await row(t).waitFor();await frames(t.p);
  assert.equal(await workshop(t).locator('select').count(),0,'targeting is deliberately not a drop-down');
+ await nativeTargetName(t);
  assert.deepEqual(await camera(t.p),before,'workshop cannot move the camera or the paths');
  const title=await workshop(t).locator('.towerName').textContent();
  assert.ok(title.includes(titleOf(g.s.towers[i])),title);assert.match(title,new RegExp('Rank '+['I','II','III','IV'][rank(g.s.towers[i])-1]+'$'));
@@ -128,6 +154,7 @@ async function cycle(t,g,i,sample){
  if(sceneBefore)assert.notDeepEqual(await t.p.locator('#board').screenshot(),sceneBefore,'configured board drew another link or trap');
  const target=name==='loom'?/Post|Site/:name==='urchin'?/Gate [A-Z].*Bend/:/Site/;
  await show(t,sample,'cycled-'+(to.lane===undefined?'site-'+(to.key+1):'gate-'+(to.lane+1)),target);
+ await nativeTargetName(t);
 }
 async function ram(t,g,i,sample,live=false){
  const initial=await gameState(t,g.s);assert.match(await value(t),/Auto.*Intercept/);
@@ -148,6 +175,7 @@ async function ram(t,g,i,sample,live=false){
  assert.equal((await gameState(t,g.s)).towers[i].azimuth,d);
  await action(t,'trackRam');assert.equal((await gameState(t,g.s)).towers[i].azimuth,undefined);
  assert(autoRam(g,(await gameState(t,g.s)).towers[i]));await show(t,sample,'restored-auto',/Auto.*Intercept/);
+ assert.match(await nativeTargetName(t),/Aiming mode.*Auto.*Intercept.*Set fixed/);
  if(live){
   const k=keyOf(g.s);
   await t.p.waitForFunction(([k,old])=>{const s=JSON.parse(localStorage.getItem(k))?.state;return s?.mode==='sail'&&s.tick>old},[k,initial.tick],{timeout:8000});
@@ -164,7 +192,12 @@ async function priority(t,g,i,sample){
  for(const name of [...aimCycle.slice(start+1),...aimCycle.slice(0,start+1)]){
   await action(t,'aim');assert.equal(await value(t),name);
   const saved=(await gameState(t,g.s)).towers[i];assert.equal(priorityOf(saved),name);
-  if(name==='Hunt')assert.match(await workshop(t).locator('#targetNote').textContent(),/Menders first.*then First/);
+  const label=await nativeTargetName(t);
+  assert.match(label,new RegExp('Automatic.*'+name+'.*Next'));
+  if(name==='Hunt'){
+   assert.match(await workshop(t).locator('#targetNote').textContent(),/Menders first.*then First/);
+   assert.match(label,/Menders first.*then First/);
+  }
   if(['Last','Weak'].includes(name)){
    assert.equal(saved.aim,'First');assert.equal(JSON.parse(await raw(t,keyOf(g.s))).aimV1,g.s.runId);
   }
@@ -191,8 +224,9 @@ async function review(t,type,sample){
  assert.equal(JSON.parse(afterEdit).state.runId,snapshot.runId);
  const {at:done}=await physical(t,t.button('cancel'));
  const upgrade=t.button('upgrade'),sell=t.button('sell');
- assert.ok(await upgrade.isVisible());const {text:offer}=await physical(t,upgrade);
- assert.match(offer,/\b\d+\b/,'upgrade still shows its price');
+ assert.ok(await upgrade.isVisible());const {text:offer,glyphs:initialGlyphs}=await physical(t,upgrade,{scroll:record,records:record?null:(sample.rankOne=[])});
+ assert.equal(await upgrade.getAttribute('data-price'),String(gear[type].price[0]));
+ assert(initialGlyphs.some(r=>r.text===String(gear[type].price[0])),'rank I price is visible');
  if(await sell.count()){
   const refund=g.refund(i);assert.match((await physical(t,sell)).text,new RegExp('Sell.*'+refund,'s'),'sell still shows the exact refund');
   if(!record&&type==='dart'&&sample.viewport.width===320)await glyphDiscrimination(t,sell,refund);
@@ -208,14 +242,78 @@ async function review(t,type,sample){
   assert.equal((await gameState(t,g.s)).towers[i].grade,1);
   assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
   await workshop(t).locator('.branch').first().waitFor();
-  for(const [branch,b] of (await t.button('upgrade').all()).entries()){
-   const {text}=await physical(t,b,{scroll:false});
-   assert(text.includes(gear[type].branches[branch])&&text.includes(String(gear[type].price[1])),text);
+  const inspectBranches=async branchRects=>{
+  const checkedStart=await camera(t.p);
+  await workshop(t).locator('.branch').first().waitFor();
+  const checked=await t.button('upgrade').all();assert.equal(checked.length,2);
+  // Use both native choices, complete visible strings and the price glyph,
+  // without scrolling a failing viewport into a superficially passing one.
+  for(const [branch,b] of checked.entries()){
+   const {text,glyphs}=await physical(t,b,{scroll:false,records:branchRects});
+   const label=gear[type].branches[branch],price=String(gear[type].price[1]);
+   assert.equal(await b.getAttribute('data-price'),price);
+   assert(glyphs.some(r=>r.text===label)&&glyphs.some(r=>r.text===price),text);
+   const note=b.locator('small'),message=await note.textContent();
+   if(await note.evaluate(n=>n.classList.contains('pressureHint')))assert.match(message,/^Wave .*Keel: /);
+   else assert.equal(message,gear[type].notes[branch]);
+   assert(glyphs.some(r=>r.text===message&&r.rects.length),text);
   }
-  await physical(t,t.button('cancel'),{scroll:false});
-  if(await t.button('sell').count())await physical(t,t.button('sell'),{scroll:false});
-  if([320,568].includes(sample.viewport.width)&&['dart','ram','buoy','urchin','loom','keel'].includes(type))
+  await physical(t,t.button('cancel'),{scroll:false,records:branchRects});
+  if(await t.button('sell').count())await physical(t,t.button('sell'),{scroll:false,records:branchRects});
+  assert.deepEqual(await camera(t.p),checkedStart);
+  };
+  await inspectBranches(sample.branches=[]);
+  if(type==='ram'&&sample.viewport.width<=568){
+   await action(t,'point');
+   const dial=t.p.getByRole('slider',{name:/direction in degrees/i});
+   const {x,y,width,height}=await dial.boundingBox(),v=Number(await dial.inputValue());
+   await t.p.touchscreen.tap(x+width*(v>180?.26:.72),y+height/2);
+   await action(t,'aimDone');
+   assert.match(await value(t),/Fixed.*\d/);
+   await inspectBranches(sample.fixedBranches=[]);
+   await t.p.screenshot({path:join(output,sample.name+'-fixed-both-paid-branches.png')});
+   await action(t,'trackRam');await inspectBranches(sample.restoredBranches=[]);
+  }
+  if([320,568].includes(sample.viewport.width))
    await t.p.screenshot({path:join(output,sample.name+'-both-paid-branches.png')});
+  const rankTwo=await gameState(t,g.s);
+  sample.finishes=[];
+  for(const branch of [0,1]){
+   if(branch){
+    await action(t,'cancel');await openWatch(t,rankTwo,prefs);
+    await openPlaced(t,g,i);
+   }
+   const data={branch,crown:[],maximum:[]};sample.finishes.push(data);
+   const ids='[data-id="'+branch+'"]',initial=await t.money(),char=gear[type];
+   await action(t,'upgrade',ids);
+   assert.equal((await gameState(t,g.s)).towers[i].grade,2+branch);
+   assert.equal(await t.money(),initial-char.price[1]);
+   const crown=t.button('upgrade',ids),stamp=await camera(t.p),note=crown.locator('small');
+   assert.equal(await t.button('upgrade').count(),1);
+   assert.equal(await crown.getAttribute('data-price'),String(char.price[2]));
+   const crownLook=await physical(t,crown,{scroll:false,records:data.crown});
+   assert(crownLook.glyphs.some(q=>q.text.startsWith('IV')&&q.text.endsWith(char.crowns[branch])));
+   assert(crownLook.glyphs.some(q=>q.text===String(char.price[2])));
+   const parts=await note.evaluate(node=>[...node.childNodes].filter(n=>n.nodeType===3).map(n=>n.nodeValue.trim()).filter(Boolean));
+   assert(parts.length&&parts.every(text=>crownLook.glyphs.some(q=>q.text===text&&q.rects.length)),crownLook.text);
+   const detail=await note.innerText();
+   if(await note.evaluate(n=>n.classList.contains('pressureHint')))assert.match(detail,/^Wave .*Keel: /);
+   else if(type==='loom')assert.match(detail,/base cut.*(post[s]? here)/s);
+   else assert.equal(detail,char.perks[branch]);
+   await physical(t,t.button('sell'),{scroll:false,records:data.crown});
+   await physical(t,t.button('cancel'),{scroll:false,records:data.crown});
+   if([320,568].includes(sample.viewport.width)&&['dart','urchin','ram','keel','loom'].includes(type))
+    await t.p.screenshot({path:join(output,sample.name+'-ranked-workshop-III-'+branch+'.png')});
+   await action(t,'upgrade',ids);
+   assert.equal((await gameState(t,g.s)).towers[i].grade,4+branch);
+   assert.equal(await t.money(),initial-char.price[1]-char.price[2]);
+   assert.equal(await t.button('upgrade').count(),0);
+   const max=workshop(t).locator('.max'),summary=await physical(t,max,{min:false,scroll:false,records:data.maximum});
+   assert(summary.glyphs.some(q=>q.text==='Top rank'&&q.rects.length)&&summary.glyphs.some(q=>q.text===char.perks[branch]&&q.rects.length),summary.text);
+   await physical(t,t.button('sell'),{scroll:false,records:data.maximum});
+   await physical(t,t.button('cancel'),{scroll:false,records:data.maximum});
+   assert.deepEqual(await camera(t.p),stamp);
+  }
   await action(t,'cancel');
  }
  await assertWorker(t,release);t.noErrors();delete sample.start;
@@ -231,7 +329,11 @@ async function profile(size,name,type){
  try{
   t=await watchPage(c,session.url,name);video=t.p.video();
   await review(t,type,sample);meta.cases.push(sample);
- }catch(e){if(t)await t.screenshot('targeting-failure',true);throw e}
+ }catch(e){
+  if(t)await t.screenshot('targeting-failure',true);
+  if(record)throw e;
+  meta.failures.push({...sample,reason:e.message});console.error(name,e);
+ }
  finally{
   await c.close();
   if(video&&record)await video.saveAs(join(output,name+'.webm'));
@@ -262,6 +364,38 @@ async function live(pauseEdit){
   await assertWorker(t,release);await t.act('go');await t.panel('pause').waitFor();assert.equal(await raw(t,k),held);
  }finally{await c.close()}
 }
+async function urchinLiveCost(){
+ const c=await browser.newContext(options(compact));
+ try{
+  const t=await watchPage(c,session.url,engine+'-urchin-live-cost');
+  const g=new Game(4,undefined,'classic',{revision:normalScore('classic')}),i=0;
+  g.s.runId='urchin-live-cost-w1';
+  assert.equal(g.level.name,'Ferry Switch');assert(g.build(i,'urchin'));assert(g.options(i).length>1);
+  await openWatch(t,clone(g.s),{...prefs,pauseEdit:true});await assertWorker(t,release);
+  await openPlaced(t,g,i);
+  const note=workshop(t).locator('#targetNote');
+  const snap=async(name)=>t.p.screenshot({path:join(output,'320-urchin-'+name+'.png'),animations:'disabled'});
+  await snap('planning-cost');assert.equal(await note.textContent(),'Changing bend resets traps.');
+  await action(t,'cancel');await t.act('start');await t.button('ring').waitFor();await openPlaced(t,g,i);
+  const live=await gameState(t,g.s),before=live.towers[i];
+  assert.equal(live.mode,'sail');
+  assert(before.stock>0&&before.traps.some(p=>p.armed),'require genuinely stocked and armed trap before native Cycle');
+  await snap('live-cost');
+  assert.equal(await note.textContent(),'Clears traps and stock. Reload restarts.');
+  assert.match(await nativeTargetName(t),/Trap location.*Clears traps and stock\. Reload restarts\..*Cycle/);
+  await action(t,'turn');
+  const after=await gameState(t,g.s),bed=after.towers[i];
+  assert.notEqual(bed.link,before.link);
+  assert.equal(bed.stock,0);
+  assert.equal(bed.traps.filter(p=>p.armed).length,0);
+  assert(bed.reload>0);assert.equal(after.money,live.money);
+  assert.equal(await note.textContent(),'Clears traps and stock. Reload restarts.');
+  await snap('after-cycle');
+  meta.cases.push({name:'320-urchin-live-cost',before:{link:before.link,stock:before.stock,armed:before.traps.filter(p=>p.armed).length},
+   after:{link:bed.link,stock:bed.stock,armed:0,reload:bed.reload}});
+  t.noErrors()
+ }finally{await c.close()}
+}
 async function realRamBusy(){
  const c=await browser.newContext(options(phone));
  try{
@@ -277,12 +411,14 @@ try{
   for(const [type,size,name] of [['dart',phone,'390-auto-priorities'],['ram',phone,'390-ram-auto-fixed'],
    ['loom',compact,'320-loom-post-cycle'],['urchin',compact,'320-urchin-bend-cycle'],['kelp',compact,'320-kelp-passive-and-dismiss']])await profile(size,name,type);
  }else{
+  await urchinLiveCost();
   for(const size of [compact,phone,{width:568,height:320}]){
    for(const type of Object.keys(gear))await profile(size,`${size.width}-${type}`,type);
   }
   await profile(desktop,'1366-keyboard-priority','dart');await profile(desktop,'1366-keyboard-ram','ram');
   await live(false);await live(true);await realRamBusy();
  }
+ assert.equal(meta.failures.length,0,meta.failures.map(x=>x.name).join(', '));
  console.log(engine,release,meta.cases.length,'real targeting UI cases',record?'recorded from player input':'and active/offline autoplay');
 }finally{
  await writeFile(join(output,(record?'clips':'checks')+'.json'),JSON.stringify(meta,null,2));

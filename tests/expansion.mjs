@@ -2,11 +2,12 @@
 // allow one test profile to inspect all prices without fabricating a bank.
 // Only earlier chart stars are seeded for access to every family on one map.
 import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {loomPaint,loomPostControls} from './loom-render.mjs';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs';
 import {fits,accessibility} from './controls.mjs';
-import {levels} from '../docs/levels.js';
+import {levelFor,levels} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
 import {currentRecipe} from './scenario.mjs';
 import {gear,types} from '../docs/catalog.js';
@@ -19,6 +20,20 @@ const keys='1234567890QWERT';
 const chrome=process.env.KELP_ENGINE;
 const inspect=process.env.KELP_DEEP==='1';
 async function check(t,label){
+ const ranked=(t.label+' '+label).replace(/[^A-Za-z0-9]+/g,'-');
+ const rec=async key=>{
+  await t.screenshot('ranked-workshop-'+ranked+'-'+key,true);
+  const boxes=await t.p.locator('#commands').evaluate(x=>({
+   viewport:[innerWidth,innerHeight],panel:x.getBoundingClientRect().toJSON(),
+   actions:[...x.querySelectorAll('button[data-do=upgrade],button[data-do=sell],button[data-do=cancel]')].map(b=>{
+    const q=document.createRange();q.selectNodeContents(b);
+    return {action:b.dataset.do,text:b.innerText,price:b.dataset.price,box:b.getBoundingClientRect().toJSON(),lines:[...q.getClientRects()].map(s=>s.toJSON())}
+   })
+  }));
+  await mkdir('test-results',{recursive:true});
+  await writeFile('test-results/'+t.label+'-ranked-workshop-'+ranked+'-'+key+'.json',JSON.stringify(boxes,null,2))
+ };
+ try{
  await fits(t,label);
  const clips=await t.p.evaluate(()=>{
    const out=[];for(const e of document.querySelectorAll('#commands .inspectRow, #commands .upgrades button, #commands .orders button, #commands .max, #commands .tools, #commands .dial, #commands .price, #commands .kit b')){
@@ -26,7 +41,11 @@ async function check(t,label){
    }
    return out
  });
- assert.deepEqual(clips,[],label+' text overflow')
+ assert.deepEqual(clips,[],label+' text overflow');
+ }catch(error){
+  await Promise.allSettled([rec('FAILED')]);throw error
+ }
+ if(label.includes('landscape Harpoon 0 rank 3'))await rec('BROADSIDE');
 }
 // Test the actual first paint separately from the event queue. Opposed
 // shafts must reach both targets without drawing through the mounting.
@@ -114,7 +133,7 @@ async function shortcutSemantics(t,id,fire){
 }
 async function familyWalk(t,name){
  if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
- const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
+ const id=17,l=levelFor(id,'classic',normalScore('classic')),p=t.p,keyboard=name==='desktop';
  assert.equal(l.open.length,15);assert.equal(hotkeys,keys+'Y');
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);
  await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
@@ -127,7 +146,9 @@ async function familyWalk(t,name){
    const index=l.open.indexOf(key);
    if(keyboard){
     const card=t.button('pick','[data-type="'+key+'"]');
-    await p.keyboard.press(keys[index]);
+    const chord=keys[index];
+    assert.equal(await card.getAttribute('aria-keyshortcuts'),chord,'Cumulative roster shortcut announcement for '+key);
+    await p.keyboard.press(chord);
     assert.equal(await card.getAttribute('aria-pressed'),'true','Keyboard selects '+key);
     if(key==='bomb'){
      await p.keyboard.press(keys[index]);

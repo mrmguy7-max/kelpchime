@@ -64,6 +64,8 @@ async function one(size,spec){
  try{
   const id=levels.find(l=>l.name===spec.map).id,i=spec.site-1;
   const g=spec.wave===1?new Game(id,undefined,'classic',{revision:3}):currentCheckpoint(id,spec.wave,'classic',null,false).game;
+  // openWatch deliberately requires the entire paid fixture to match durable state.
+  g.s.runId||='ram-trail-w1-'+id+'-'+spec.site;
   if(g.s.towers[i])assert(g.sell(i));const wallet=g.s.money;assert(g.build(i,'ram'));assert.equal(g.s.money,wallet-75);
   const label=`${size.width}x${size.height}-${spec.tag}`;
   t=await watchPage(context,host.url,label);

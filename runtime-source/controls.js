@@ -55,7 +55,7 @@ function cancelAuto(seconds,editorWave,held){
 }
 export function hud(g,prefs,editorSeconds=null,held=false) {
   const s=g.s,l=g.level;
-  const heading=editorSeconds!==null?cancelAuto(editorSeconds,s.wave+1,held):`<span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
+  const heading=editorSeconds!==null?cancelAuto(editorSeconds,s.wave+1,held):`<span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · <span class="waveOrdinal">Wave ${s.wave+1}/${l.waves.length}</span></span>
     <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2>`;
   return `<div class="heading">${heading}<span class="bossReadout" hidden><b></b><small class="bossTell" hidden></small></span></div>
     <div class="assets">
@@ -166,12 +166,13 @@ const aimNotes={
  Last:'Most route left to its Bell.',
  Weak:'Lowest current health; then First.'
 };
-const targetCopy=(kind,value,note='')=>'<span class="targetCopy"><small>Targeting · '+kind+'</small><b data-target-value>'+value+'</b>'+
- (note?'<span id="targetNote">'+note+'</span>':'')+'</span>';
-function targetRow(kind,value,note,key,label,accessible=''){
+const targetCopy=(kind,value,note='')=>'<span class="targetCopy"><small>Targeting · '+kind+'</small> <b data-target-value>'+value+'</b>'+
+ (note?' <span id="targetNote">'+note+'</span>':'')+'</span>';
+function targetRow(kind,value,note,key,label){
  const copy=targetCopy(kind,value,note);
- return key?'<button type="button" class="targeting minor targetCycle" data-do="'+key+'"'+
-  (accessible?' aria-label="'+accessible+'"':'')+(accessible&&note?' aria-describedby="targetNote"':'')+'>'+copy+'<span class="targetAction" aria-hidden="true">'+label+' ›</span></button>':
+ // Use the visible wording as the button's native name, including the action.
+ return key?'<button type="button" class="targeting minor targetCycle" data-do="'+key+'">'+copy+
+  ' <span class="targetAction">'+label+' <span aria-hidden="true">›</span></span></button>':
   '<div class="targeting targetRead">'+copy+'</div>'
 }
 function ramDegrees(g,t,i){
@@ -194,7 +195,7 @@ function placedTarget(g,t,i){
  if(type==='ram'){
   const hint='Tracks swimmers to valid intercepts.';
   if(g.level.reefTrial||!g.bearing(i,t))return targetRow('Aiming mode','Auto · Intercept',hint);
-  if(autoRam(g,t))return targetRow('Aiming mode','Auto · Intercept',hint,'point','Set fixed','Targeting, Tide Ram auto intercept. Set fixed direction');
+  if(autoRam(g,t))return targetRow('Aiming mode','Auto · Intercept',hint,'point','Set fixed');
   const warning=ramWarning(g,t,i);
   return '<div class="targeting targetRam">'+targetCopy('Aiming mode','Fixed · '+ramDegrees(g,t,i)+'°',warning?'':'Holds its direction.')+
    '<span>'+minor('trackRam','aim','Auto')+'<button class="minor" data-do="point">Adjust direction</button></span>'+
@@ -215,23 +216,21 @@ function placedTarget(g,t,i){
   if(type==='loom'){
    if(!q)return targetRow('Tether','No post in reach','Needs a post across the route.');
    const n=q.crossings.length,post=(list.some(p=>p.key===q.key)?'':'Saved ')+q.label;
-   return targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle',
-    post+' · '+n+(n===1?' crossing':' crossings')+' · Change post')
+   return targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle')
   }
   if(type==='urchin'){
    const gate=q&&(/Saved/.test(q.label)?q.label:'Gate '+letter(q.lane)+' · Bend '+(q.label.match(/(\d+)$/)?.[1]??1));
    return targetRow('Trap location',gate||'No bend in reach',cycle?
-    (g.s.mode==='sail'?'Redeploys traps with stock left.':'Changing bend resets traps.'):alternatives,
-    cycle?'turn':null,'Cycle',gate&&gate+' · Cycle trap location')
+    (g.s.mode==='sail'?'Clears traps and stock. Reload restarts.':'Changing bend resets traps.'):alternatives,
+    cycle?'turn':null,'Cycle')
   }
   const note=type==='buoy'?'Relays its partner’s shots.':'Supports its partner’s attacks.';
   const partner=q&&g.s.towers[q.key];
   const label=partner?gear[partner.type].name+' · Site '+(q.key+1):'No partner in range';
-  return targetRow('Partner link',label,partner?note+(cycle?'':' Only partner.'):note,cycle?'turn':null,'Cycle',
-   partner?'Linked to '+label+' · Cycle partner':'')
+  return targetRow('Partner link',label,partner?note+(cycle?'':' Only partner.'):note,cycle?'turn':null,'Cycle')
  }
  const aim=priorityOf(t);
- return targetRow('Automatic',aim,aimNotes[aim],'aim','Next','Targeting, '+aim+'. Next priority')
+ return targetRow('Automatic',aim,aimNotes[aim],'aim','Next')
 }
 function compassView(g,t,i){
  const d=ramDegrees(g,t,i),note=ramDialNote(g,t,i);
@@ -268,7 +267,7 @@ function workshop(g,t,i,sel) {
     ${placedTarget(g,t,i)}
     <div class="workshopBody targetTrades"><div class="upgrades">${upgrade}</div>
     <div class="orders tools">
-      ${lock?'':`<button data-do="sell" class="minor"${g.side?.sandbox?'':' aria-label="Sell for '+refund+' shells"'}>${g.side?.sandbox?'Remove':'Sell '+coin(refund)}</button>`}
+      ${lock?'':`<button data-do="sell" class="minor"${g.side?.sandbox?'':' aria-label="Sell '+refund+' shells"'}>${g.side?.sandbox?'Remove':'Sell '+coin(refund)}</button>`}
       <button data-do="cancel" class="primary">Done</button>
     </div></div>`;
 }

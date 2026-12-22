@@ -206,8 +206,13 @@ async function practiceClose(size){
     assert(await close.evaluate(e=>e===document.activeElement));
     const box=await close.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
     const first=sheet.locator('[data-key="opening"]'),armor=sheet.locator('[data-key="armor"]'),swarm=sheet.locator('[data-key="swarm"]');
-    const forward=[sheet.getByLabel('Island',{exact:true}),sheet.getByLabel('Difficulty',{exact:true}),
-      sheet.getByLabel('Wave',{exact:true}),sheet.getByRole('button',{name:'Plan selected wave'}),
+    // The raw label text contains every option, but the real combobox
+    // accessible name excludes its own options. Keep native Tab traversal.
+    const selectors=[['Island','sandboxIsland'],['Difficulty','sandboxDifficulty'],['Wave','sandboxWave']];
+    const fields=selectors.map(([name])=>sheet.getByRole('combobox',{name,exact:true}));
+    for(const [i,[name,id]] of selectors.entries())
+      assert.equal(await fields[i].getAttribute('id'),id,name+' labels the actual sandbox input');
+    const forward=[...fields,sheet.getByRole('button',{name:'Plan selected wave'}),
       first,armor,swarm,sheet.getByRole('button',{name:'Return to campaign'})];
     for(const target of forward){
       await p.keyboard.press('Tab');

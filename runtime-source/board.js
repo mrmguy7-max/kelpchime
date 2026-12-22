@@ -248,10 +248,10 @@ function channel(ctx,l,lanes,contrast,gates){
  if(protectedCoast&&contrast)coastContrast(ctx,l,lanes,gates,accents);
  else{
   const bare=protectedCoast&&coastBellTargets(l,lanes,gates);
-  if(bare?.length)liftPorts(ctx.canvas,bare);
+  if(bare?.length)liftPorts(ctx.canvas,bare,true);
   accents();
   if(bare?.length){
-   ctx.save();ctx.resetTransform();
+   ctx.save();ctx.resetTransform();ctx.imageSmoothingEnabled=false;
    for(const p of bare)if(p.face)ctx.drawImage(p.face,p.left,p.top);
    ctx.restore()
   }

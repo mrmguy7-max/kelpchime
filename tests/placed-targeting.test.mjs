@@ -11,6 +11,11 @@ const changeKinds=/data-do="(?:aim|turn|point|trackRam)"/g;
 function markup(g,i){
  const before=JSON.stringify(g.s),html=card(g,i);
  assert.match(html,/Targeting ·/);assert.match(html,/data-target-value/);
+ const cycling=html.match(/<button type="button" class="targeting minor targetCycle"([^>]*)>([\s\S]*?)<\/button>/);
+ if(cycling){
+  assert.doesNotMatch(cycling[1],/aria-(?:label|describedby)/,'native button text is its name');
+  assert.match(cycling[2],/class="targetAction">(?:Next|Cycle|Set fixed) <span aria-hidden="true">›<\/span>/);
+ }
  assert.match(html,/data-do="cancel"[^>]*>Done/);assert.match(html,/data-do="sell"/);
  assert.equal(JSON.stringify(g.s),before,'inspecting never applies a new target');
  assert.doesNotMatch(html,/<select|class="trayDetail"/);

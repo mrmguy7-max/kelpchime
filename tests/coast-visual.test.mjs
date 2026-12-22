@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {coastApronPixels,coastContrast,coastBellTargets} from '../docs/board.js';
 import {levels,levelFor} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
-import {gatesFor} from '../docs/ports.js';
+import {gatesFor,liftPorts} from '../docs/ports.js';
 
 class Path {
  constructor(shape=''){this.shape=shape;this.ops=[]}
@@ -93,4 +93,58 @@ test('ordinary accents select only nearby registered Bell crops, including the A
  }
  console.log('All registered active-lane masks:',{protectedSites,untouched});
  assert(protectedSites>0&&untouched>0);
+});
+
+
+test('normal Bell repair uses the absolute backing alpha then integer, unfiltered crops; foreground is untouched',()=>{
+ const transform={a:.793, d:.793, e:14.637, f:9.415};
+ const canvas=(width=300,height=150)=>{
+  const events=[];
+  const c={width,height,events,addEventListener(){}};
+  const ctx={
+   getTransform:()=>transform,
+   setTransform:(...args)=>events.push(['transform',...args]),
+   resetTransform:()=>events.push(['identity']),
+   clearRect:(...args)=>events.push(['clear',...args]),
+   fill:piece=>events.push(['fill',piece]),
+   drawImage:(source,...box)=>events.push(['copy',source,box,ctx.imageSmoothingEnabled])
+  };
+  c.getContext=()=>ctx;
+  return c;
+ };
+ const made=[],prior=globalThis.document;
+ globalThis.document={createElement(tag){assert.equal(tag,'canvas');const c=canvas();made.push(c);return c}};
+ try{
+  const base=canvas(320,460),a={},b={},c={};
+  const left={x:78,y:412,sx:.95,sy:1.05,pieces:[a,b]},right={x:388,y:419,sx:1.08,sy:1.18,pieces:[c]};
+  liftPorts(base,[left,right],true);
+  const mask=made.find(g=>g!==left.face&&g!==right.face);
+  assert.equal(made.length,3);
+  assert.deepEqual([mask.width,mask.height],[320,460]);
+  const bounds=p=>[p.left,p.top,p.face.width,p.face.height];
+  const copy=p=>[...bounds(p),0,0,p.face.width,p.face.height];
+  for(const p of [left,right]){
+   assert(p.left>=0&&p.top>=0&&p.left+p.face.width<=base.width&&p.top+p.face.height<=base.height);
+   assert(bounds(p).every(Number.isInteger));
+   assert.deepEqual(p.face.events[0],['copy',mask,copy(p),false]);
+   assert.deepEqual(p.face.events.at(-1),['copy',base,copy(p),false]);
+  }
+  assert.deepEqual(mask.events,[
+   ['identity'],['clear',...bounds(left)],['transform',transform],['fill',a],['fill',b],
+   ['identity'],['clear',...bounds(right)],['transform',transform],['fill',c]
+  ]);
+  base.width=412;base.height=648;
+  liftPorts(base,[left],true);
+  assert.equal(made.length,3,'reuse the absolute mask on resize');
+  assert.deepEqual([mask.width,mask.height],[412,648]);
+  assert.deepEqual(mask.events.slice(-5),[['identity'],['clear',...bounds(left)],['transform',transform],['fill',a],['fill',b]]);
+  const old={...right,face:null};
+  const untouched=mask.events.slice();
+  liftPorts(base,[old]);
+  assert.deepEqual(mask.events,untouched);
+  assert.deepEqual(old.face.events,[
+   ['transform',transform.a,0,0,transform.d,transform.e-old.left,transform.f-old.top],
+   ['fill',c],['identity'],['copy',base,copy(old),undefined]
+  ]);
+ }finally{if(prior===undefined)delete globalThis.document;else globalThis.document=prior}
 });

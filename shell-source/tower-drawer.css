@@ -327,13 +327,24 @@
 #hud .bossReadout b{font-size:11px}
 #hud .bossTell{font-size:clamp(10px,8.8cqi,13px);font-weight:700;color:#fff0cc;margin-bottom:2px}
 #hud .bossReadout{white-space:normal}
-/* The Forecast control makes the narrow phase rail wrap. Use its existing
-   44px of height, rather than the shorter island title's line boxes. */
-@media(orientation:portrait) and (max-width:359px){
- #hud .bossReadout:has(.bossTell:not([hidden])){
-  inset-block:50% auto;height:44px;transform:translateY(-50%);justify-content:center;gap:1px
+/* The two core actions keep their 44px rail. A compact living boss
+   uses both left columns above the counters, never the roster or map. */
+@media(orientation:portrait) and (max-width:359px),(orientation:landscape) and (max-width:599px){
+ #hud.bossPeek:has(.bossReadout:not([hidden])){
+  display:grid;grid-template:"status forecast pause" 28px "counters forecast pause" 16px / minmax(0,1fr) 44px 44px;row-gap:0
  }
+ #hud.bossPeek:has(.bossReadout:not([hidden])) .heading{grid-area:status;height:100%}
+ #hud.bossPeek:has(.bossReadout:not([hidden])) .heading>:is(.kicker,h2){position:absolute;opacity:0;pointer-events:none}
+ #hud.bossPeek .bossReadout:not([hidden]){
+  inset-inline-end:-4px;justify-content:flex-start;white-space:nowrap;line-height:1
+ }
+ #hud .bossReadout b{letter-spacing:-.02em}
  #hud .bossTell{margin-bottom:0}
+ #hud.bossPeek:has(.bossReadout:not([hidden])) .assets{
+  grid-area:counters;flex-direction:row;align-items:center;width:auto;gap:8px
+ }
+ #hud.bossPeek:has(.bossReadout:not([hidden])) .hudForecast{grid-area:forecast}
+ #hud.bossPeek:has(.bossReadout:not([hidden])) [data-do=pause]{grid-area:pause}
 }
 #hud .hudForecast:not([hidden]){display:grid;place-content:center;justify-items:center;gap:2px;padding:0}
 #hud .hudForecast .icon{width:17px;height:17px}
@@ -440,8 +451,28 @@
  #stage.portraitBoard~#dock #towerWorkshop:has(.keelDuty){grid-template-rows:minmax(0,max-content) minmax(48px,1fr)}
  #towerWorkshop .keelDuty{grid-template-columns:repeat(2,minmax(0,1fr))}
  #towerWorkshop:has(.keelDuty) .upgrades>button{min-width:0;overflow-wrap:anywhere}
+ /* Share the side tools across both compact rows, so each branch gets
+    the full left panel instead of trying to fit beside both actions. */
+ #stage.portraitBoard~#dock #towerWorkshop:has(.targetTrades :is(.branch,.step.crown,.max)){
+  grid-template:"identity target tools" max-content "choices choices tools" minmax(0,1fr) / minmax(73px,1fr) minmax(0,2fr) auto
+ }
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max){display:contents;overflow:visible}
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max) .upgrades{
+  grid-area:choices;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;overflow:auto
+ }
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max) .orders{
+  grid-area:tools;display:grid;align-content:end;align-self:stretch
+ }
+ #towerWorkshop .targetTrades :is(.branch,.step.crown){min-width:0}
+ #towerWorkshop .targetTrades :is(.step.crown,.max){grid-column:1/-1}
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max) .orders [data-do=sell]{padding-inline:4px}
 }
 @media(orientation:landscape) and (max-height:450px){
- #towerWorkshop .targetTrades:has(.branch){grid-template-columns:minmax(0,1fr)}
- #towerWorkshop .targetTrades:has(.branch) .orders{justify-content:flex-end}
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max){grid-template-columns:minmax(0,1fr)}
+ #towerWorkshop .targetTrades:has(.branch,.step.crown,.max) .orders{justify-content:flex-end}
+}
+
+@media(orientation:portrait) and (max-width:420px) and (max-height:680px),(orientation:landscape) and (max-height:450px){
+ #towerWorkshop .step.crown{min-width:0;line-height:1.13;white-space:normal;gap:6px;padding-inline:6px}
+ #towerWorkshop .step.crown small{display:block;overflow-wrap:anywhere}
 }

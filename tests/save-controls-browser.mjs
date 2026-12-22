@@ -114,7 +114,7 @@ async function activeTab(size){
   const {context,tab:b}=await profile(size,'ranked',{pauseEdit:true});
   try{
     await play(b);await b.act('start');await b.site(2);
-    assert.match(await b.p.locator('#hud .kicker').innerText(),/Wave on hold/);
+    assert.match(await b.p.locator('#hud .kicker').innerText(),/^Wave on hold\s*·\s*12\/12$/i);
     const seen=await b.state();
     assert.equal(seen.mode,'sail');
     const a=await watchPage(context,url,engine+'-new-active-tab');

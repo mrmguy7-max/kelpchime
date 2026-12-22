@@ -94,6 +94,16 @@ jobs:
         env:
           KELP_LEVELS: '3'
         run: npm run test:campaign
+      - name: Retain actual ranked workshop geometry
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-ranked-workshop-geometry
+          path: |
+            test-results/*ranked-workshop-*.png
+            test-results/*ranked-workshop-*.json
+          retention-days: 3
+          if-no-files-found: warn
   portrait-courses:
     name: Authored courses (${{ matrix.browser }})
     needs: release-hygiene
@@ -377,6 +387,13 @@ jobs:
             test-results/campaign-roster-${{ matrix.browser }}/*-earned-freeplay.png
             test-results/roster-rollback/${{ matrix.browser }}/*/*-compatible-play.png
             test-results/targeting/*/${{ matrix.browser }}/checks.json
+            test-results/targeting/*/${{ matrix.browser }}/320-*-both-paid-branches.png
+            test-results/targeting/*/${{ matrix.browser }}/568-*-both-paid-branches.png
+            test-results/targeting/*/${{ matrix.browser }}/320-*-ranked-workshop-III-*.png
+            test-results/targeting/*/${{ matrix.browser }}/568-*-ranked-workshop-III-*.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-planning-cost.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-live-cost.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-after-cycle.png
             test-results/ram-trail-warning/*/${{ matrix.browser }}/checks.json
             test-results/ram-trail-warning/*/${{ matrix.browser }}/*.png
             test-results/*ram-trail-failure.png

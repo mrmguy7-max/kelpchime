@@ -81,10 +81,19 @@ export function gatesFor(level){
  }
  return gates
 }
+const registeredMasks=new WeakMap();
 // Bake faces separately so reflected walls cannot cancel each other.
-export function liftPorts(base,gates){
+export function liftPorts(base,gates,registered=false){
  if(!gates.length)return;
  const m=base.getContext('2d').getTransform();
+ let mask,absolute;
+ if(registered){
+   mask=registeredMasks.get(base);
+   if(!mask){mask=raster();registeredMasks.set(base,mask)}
+   if(mask.width!==base.width)mask.width=base.width;
+   if(mask.height!==base.height)mask.height=base.height;
+   absolute=mask.getContext('2d')
+ }
  for(const p of gates){
    const outer=p.returnSide?42:0;
    const left=Math.max(0,Math.floor(m.e+(p.x-p.sx*42-(p.returnSide<0?outer:0))*m.a));
@@ -95,8 +104,18 @@ export function liftPorts(base,gates){
    const face=p.face||raster();
    face.width=w;face.height=h;
    const g=face.getContext('2d');
-   g.setTransform(m.a,0,0,m.d,m.e-left,m.f-top);
-   for(const shape of p.pieces)g.fill(shape);
+   const stencil=absolute||g;
+   if(absolute){
+     // Keep the authored alpha edge on the backing pixel grid. WPE can
+     // cover neighboring pixels when these same curves are rebased to a crop.
+     absolute.resetTransform();absolute.clearRect(left,top,w,h);
+     absolute.setTransform(m)
+   }else g.setTransform(m.a,0,0,m.d,m.e-left,m.f-top);
+   for(const shape of p.pieces)stencil.fill(shape);
+   if(absolute){
+     g.imageSmoothingEnabled=false;
+     g.drawImage(mask,left,top,w,h,0,0,w,h)
+   }
    g.resetTransform();g.globalCompositeOperation='source-in';
    g.drawImage(base,left,top,w,h,0,0,w,h);
    p.face=face;p.left=left;p.top=top

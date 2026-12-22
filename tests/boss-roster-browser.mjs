@@ -59,19 +59,27 @@ function measure(){
  };
  const clear=e=>![...rects(b),...rects(tip)].some(r=>intersects(r,at(e)));
  const bounds=e=>({box:at(e).toJSON(),ink:rects(e).map(r=>r.toJSON()),scroll:e.scrollWidth,client:e.clientWidth});
+ const compact=matchMedia('(orientation:portrait) and (max-width:359px),(orientation:landscape) and (max-width:599px)').matches;
+ const life=at(hud.querySelector('.life')),cash=at(hud.querySelector('.wallet'));
+ const counters=at(hud.querySelector('.assets')),rail=at(hud),glyph=[...rects(b),...rects(tip)];
+ const railPadded=glyph.every(r=>r.top>=rail.top+1&&r.bottom<=rail.bottom-1&&r.right<=at(info).left-1);
+ const split=life.right<=cash.left+1&&Math.abs(life.y+life.height/2-cash.y-cash.height/2)<=1;
+ const retained=rail.height>0&&at(pause).height>=44&&at(info).height>=44&&Math.abs(at(pause).y-at(info).y)<=.25;
+ const compactReadout=!compact||rects(b).length===1&&(tip.hidden||rects(tip).length===1)&&railPadded&&split&&retained;
  const towerVisible=button.width>0&&button.height>0;
  return {
   name:b.textContent,cue:tip.hidden?'':tip.textContent,open:!!at(b).height,
   nameFit:fit(b),tipFit:!tip.hidden&&fit(tip),peek:hud.classList.contains('bossPeek'),
   pauseHit:hit(pause),forecastHit:hit(info),moneyClear:clear(hud.querySelector('.assets')),buttonsClear:clear(pause)&&clear(info),
   linesClear:!rects(b).some(r=>rects(tip).some(t=>intersects(r,t))),
-  cueSize:parseFloat(getComputedStyle(tip).fontSize),
+  cueSize:parseFloat(getComputedStyle(tip).fontSize),compact,compactReadout,railPadded,split,
   closedName:at(forecast.querySelector('.waveName')).height?forecast.querySelector('.waveName').textContent:'',
   count:forecast.querySelector('#count')?.textContent||'',boss:progress?.classList.contains('boss')||false,
   width:innerWidth,new:chip?.innerText||'',tower:title.textContent,
   towerFit:towerVisible&&title.scrollWidth<=title.clientWidth+1&&!!separation&&hit(launch),
   bounds:{hud:at(hud).toJSON(),name:bounds(b),tip:bounds(tip),assets:at(hud.querySelector('.assets')).toJSON(),
-   pause:at(pause).toJSON(),forecast:at(info).toJSON(),tower:button.toJSON(),title:bounds(title),chip:right?.toJSON()}
+   pause:at(pause).toJSON(),forecast:at(info).toJSON(),tower:button.toJSON(),title:bounds(title),chip:right?.toJSON(),
+   life:life.toJSON(),cash:cash.toJSON(),counters:counters.toJSON()}
  };
 }
 async function run(engine,b,id,width,height){
@@ -83,7 +91,10 @@ async function run(engine,b,id,width,height){
   const p=t.p,{state,defeat,name}=captures.get(id);
   await loadWatch(t,state,{speed:1,pauseEdit:false,contrast:width===375});await t.act('go');
   await p.locator('#seabed').waitFor({state:'hidden'});await t.panel('pause').waitFor();
-  const rect=()=>p.locator('#board').boundingBox(),board=await rect();
+  const rect=()=>p.locator('#board').evaluate(c=>{
+   const q=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();
+   return [q.x,q.y,q.width,q.height,m.a,m.d,m.e,m.f]
+  }),board=await rect();
   // The controls are still paused above; wait for actual operation before measuring.
   await t.act('resume');
   await t.button('trayOpen').waitFor();
@@ -99,11 +110,14 @@ async function run(engine,b,id,width,height){
   await p.locator('#hud .bossTell').filter({hasText:phase}).waitFor({timeout:10000});
   const saw=record.phase=await p.evaluate(measure);
   await t.screenshot('open-phase',true);
-  assert(saw.open&&saw.peek&&saw.nameFit&&saw.tipFit&&saw.pauseHit&&saw.forecastHit&&saw.moneyClear&&saw.buttonsClear&&saw.linesClear&&saw.cueSize>=10,JSON.stringify(saw)+' clipped living boss status');
+  assert(saw.open&&saw.peek&&saw.nameFit&&saw.tipFit&&saw.pauseHit&&saw.forecastHit&&saw.moneyClear&&saw.buttonsClear&&saw.linesClear&&saw.cueSize>=10&&saw.compactReadout,JSON.stringify(saw)+' clipped living boss status');
+  assert.deepEqual(saw.bounds.pause,tag.bounds.pause,'boss status shifted the Pause hitbox');
+  assert.equal(saw.bounds.hud.height,tag.bounds.hud.height,'boss status changed the header footprint');
+  assert.deepEqual(await rect(),board,'active phase shifted canvas geometry');
   const now=await sample.textContent();
   await p.waitForFunction(now=>document.querySelector('#hud .bossReadout b')?.textContent!==now,now,{timeout:19000});
   const later=record.health=await p.evaluate(measure);
-  assert(later.open&&later.nameFit&&later.name!==now,JSON.stringify(later)+' stale or obscured health');
+  assert(later.open&&later.nameFit&&later.name!==now&&later.compactReadout,JSON.stringify(later)+' stale or obscured health');
   assert.equal(await t.panel('pause').count(),0);
   await t.act('trayClose');assert.deepEqual(await rect(),board);
   const closed=record.closed=await p.evaluate(measure);

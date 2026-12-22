@@ -44,6 +44,27 @@ async function geometry(el,button=false){
  if(button)assert(v.w>=43.9&&v.h>=43.9,JSON.stringify(v));
  return v
 }
+async function rail(t,expectForecast){
+ return t.p.locator('#hud').evaluate((hud,expectForecast)=>{
+  const heading=hud.querySelector('.heading'),kicker=heading.querySelector('.kicker');
+  const fore=hud.querySelector('.hudForecast'),pause=hud.querySelector('[data-do=pause]');
+  const cash=hud.querySelector('.assets'),rect=e=>e.getBoundingClientRect().toJSON();
+  const box=rect(heading),cross=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+  const button=b=>{
+   const at=rect(b),hit=document.elementFromPoint(at.x+at.width/2,at.y+at.height/2);
+   return {at,accessible:at.width>=44&&at.height>=44&&b.contains(hit)}
+  };
+  const q=document.createRange(),walker=document.createTreeWalker(kicker,NodeFilter.SHOW_TEXT),glyphs=[];
+  for(let n=walker.nextNode();n;n=walker.nextNode())if(n.nodeValue.trim()&&!n.parentElement.closest('.sr')){
+   q.selectNodeContents(n);glyphs.push(...[...q.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>r.toJSON()))
+  }
+  const forecast=button(fore),pauseTarget=button(pause),assets=rect(cash);
+  const sameState=expectForecast?!fore.hidden:fore.hidden;
+  const valid=sameState&&glyphs.length>0&&glyphs.every(r=>r.left>=box.left-1&&r.right<=box.right+1&&r.top>=box.top-1&&r.bottom<=box.bottom+1&&
+   !cross(r,assets)&&!cross(r,pauseTarget.at)&&(!expectForecast||!cross(r,forecast.at)))&&pauseTarget.accessible&&(!expectForecast||forecast.accessible);
+  return {text:kicker.innerText,valid,box,glyphs,assets,forecast,pauseTarget}
+ },expectForecast)
+}
 async function pressureGeometry(t,label){
  try{
   return [await geometry(cov(t)),await geometry(t.button('keepPressure'),true),
@@ -59,6 +80,9 @@ async function pressureGeometry(t,label){
 async function planning(t,size,keelBranch){
  const g=paidLace(14,keelBranch);
  await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:true,autoDelay:0});
+ const board=()=>t.p.locator('#board').boundingBox(),before=await board();
+ const closed=await rail(t,false);
+ assert(closed.valid,'closed dock overlaps HUD: '+JSON.stringify(closed));
  await t.act('site',id(kilnSite));
  const risky=branch(t);
  await risky.scrollIntoViewIfNeeded();
@@ -74,6 +98,11 @@ async function planning(t,size,keelBranch){
  assert.equal(await t.p.locator(':focus').getAttribute('data-do'),'keepPressure');
  const terms=await pressureGeometry(t,'quote-'+size.width+'-keel'+keelBranch);
  await shot(t,'quote-'+size.width+'-keel'+keelBranch);
+ const hud=await rail(t,true);
+ assert.deepEqual(await board(),before,'opening pressure confirmation moved the board');
+ assert.match(hud.text,/Wave 14\s*\/\s*24/i);
+ assert(hud.valid,'actual pressure confirmation overlaps HUD: '+JSON.stringify(hud));
+ await writeFile(resolve(dir,'quote-'+size.width+'-keel'+keelBranch+'-hud.json'),JSON.stringify(hud,null,2)+'\n');
  if(size.width===390)await t.p.keyboard.press('Escape');else await t.act('keepPressure');
  assert.equal(await cov(t).count(),0);
  assert.equal(await t.money(),133);

@@ -83,7 +83,13 @@ try {
    assert(await access.isEnabled(),mode+' actionable rules');
    assert.equal(await alternate.count(),1,mode+' alternate rules control is hidden');
    assert(await alternate.evaluate(b=>{b.focus();return document.activeElement!==b}),mode+' hidden alternate cannot get focus');
-   assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
+   if(await access.evaluate(b=>b.classList.contains('briefForecast'))){
+    assert.match(await access.innerText(),/^Rules\s+[A-C](?:\+[A-C])*$/i,mode+' compact Rules label and gates');
+    assert.match(await access.getAttribute('title'),/^Watch rules · Wave \d+ · /);
+   }else if(await access.evaluate(b=>b.classList.contains('hudForecast'))){
+    assert.match(await access.innerText(),/^Forecast$/i);
+    assert.equal(await access.getAttribute('aria-label'),'Wave forecast and tactical tips');
+   }else assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
    await t.act('forecast');assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),hint);
    await t.act('dismiss');
    assert(await access.evaluate(b=>b===document.activeElement),mode+' rules focus returned');

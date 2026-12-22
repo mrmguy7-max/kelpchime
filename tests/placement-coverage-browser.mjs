@@ -27,13 +27,18 @@ const box=async(node,names)=>node.evaluate((el,label)=>{
    if(/auto|scroll|hidden|clip/.test(c.overflowY)){top=Math.max(top,r.top);bottom=Math.min(bottom,r.bottom)}
   }
   const fits=r.width>1&&r.height>1&&text.length>0&&text.every(x=>x.left>=left-1&&x.right<=right+1&&x.top>=top-1&&x.bottom<=bottom+1);
-  return {fits,w:r.width,h:r.height,top:r.top,bottom:r.bottom, text:part.innerText.trim(),textRows:text.length}
+  const onScreen=r.left>=left-1&&r.right<=right+1&&r.top>=top-1&&r.bottom<=bottom+1;
+  const hit=part.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  return {fits,onScreen,hit,w:r.width,h:r.height,top:r.top,bottom:r.bottom,text:part.innerText.trim(),textRows:text.length}
  }
  return {label,measured:parts.map(measure)}
 },names);
 function check(rect,{button=false}={}){
  assert(rect.measured.every(m=>m.fits),JSON.stringify(rect));
- if(button)assert(rect.measured[0].w>=43.9&&rect.measured[0].h>=43.9,JSON.stringify(rect));
+ if(button){
+  const touch=rect.measured[0];
+  assert(touch.onScreen&&touch.hit&&touch.w>=43.9&&touch.h>=43.9,JSON.stringify(rect));
+ }
  return rect
 }
 const site=i=>'[data-id="'+i+'"]',pick=k=>'[data-type="'+k+'"]';
@@ -106,8 +111,29 @@ async function keel(t,size,branch){
   assert.match(await footer.innerText(),/1 outlet/);
   assert.ok((await footer.innerText()).includes('Gates '+options[0]));
   const upgrade=rank<3?t.button('upgrade','[data-id="'+(rank===0?0:branch)+'"]'):t.button('sell');
-  await upgrade.scrollIntoViewIfNeeded();
-  let price=check(await box(upgrade,'current price or sell action'),{button:true});
+  const shown=rank===1?await t.button('upgrade').all():[upgrade];
+  if(rank===1)assert.equal(shown.length,2);
+  else await upgrade.scrollIntoViewIfNeeded();
+  const name=size.width+'-keel-branch'+branch+'-rank'+(rank+1);
+  const receipts=[];
+  try{
+   for(const b of shown){
+    const found=await box(b,'current price or sell action');
+    receipts.push(found);check(found,{button:true});
+   }
+   if(rank===1){
+    for(const [n,b] of shown.entries()){
+     assert.equal(await b.getAttribute('data-price'),String(gear.keel.price[1]));
+     assert.match(await b.innerText(),new RegExp(gear.keel.branches[n],'i'));
+     assert.equal(await b.locator('small').textContent(),gear.keel.notes[n]);
+    }
+   }
+  }catch(e){
+   await capture(t,name+'-FAILED');
+   await writeFile(resolve(dir,name+'-FAILED.json'),JSON.stringify(receipts,null,2));
+   throw e
+  }
+  const price=receipts[rank===1?branch:0];
   const gate=check(await box(footer,'pinned assignment'));
   const body=t.p.locator('#towerWorkshop .workshopBody');
   assert.equal(await body.count(),1);
