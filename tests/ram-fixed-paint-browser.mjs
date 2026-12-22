@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
-import {paidPlan,ramCases,site} from './ram-fixed-paint-fixture.mjs';
+import {assertNativeRamFrames,paidPlan,ramCases,ramSampleAges,site} from './ram-fixed-paint-fixture.mjs';
 import {loadWatch} from './scenario.mjs';
 import {launch,options,watchPage} from './ui.mjs';
 import {assertWorker,releaseOf} from './release-origin.mjs';
@@ -28,12 +28,12 @@ async function sealed(name,dir,pin){
  return {name,hash:actual,release:await releaseOf(dir),...await serve(0,dir)}
 }
 const sources=[];
-async function inspectBoard(p,spec){
- await p.evaluate(async ({tick,site})=>{
+async function inspectBoard(p,spec,frozenWebKit=false){
+ await p.evaluate(async ({tick,site,limits,frozenWebKit})=>{
   const {Board}=await import('./board.js');
   const {pivot}=await import('./rig.js');
   const {bind,emit,draw}=Board.prototype;
-  const q=window.ramPaintQA={pivot,board:null,event:null,frames:[],paint:[],startedAt:null};
+  const q=window.ramPaintQA={pivot,board:null,event:null,frames:[],snapshots:[],paint:[],draws:0,startedAt:null,frameWindow:frozenWebKit?'effect-lifetime':'eight-ticks'};
   Board.prototype.bind=function(...args){q.board=this;return bind.apply(this,args)};
   Board.prototype.emit=function(e){
    if(e.kind==='sail'){q.startedAt=performance.now();q.event=null;}
@@ -44,21 +44,38 @@ async function inspectBoard(p,spec){
   };
   Board.prototype.draw=function(...args){
    const started=performance.now(),result=draw.apply(this,args),duration=performance.now()-started;
-   if(!q.event||this.game.s.tick>q.event.tick+8)return result;
-   q.paint.push(duration);
-   // Match the real effect by first actual victim and unchanged lane progress.
-   const matching=e=>e.kind==='surge'&&e.index===site
-    &&e.changes?.[0]?.id===q.event.changes[0].id&&e.changes[0].d===q.event.changes[0].d;
-   const fx=this.effects.find(matching),limits=[0,.047,.125];
-   if(fx&&q.frames.length<3&&fx.age>=limits[q.frames.length]){
+   const drawNumber=++q.draws;
+   if(!q.event)return result;
+   const early=this.game.s.tick<=q.event.tick+8;
+   if(early)q.paint.push(duration);
+   if((!early&&!frozenWebKit)||q.frames.length===limits.length)return result;
+   // Only the exact frozen WebKit arm may observe past eight ticks,
+   // and only while the same naturally painted native effect is alive.
+   const hit=q.event.changes[0];
+   const matching=e=>e.kind==='surge'&&e.index===site&&e.changes?.[0]?.id===hit.id&&e.changes[0].d===hit.d;
+   const fx=this.effects.find(matching),prior=q.frames.at(-1);
+   if(fx&&fx.age<fx.ttl&&fx.age>=limits[q.frames.length]&&(!prior||fx.age>prior.age)){
+    // Copy actual pixels atomically after draw. Do not PNG-encode here:
+    // synchronous compression itself can starve the next renderer frame.
+    const snapshot=document.createElement('canvas');
+    snapshot.width=this.canvas.width;snapshot.height=this.canvas.height;
+    snapshot.getContext('2d',{alpha:false}).drawImage(this.canvas,0,0);
     const t=this.ctx.getTransform();
-    q.frames.push({age:fx.age,grade:fx.grade,yaw:fx.pose.yaw,pivot:fx.pose.p,from:fx.from,
+    q.snapshots.push(snapshot);
+    q.frames.push({age:fx.age,ttl:fx.ttl,grade:fx.grade,yaw:fx.pose.yaw,pivot:fx.pose.p,from:fx.from,
      zoom:this.zoom,offsets:[this.dx,this.dy],dpr:this.dpr,motion:this.motion,contrast:this.contrast,
-     atTick:this.game.s.tick,transform:[t.a,t.b,t.c,t.d,t.e,t.f],image:this.canvas.toDataURL('image/png')});
+     atTick:this.game.s.tick,shot:[site,q.event.tick,fx.changes[0].id,fx.changes[0].d],drawNumber,transform:[t.a,t.b,t.c,t.d,t.e,t.f]});
    }
    return result
   };
- },{tick:spec.tick,site})
+ },{tick:spec.tick,site,limits:ramSampleAges,frozenWebKit})
+}
+async function readActualFrames(p){
+ return p.evaluate(()=>{
+  const {board,event,frames,snapshots,paint,frameWindow}=window.ramPaintQA;
+  return {event,frames:frames.map((f,i)=>({...f,image:snapshots[i].toDataURL('image/png')})),
+   paint,frameWindow,captureSize:[board.canvas.width,board.canvas.height],view:board.canvas.getBoundingClientRect().toJSON()}
+ })
 }
 async function bearing(t,angle,source){
  await t.site(site+1);
@@ -113,7 +130,8 @@ async function run(browser,engine,source,spec) {
    assert.match(copy,source.name==='after'?/Outlined swimmers and prioritized health bars/:/persistent health bars/);
    await t.p.screenshot({path:join(output,label+'-settings.png')});await t.act('dismiss')
   }
-  await inspectBoard(t.p,spec);await t.act('go');
+  const frozenWebKit=engine==='webkit'&&source.name==='before'&&source.release==='3390e4c91e4831bd';
+  await inspectBoard(t.p,spec,frozenWebKit);await t.act('go');
   await t.p.locator('#seabed').waitFor({state:'hidden'});
   assert.match(await t.p.locator('#hud h2').innerText(),/Stormwall/);
   assert.match(await t.button('start').innerText(),/wave 30/i);
@@ -129,7 +147,7 @@ async function run(browser,engine,source,spec) {
    // which exact prior/candidate step never reached its capture threshold.
    const detail=await t.p.evaluate(()=>{
     const q=window.ramPaintQA,s=q?.board?.game?.s;
-    return {startedAt:q?.startedAt??null,seenEvent:q?.event??null,frames:q?.frames?.map(({image,...frame})=>frame),
+    return {startedAt:q?.startedAt??null,seenEvent:q?.event??null,frames:q?.frames,frameWindow:q?.frameWindow,
      live:s?{tick:s.tick,wave:s.wave,mode:s.mode}:null,hidden:document.hidden,
      motion:q?.board?.motion??null,contrast:q?.board?.contrast??null,
      kicker:document.querySelector('#hud .kicker')?.innerText??null,
@@ -141,9 +159,8 @@ async function run(browser,engine,source,spec) {
     t.p.screenshot({path:join(output,label+'-capture-failed.png'),animations:'disabled'})]);
    throw error;
   }
-  const q=await t.p.evaluate(()=>{const {event,frames,paint,board}=window.ramPaintQA;
-   return {event,frames,paint,view:board.canvas.getBoundingClientRect().toJSON()}
-  });
+  const q=await readActualFrames(t.p);
+  assertNativeRamFrames(q,frozenWebKit,label);
   const video=t.p.video();
   assert.equal(q.event.tick,spec.tick);assert.equal(q.event.changes.length,spec.hits);
   // Internal 30 Hz time, at the normal 1x playback. Not device FPS proof.
@@ -227,7 +244,8 @@ async function dragBearing(browser,engine,source){
   await p.screenshot({path:join(output,label+'-heading.png')});
   await t.site(site+1);await t.act('start');
   await p.waitForFunction(()=>window.ramPaintQA.frames.length===3,null,{timeout:20000});
-  const q=await p.evaluate(()=>{const {event,frames}=window.ramPaintQA;return {event,frames}});
+  const q=await readActualFrames(p);
+  assertNativeRamFrames(q,false,label);
   const {start,end,changes,tick,elapsed}=q.event;
   const bearing=(Math.atan2(end.y-start.y,end.x-start.x)*180/Math.PI+450)%360;
   assert(Math.abs(bearing-selected)<.01,label+' surge vector follows the untouched drag bearing');
