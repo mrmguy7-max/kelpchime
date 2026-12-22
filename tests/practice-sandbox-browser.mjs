@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {serve} from '../tools/serve.mjs';
+import {revealWorkshop,workshopGlyphs} from './workshop-native.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {installEarnedActivities} from './earned-activities.mjs';
 import {types} from '../docs/catalog.js';
@@ -17,7 +18,8 @@ const shot=(t,name)=>t.p.screenshot({path:resolve(dest,name+'.png'),animations:'
 const ledger=t=>t.p.evaluate(()=>Object.entries(localStorage).sort());
 const phase=t=>t.p.locator('#hud .kicker').innerText();
 async function touchTarget(loc){
- await loc.scrollIntoViewIfNeeded();
+ const reveal=await revealWorkshop(loc);
+ if(reveal)await workshopGlyphs(loc);else await loc.scrollIntoViewIfNeeded();
  const b=await loc.boundingBox();
  const report=await loc.evaluate(node=>{
   const rect=r=>[r.x,r.y,r.width,r.height];

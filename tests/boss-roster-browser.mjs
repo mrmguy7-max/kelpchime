@@ -146,6 +146,53 @@ async function run(engine,b,id,width,height){
   await writeFile('test-results/'+label+'-bounds.json',JSON.stringify(record,null,2));
  }
 }
+// Paid ordinary finale, no boss. The opened workshop puts Forecast in the
+// tight rail: its actual wave/heart/currency glyphs must still be independent.
+async function ordinary(engine,b,width,height){
+ const c=await b.newContext({...options({width,height},true),deviceScaleFactor:2});
+ let t;
+ const id=16,record={engine,id,width,height},label='boss-ordinary-'+engine+'-'+width;
+ try{
+  t=await watchPage(c,server.url,label);await t.offlineReady();await c.setOffline(true);
+  const p=t.p,{state}=currentCheckpoint(id,30,'classic');
+  assert.equal(state.mode,'plan');assert.equal(state.wave,29);
+  const slot=state.towers.findIndex(Boolean);assert(slot>=0);
+  await loadWatch(t,state);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
+  const rect=()=>p.locator('#board').evaluate(c=>{
+   const q=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();
+   return [q.x,q.y,q.width,q.height,m.a,m.d,m.e,m.f]
+  });
+  const board=await rect();await t.screenshot('before-workshop',true);
+  await t.site(slot+1);
+  await p.locator('#towerWorkshop').waitFor();await p.locator('#hud .hudForecast').waitFor();
+  const m=record.open=await p.evaluate(()=>{
+   const hud=document.querySelector('#hud'),range=e=>{
+    const r=document.createRange();r.selectNodeContents(e);
+    return [...r.getClientRects()].filter(q=>q.width>0&&q.height>0);
+   },a=e=>e.getBoundingClientRect(),box=a(hud),k=hud.querySelector('.kicker'),
+      wave=hud.querySelector('.waveOrdinal'),life=hud.querySelector('.life'),cash=hud.querySelector('.wallet'),
+      bounds=[...range(k),...range(hud.querySelector('h2'))];
+   const i=(u,v)=>Math.min(u.right,v.right)-Math.max(u.left,v.left)>1&&Math.min(u.bottom,v.bottom)-Math.max(u.top,v.top)>1;
+   return {title:hud.querySelector('h2').textContent,wave:wave.textContent,life:life.textContent,cash:cash.textContent,
+    noOverlap:[...range(k),...range(hud.querySelector('h2'))].every(q=>q.top>=box.top&&q.bottom<=box.bottom&&!i(q,a(life))&&!i(q,a(cash))),
+    moneyClear:!i(a(life),a(cash)),hold:!hud.querySelector('.bossReadout:not([hidden])'),
+    bounds:{hud:box.toJSON(),text:bounds.map(q=>q.toJSON()),life:a(life).toJSON(),cash:a(cash).toJSON()}};
+  });
+  await t.screenshot('ordinary-workshop',true);
+  assert.equal(m.title,'Stormwall');assert.equal(m.wave,'Wave 30/30');
+  assert.match(m.life,/^\d+$/);assert.match(m.cash,/^\d+$/);
+  assert(m.noOverlap&&m.moneyClear&&m.hold,JSON.stringify(m)+' ordinary Wave and currency must stay readable');
+  assert.deepEqual(await rect(),board,'opening ordinary workshop shifted board geometry');
+  await t.act('cancel');assert.deepEqual(await rect(),board,'closing ordinary workshop shifted board geometry');
+  t.noErrors();console.log(engine,width,'normal Stormwall Wave 30/30, health and money visible while editing; board preserved.');
+ }catch(e){
+  if(t)await t.screenshot('ordinary-failure',true);
+  record.failure=e.message;throw e;
+ }finally{
+  await c.close();await mkdir('test-results',{recursive:true});
+  await writeFile('test-results/'+label+'-bounds.json',JSON.stringify(record,null,2));
+ }
+}
 const failures=[];
 try{
  for(const engine of engines){
@@ -154,6 +201,10 @@ try{
    for(const [w,h] of profiles)if(widths.includes(w))for(const id of ids){
     try{await run(engine,b,id,w,h)}
     catch(error){failures.push({engine,width:w,height:h,id,error:error.message});console.error(engine,w,h,id,error)}
+   }
+   for(const [w,h] of profiles)if(widths.includes(w)&&[320,568].includes(w)){
+    try{await ordinary(engine,b,w,h)}
+    catch(error){failures.push({engine,width:w,height:h,id:'ordinary',error:error.message});console.error(engine,w,h,'ordinary',error)}
    }
   }finally{await b.close()}
  }

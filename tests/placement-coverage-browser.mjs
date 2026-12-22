@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {openWatch,currentCheckpoint,clone} from './scenario.mjs';
 import {serve} from '../tools/serve.mjs';
+import {revealWorkshop,workshopGlyphs,stickyWorkshop} from './workshop-native.mjs';
 import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
 import {gear} from '../docs/catalog.js';
@@ -113,13 +114,13 @@ async function keel(t,size,branch){
   const upgrade=rank<3?t.button('upgrade','[data-id="'+(rank===0?0:branch)+'"]'):t.button('sell');
   const shown=rank===1?await t.button('upgrade').all():[upgrade];
   if(rank===1)assert.equal(shown.length,2);
-  else await upgrade.scrollIntoViewIfNeeded();
   const name=size.width+'-keel-branch'+branch+'-rank'+(rank+1);
   const receipts=[];
   try{
    for(const b of shown){
+    await revealWorkshop(b);
     const found=await box(b,'current price or sell action');
-    receipts.push(found);check(found,{button:true});
+    receipts.push(found);check(found,{button:true});await workshopGlyphs(b);
    }
    if(rank===1){
     for(const [n,b] of shown.entries()){
@@ -141,10 +142,13 @@ async function keel(t,size,branch){
   if(rank<3){
    const amount=Number(await upgrade.getAttribute('data-price')),cash=await t.money();
    assert.equal(amount,gear.keel.price[rank]);
+   await revealWorkshop(upgrade);await workshopGlyphs(upgrade);
    await upgrade.tap();assert.equal(await t.money(),cash-amount)
   }else{
    assert.ok(options[0].includes('A')&&options[0].includes('B')&&options[0].includes('C'),'one shared gate group');
-   await body.evaluate(e=>{e.scrollTop=e.scrollHeight});
+   await stickyWorkshop(t.p);
+   const state=await body.evaluate(e=>[e.scrollHeight,e.clientHeight]);
+   if(state[0]>state[1]+1)await revealWorkshop(body.locator('.max'));
    assert.deepEqual(check(await box(footer,'assignment after body scroll')).measured[0].text,gate.measured[0].text)
   }
   rows.push({rank:rank+1,options,price,gate});

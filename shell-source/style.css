@@ -358,16 +358,18 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #commands{grid-template-rows:44px 175px 50px;gap:11px}
  .kit .hotkey{display:none}
 }
+/* When Forecast occupies a compact rail, keep Wave N/N together but
+   let it wrap away from the heart counter instead of painting over it. */
+@media(orientation:portrait) and (max-width:359px),(orientation:landscape) and (max-height:600px){
+ #hud.bossPeek .kicker{display:block;white-space:normal;line-height:1.05}
+ #hud.bossPeek .waveOrdinal{white-space:nowrap}
+}
 @media(orientation:landscape) and (max-height:600px) {
  #battle,#chart{grid-template-columns:minmax(0,1fr) calc(clamp(250px,43vw,336px) + var(--r))}
  .topbar{padding:calc(7px + var(--t)) calc(9px + var(--r)) 8px 10px;gap:7px}
  #hud .heading{width:auto;flex:1}
  #hud .heading h2{font-size:clamp(14px,2.55vw,18px)}
  #hud .kicker{font-size:9px;letter-spacing:.06em}
- /* When Forecast occupies the compact rail, keep Wave N/N together but
-    let it wrap away from the heart counter instead of painting over it. */
- #hud.bossPeek .kicker{display:block;white-space:normal;line-height:1.05}
- #hud.bossPeek .waveOrdinal{white-space:nowrap}
  .assets{flex-direction:column;order:0;gap:2px;align-items:start;font-size:14px;width:auto}
  .wallet{border:0;padding:0;min-width:40px}
  #dock{padding:5px calc(10px + var(--r)) calc(10px + var(--b)) 10px}

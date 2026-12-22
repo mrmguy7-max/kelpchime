@@ -1,0 +1,78 @@
+name: Kelpchime exact workshop probe
+on:
+  push:
+    branches: [review/workshop-geometry-preview-20261222]
+permissions:
+  contents: read
+jobs:
+  workshop-evidence:
+    name: Workshop geometry (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      KELP_HOSTED_VISUAL_QA: '1'
+      KELP_WORKSHOP_WORKER: '436db184c1e9de60'
+      KELP_WORKSHOP_WORKER_SHA256: 'f0429d8d54c643d482c7548d224df714b3dd98480c48fcb9fb0f6ab372f467b6'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify exact worker, packed product and offline package
+        run: |
+          node --input-type=module -e 'import assert from "node:assert/strict"; import {createHash} from "node:crypto"; import {readFileSync} from "node:fs"; const b=readFileSync("docs/sw.js"); assert.equal(createHash("sha256").update(b).digest("hex"),process.env.KELP_WORKSHOP_WORKER_SHA256); assert.ok(b.toString().includes("const RELEASE=" + JSON.stringify(process.env.KELP_WORKSHOP_WORKER) + ";")); console.log(process.env.KELP_WORKSHOP_WORKER,process.env.KELP_WORKSHOP_WORKER_SHA256);'
+          node tools/pack-runtime.mjs --check
+          node tools/seal.mjs --check
+          node tools/release-guard.cjs --artifact docs
+      - name: Install the exact native browser
+        id: exact_browser
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Use and capture genuine compact paid workshop controls
+        run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}" preview
+      - name: Verify all four live bosses and the normal Wave rail in compact orientations
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
+        env:
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_BOSS_ROSTER_WIDTHS: '320,568'
+        run: node tests/boss-roster-browser.mjs
+      - name: Compare the exact 390px Sunken Kiln case with installed predecessor
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' && matrix.browser == 'chromium' }}
+        env:
+          KELP_VISUAL_MAPS: '19'
+          KELP_VISUAL_SIZES: '390'
+          KELP_VISUAL_RESULTS: test-results/coast-workshop-preview
+          KELP_VISUAL_SETUP_DIAGNOSTICS: '1'
+          KELP_VISUAL_PERF: '1'
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/kelp-3390-visual-baseline"
+          mkdir -p "$baseline"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs | tar -x -C "$baseline"
+          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$baseline/docs/sw.js" | sha256sum --check --status
+          KELP_VISUAL_BASE_DOCS="$baseline/docs" KELP_VISUAL_EXPECT="$KELP_WORKSHOP_WORKER" node tests/coast-visual-browser.mjs chromium atlas
+      - name: Retain proof even if a real workshop case fails
+        if: ${{ !cancelled() && steps.exact_browser.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-exact-workshop-preview-${{ matrix.browser }}
+          path: |
+            test-results/targeting/${{ env.KELP_WORKSHOP_WORKER }}/${{ matrix.browser }}/
+            test-results/*targeting-failure*.png
+            test-results/workshop-preview-${{ matrix.browser }}/
+            test-results/boss-roster-${{ matrix.browser }}-*-open-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-*-closed-after-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png
+            test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
+            test-results/boss-ordinary-${{ matrix.browser }}-*
+            test-results/coast-workshop-preview/${{ matrix.browser }}-atlas/
+          retention-days: 3
+          if-no-files-found: error

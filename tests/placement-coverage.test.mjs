@@ -122,7 +122,8 @@ test('Keel coverage is pre-buy and remains a non-interactive fixed targeting row
   if(grade)assert(g.upgrade(i,0));
   const groups=keelOutlets(g,i,g.s.towers[i]).map(q=>q.lanes.map(k=>'ABC'[k]).join('+'));
   const panel=controls(g,{index:i},{}).panel;
-  const [fixed,trades]=panel.split('<div class="workshopBody targetTrades">');assert(trades);
+  const [trades,fixed]=panel.split('<div class="workshopFooter">');assert(fixed);
+  assert.match(trades,/class="workshopBody placedWorkshop" role="region"/);
   assert.match(fixed,/class="targeting targetRead keelDuty"[\s\S]+data-target-value>1 outlet<\/b>/);
   assert.ok(fixed.includes('Gates '+groups.join(' / ')));assert.doesNotMatch(trades,/keelDuty/);
   assert.doesNotMatch(panel,/data-do="(?:aim|turn|point)"/);

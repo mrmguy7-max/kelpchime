@@ -203,7 +203,7 @@ function placedTarget(g,t,i){
  }
  if(type==='keel'){
   const {count,gates}=outletStatus(g,i,t);
-  return '<div class="targeting targetRead keelDuty">'+targetCopy('Automatic channels',count,gates?'Gates '+gates:'')+summary(t,g,i)+'</div>'
+  return '<div class="targeting targetRead keelDuty"><small>Automatic channels</small><span><b data-target-value>'+count+'</b>'+(gates?' · Gates '+gates:'')+'</span></div>'
  }
  if(type==='kelp'||type==='kiln'){
   const note=placementNotice(g,{i,t,type,legal:true});
@@ -262,10 +262,13 @@ function workshop(g,t,i,sel) {
     rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small${b&&hint?' class="pressureHint"':''}>${b&&hint||k.notes[b]}</small></span>`,cost,cash,'branch',target(b))).join(''):
     rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small${hint?' class="pressureHint"':''}>${hint||(t.type==='loom'?loomMastery(g,t,i,b):k.perks[b])}</small></span>`,cost,cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
-  return `<div class="inspectRow targetTitle"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>Rank ${['I','II','III','IV'][rank(t)-1]}</small></span>
+  const aim=placedTarget(g,t,i),keel=t.type==='keel';
+  return `<div class="workshopBody placedWorkshop" role="region" aria-label="Tower details and upgrades" tabindex="0">
+    <div class="workshopLead"><div class="inspectRow targetTitle"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>Rank ${['I','II','III','IV'][rank(t)-1]}</small></span>
       ${t.type==='loom'?loomSummary(g,t,i):t.type==='keel'?'<span class="stats">'+summary(t,g,i,true)+'</span>':summary(t,g,i)}</div>
-    ${placedTarget(g,t,i)}
-    <div class="workshopBody targetTrades"><div class="upgrades">${upgrade}</div>
+    ${keel?summary(t,g,i):aim}</div>
+    <div class="upgrades">${upgrade}</div></div>
+    <div class="workshopFooter"><div class="workshopHints">${keel?aim:''}<small class="workshopScrollCue" aria-hidden="true" hidden>Scroll for more ↓</small></div>
     <div class="orders tools">
       ${lock?'':`<button data-do="sell" class="minor"${g.side?.sandbox?'':' aria-label="Sell '+refund+' shells"'}>${g.side?.sandbox?'Remove':'Sell '+coin(refund)}</button>`}
       <button data-do="cancel" class="primary">Done</button>
