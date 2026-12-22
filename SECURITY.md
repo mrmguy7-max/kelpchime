@@ -1,9 +1,21 @@
 # Release security
 
-Use a pull request for changes to this public app. Keep the release check and any functional checks green before merging. The **Release hygiene** job logs GitHub's workflow actor, rerun initiator, PR opener and checked revision. Review those fields alongside the PR timeline. The marks identify the account or automation GitHub saw, not necessarily the human at its keyboard. A commit's author name or email alone is not attribution.
+Keep changes on a pull request. Review the proposed files and required checks before merging. A green check applies to its checked revision. The summary identifies GitHub’s event, actor, rerun initiator, PR opener and revisions when available. These fields establish which account or app ran the workflow. They do not establish who was at the keyboard.
 
-The check reads all tracked filenames and supported text files in the checked-out tree, including checked-in website files. It rejects common private filenames and credential indicators without logging the matched value. It does not inspect binary archives, Git history or generated Pages artifacts, find every credential or prevent a direct push. GitHub-native secret scanning and push protection provide an additional layer; confirm their availability in repository settings. Do not bypass a real result: revoke the key and remove the value from anything that will be published.
+Run the same offline guard locally with Python 3.9 or newer and Node.js. The commands below check the checkout, exercise the synthetic regressions and inspect a prepared output respectively.
 
-Run it locally with `node tools/release-guard.cjs`. Keep personal progress backups, private documents and service credentials outside the repository. Treat database permissions, sign-in, checkout and AI writes as separate security reviews if this app ever adds them. Never test these against a live user's data.
+```sh
+node tools/release-guard.cjs
+node tools/release-guard.cjs --self-test
+node tools/release-guard.cjs --artifact /path/to/release
+```
 
-The workflow uses the read-only repository permission and commits pinned to the exact GitHub Action revisions it uses. To update one, verify the upstream release and change the SHA, then rerun CI.
+The default check examines tracked paths and their working copies, plus files in `docs/` even when Git ignores them. The seal command also checks the finished directory. Run with `--artifact` on a clean staging directory, ZIP or Pages tar before distributing it. This mode includes hidden and untracked files and inspects EPUB members without extracting them. A symlink, unreadable input, blocked archive type, invalid ZIP or tar structure, or exceeded scan limit fails the check. Use a fresh checkout for CI and keep local exports outside it.
+
+The check flags common service credentials, private keys, configuration files, personal progress exports and private documents. It treats recognized image, font, audio and video bytes as opaque. It can miss transformed or unfamiliar credentials and cannot infer whether ordinary text should be private. It does not inspect Git history or guarantee that a separate deployment used the same bytes. Verify native push protection separately. Keep server credentials out of the browser build, including environment variables copied into generated output.
+
+CI reports only categories and counts for findings. Locally, `--local-ids` prints the first 12 hexadecimal characters of the SHA-256 of each affected relative path, using UTF-8 and forward slashes. An archive gets one ID. Compare a candidate privately with `python3 -c 'import hashlib, getpass; print(hashlib.sha256(getpass.getpass("Relative path: ").encode()).hexdigest()[:12])'` in a trusted terminal. The local ID option is disabled on GitHub Actions and in CI. Avoid copying names, file contents or raw logs into reports.
+
+If a real secret was published, contact the owner privately, revoke or rotate it promptly, remove it from every distribution and review cached copies and history. Do not post an example in a public issue. For a private document, restrict access and coordinate removal with the owner.
+
+GitHub Actions uses read-only repository access, disables persisted checkout credentials and pins external actions by commit. Verify each upstream revision before updating it.
