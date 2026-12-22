@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
-import {presets,makePracticeGame,practiceBook} from '../docs/practice.js';
+import {presets,makePracticeGame,practiceBook,practiceMenu} from '../docs/practice.js';
 
 test('the Classic campaign drill is byte-for-byte the canonical Lace Reef wave, including payouts',()=>{
   const events=[[],[]],p=presets[0],practice=makePracticeGame(p,e=>events[0].push(e)),campaign=new Game(8,e=>events[1].push(e),'classic');
@@ -70,4 +70,11 @@ test('same posts and budget can surface a real branch trade-off across presets',
     return g.s.kills;
   };
   assert.deepEqual(presets.slice(1).map(p=>[stops(p,0),stops(p,1)]),[[11,15],[66,50]]);
+});
+
+test('practice identifies the standard roster without implying Keel can be built',()=>{
+  const game=makePracticeGame(presets[0]);
+  assert.equal(game.level.open.length,15);
+  assert.ok(!game.level.open.includes('keel'));
+  assert.match(practiceMenu(),/15 standard towers/);
 });

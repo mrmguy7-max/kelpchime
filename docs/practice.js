@@ -1,7 +1,7 @@
 import {trophyTrial} from './trophy-challenge.private.js';
 import {levels} from './levels.js';
 import {Game} from './game.js';
-import {coin,icon} from './icons.js';
+import {icon,statusAmount} from './icons.js';
 import {minor,topOfSheet} from './panels.js';
 
 const reef=levels[8];
@@ -80,12 +80,12 @@ const exit=()=>minor('home','home','Return to campaign');
 const startPractice=()=>minor('exercises','left','Practice menu');
 export function practiceMenu(){
   return topOfSheet('Practice','Lace Reef · Classic')+`<section class="inset stack drills">
-    <p>Try one wave with all 15 towers. Experiments give you extra shells. No saves, stars or campaign progress.</p>
+    <p>Try the 15 standard towers. Experiments give you extra shells. No saves, stars or campaign progress.</p>
     ${presets.map(tile).join('')}${minor('dismiss','left','Return to campaign')}</section>`
 }
 export function rescueBrief(){
   return topOfSheet('Rescue Watch','Breakwater Mouth · Surge')+`<section class="inset stack drills">
-    <div class="statusline"><b>${icon('heart')} 3 hearts</b>${coin(130)}<b>2 waves</b></div>
+    <div class="statusline"><b>${icon('heart')} 3 hearts</b>${statusAmount('shell',130,'shells')}<b>2 waves</b></div>
     <p>Save both bell towers through waves 5 and 6. Take your time. Each wave starts on your tap.</p>
     <div class="dispatch"><strong>East · Gate B is exposed</strong>
     <p>Three Flicks slipped past. Guard the short, marked channel against a tight school, then a Flick rush.</p></div>
@@ -95,7 +95,7 @@ export function rescueBrief(){
 }
 export function sidePause(g){
   return topOfSheet('Paused',g.side.label+' · '+g.rules.name)+`<section class="inset stack">
-    <div class="statusline"><span>Wave ${g.s.wave+1}</span><span>${icon('heart')} ${g.s.life}</span>${coin(g.s.money)}</div>
+    <div class="statusline"><span>Wave ${g.s.wave+1}</span>${statusAmount('heart',g.s.life,'hearts')}${statusAmount('shell',g.s.money,'shells')}</div>
     ${action('resume','Resume')}
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
     ${minor('reset','restart',g.side.reward?'Reset watch':g.gates?'Reset rescue':'Reset practice')}
@@ -112,7 +112,7 @@ export function sideReport(g){
   const lines=fail?'No clear pay. Reset to try a new defense.':
     'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award;
   return topOfSheet(title,label+' · Wave '+wave,next?'dismiss':null)+`<section class="inset stack drills">
-    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span><span>${icon('heart')} ${s.life}</span>${coin(s.money)}</div>
+    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span>${statusAmount('heart',s.life,'hearts')}${statusAmount('shell',s.money,'shells')}</div>
     ${gates?'<div class="dispatch"><strong>This wave</strong>'+gates+'</div>':''}
     <p>${lines}</p>
     ${next?'<p>Next, Jellypods split in the west. Flicks rush the short eastern lane.</p>'+action('dismiss','Plan wave 6'):

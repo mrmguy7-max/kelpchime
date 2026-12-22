@@ -15,7 +15,7 @@ const waitReport=async(t,id='result')=>{
   return sheet.innerText()
 };
 async function rescue(t,rebuild){
-  await t.act('rescue');
+  await t.act('activities');await t.act('rescue');
   assert.match(await t.panel('rescue').innerText(),/Gate B is exposed/);
   await t.act('takeWatch');await settled(t);
   await fits(t,'rescue');await t.screenshot('opening');
@@ -30,6 +30,8 @@ async function rescue(t,rebuild){
     const loss=await waitReport(t);
     assert.match(loss,/No clear pay/);assert.match(loss,/East.*3 escaped/);
     assert.equal(await t.life(),0);assert.equal(await t.money(),152);
+    assert.equal(await t.panel('result').getByRole('img',{name:'0 hearts'}).count(),1);
+    assert.equal(await t.panel('result').getByRole('img',{name:'152 shells'}).count(),1);
     await t.screenshot('loss');
     await t.act('reset');await settled(t);await initial();
     await hit(t,19,9);await t.act('pick','[data-type="arc"]');await t.act('build');
@@ -60,7 +62,7 @@ async function rescue(t,rebuild){
   await t.act('home');await t.ready();
 }
 async function practice(t){
-  await t.act('practice');await t.screenshot('drills');
+  await t.act('activities');await t.act('practice');await t.screenshot('drills');
   await t.act('drill','[data-key="armor"]');await settled(t);
   assert.equal(await t.money(),5000);await t.speed(3);
   await t.issue(['build',4,'dart']);
@@ -105,16 +107,18 @@ async function run(size){
         await p.keyboard.press('p');await t.panel('pause').waitFor();
         await t.button('home').press('Enter');await t.ready()
       };
+      await t.button('activities').press('Enter');
       await t.button('practice').focus();await p.keyboard.press('Enter');
       await t.panel('practice').waitFor();await p.keyboard.press('Escape');
       await t.panel('practice').waitFor({state:'hidden'});
       assert(await t.button('practice').evaluate(el=>el===document.activeElement));
       await t.button('practice').press('Enter');await t.button('drill','[data-key="opening"]').press('Enter');
       await settled(t);await escapePause();
+      await t.button('activities').press('Enter');
       await t.button('rescue').focus();await p.keyboard.press('Enter');
       await t.button('takeWatch').press('Enter');await settled(t);
       await escapePause();
-      assert(await t.button('rescue').evaluate(el=>el===document.activeElement));
+      assert(await t.button('activities').evaluate(el=>el===document.activeElement));
       await t.button('go').press('Enter');await settled(t);await escapePause();
     }else{
       if(size===phone){
@@ -138,7 +142,7 @@ async function run(size){
       if(size===compact)await practice(t);
       assert.deepEqual(await p.evaluate(()=>window.writes),[]);
       assert.deepEqual(await snapshot(p),before);
-      await t.act('practice');await accessibility(t,'practice');
+      await t.act('activities');await t.act('practice');await accessibility(t,'practice');
       await t.act('drill','[data-key="opening"]');await settled(t);
       await p.reload();await t.ready();await t.offlineReady();
       assert.deepEqual(await snapshot(p),before);
@@ -157,7 +161,7 @@ async function practiceClose(size){
   const c=await contextFor(browser,size,true);
   try{
     const t=await watchPage(c,url,'practice-close-'+size.width),p=t.p;
-    await t.act('practice');
+    await t.act('activities');await t.act('practice');
     const sheet=t.panel('practice'),close=sheet.getByRole('button',{name:'Close',exact:true});
     await close.waitFor();
     await sheet.evaluate(e=>Promise.all(e.getAnimations().map(a=>a.finished)));
@@ -175,6 +179,8 @@ async function practiceClose(size){
     await t.screenshot('reverse-tab');
     await p.mouse.click(x,y);
     await sheet.waitFor({state:'hidden'});
+    await t.panel('activities').waitFor();
+    assert(await t.button('practice').evaluate(el=>el===document.activeElement));
     const screen=await p.locator('.screen:not([hidden])').getAttribute('id');
     console.log(t.label,'Close exposed',target,'click reached',screen);
     assert.equal(screen,'home','clicking Close launched an exercise');

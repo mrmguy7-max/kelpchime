@@ -48,16 +48,19 @@ try{
   await t.p.reload();await t.ready();await t.offlineReady();
   // The already installed browser can choose either course even offline.
   await ctx.setOffline(true);
-  assert.match(await t.p.locator('#utility').innerText(),/Surge · Original/);
+  assert.match(await t.p.locator('#utility').innerText(),/Surge · Original/i);
   await chart(t);
   assert.match(await t.p.locator('#destination .trip').textContent(),/12 waves/);
+  assert.match(await t.p.locator('#chartHead').innerText(),/Surge · Original/i);
   await t.act('free','[data-id="7"]');await t.panel('pause').waitFor();
   assert.match(await t.panel('pause').innerText(),/Wave 1 of 6 · Freeplay/);
   assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
   await t.act('home');await t.act('difficulty');
+  assert.equal(await t.p.locator('#sheet [data-do=selectMode][aria-pressed=true]:visible').count(),1);
   await t.act('selectMode','[data-key="surge"]:not([data-revision])');
   await chart(t);
   assert.match(await t.p.locator('#destination .trip').textContent(),/18 waves/);
+  assert.match(await t.p.locator('#chartHead').innerText(),/Surge · Expanded/i);
   await t.act('sail');
   await t.p.locator('#seabed').waitFor({state:'hidden'});
   await t.act('start');

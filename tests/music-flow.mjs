@@ -66,6 +66,8 @@ async function run(name){
      assert.ok(Math.abs((a.offset+m.stops[n-2]-a.at)-b.offset)<.05,stage+' lost playback position')
    };
    const volume=async (k,key)=>{
+     const closed=p.locator('.volumes:not([open]) summary');
+     if(await closed.count())await closed.click();
      const node=p.locator('[data-volume="'+k+'Volume"]');
      await node.focus();await node.press(key)
    };

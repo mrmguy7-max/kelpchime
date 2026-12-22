@@ -28,10 +28,10 @@ async function switches(t){
    assert.match(await b.innerText(),value?/\bOn\b/i:/\bOff\b/i);
    assert.equal((await t.log()).prefs[k],value)
  };
- await fits(t,'home');await check('pauseEdit',true);await check('autoNext',false);
+ await fits(t,'home');await t.act('settings');await check('pauseEdit',true);await check('autoNext',false);
  await t.pace('delay');await check('autoNext',true);assert.equal(await focus(p),'autoNext');
  await toggle(t,'pauseEdit');await check('pauseEdit',false);assert.equal(await focus(p),'pauseEdit');
- await p.reload();await t.ready();await t.offlineReady();await check('autoNext',true);await check('pauseEdit',false);
+ await p.reload();await t.ready();await t.offlineReady();await t.act('settings');await check('autoNext',true);await check('pauseEdit',false);await t.act('dismiss');
  await t.act('go');await t.button('start').waitFor();
  const pos=await t.button('start').boundingBox(),switchPos=await t.autoChoice().boundingBox();
  assert.ok(pos.x>=switchPos.x+switchPos.width&&Math.abs(pos.y-switchPos.y)<3,'switch next to Start wave');

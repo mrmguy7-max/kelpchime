@@ -1,7 +1,7 @@
 import {levels,levelFor} from './levels.js';
 import {normalScore} from './scores.js';
 import {newBosses} from './bosses.js';
-import {gear,beasts,regions,difficulties} from './catalog.js';
+import {gear,beasts,regions} from './catalog.js';
 import {Game,rank,aims,titleOf,invested} from './game.js';
 import {WaveClock,NextWave,sailing,editing,quote,confirm} from './clock.js';
 import {raster,resetRasters} from './ink.js';
@@ -18,7 +18,7 @@ import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} fro
 import {hud,controls,situation,quickUpdate} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
 import {keelBuy} from './keel.js';
-import {control,minor,soundControl,paceControls,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,report} from './panels.js';
+import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report} from './panels.js';
 
 const $=id=>document.getElementById(id);
 const campaign=openBook(),audio=new Sound(campaign.prefs);
@@ -33,7 +33,7 @@ const sheet=$('sheet');
 let screen='home',game=null,selected=book.current,sel={},chapter=0;
 let painting='',galleryTop=0;
 let picker,acknowledged=false,lastCash=-1;
-let stack=[],lastDraw=0,lastSave=0,bannerTimer,noticeTimer;
+let stack=[],returnScroll=0,returnVolumes=false,lastDraw=0,lastSave=0,bannerTimer,noticeTimer;
 function reprice(){
  if(!game||!sel.sell)return;
  const now=quote(game,sel.index);
@@ -162,14 +162,11 @@ function applyPrefs() {
 function homeButtons() {
   const id=book.current,l=levels[id],run=book.runs.get(id);
   const text=run?(run.mode==='won'?'Save victory':run.mode==='lost'?'Try again':'Resume game'):book.completed?'Replay finale':id?'Continue':'Set sail';
-  const mode=difficulties[book.difficulty].name;
-  set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${mode}${book.revision===1&&book.difficulty!=='classic'?' · Original':''}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
+  set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${courseName(book)}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
   set('menu',`<button data-do="go" class="primary go">${icon('play')}<span>${text}<small>${number(l.ordinal)} · ${l.name}${run?' · Wave '+(run.wave+1):''}</small></span></button>
     <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/${levels.length*3}</span></button>
-    ${paceControls(prefs)}<div class="training">
-    <button class="minor" data-do="practice" aria-haspopup="dialog">Practice</button>
-    <button class="minor" data-do="rescue" aria-haspopup="dialog">Rescue Watch</button></div>`);
-  set('extras',minor('guide','book','Field guide')+minor('install','install',window.harbor.status().installed?'Offline play':'Install'));
+`);
+  set('extras','<button class="minor" data-do="activities" aria-haspopup="dialog">'+icon('flag')+'Activities</button><span class="trophy-nav"></span>'+minor('guide','book','Field guide'));
 }
 function switchScreen(name,replaced=false) {
   const returnTo=game?.s.id;
@@ -224,7 +221,7 @@ function showTrip(id) {
   const seaButtons=chapters.map((a,i)=>'<button type="button" data-do="sea" data-id="'+i+'" aria-pressed="'+(l.chapter===i)+'" aria-label="'+a.name+', '+(i+1)+' of '+chapters.length+', '+a.ids.filter(k=>book.stars[k]).length+' of '+a.ids.length+' cleared">'+a.name+'</button>').join('');
   $('chart').dataset.sea=sea.key;
   set('chartHead',`${control('home','left','Main menu')}
-    <div class="chartName"><span class="kicker">${difficulties[book.difficulty].name} · Chapter ${l.chapter+1} / ${chapters.length}</span>
+    <div class="chartName"><span class="kicker">${courseName(book)} · Chapter ${l.chapter+1} / ${chapters.length}</span>
     <h2>${l.scene.title}</h2></div>
     <span class="chartScore" aria-label="${book.total} of ${levels.length*3} campaign stars">${icon('star')}${book.total}/${levels.length*3}</span>
     <nav class="seas" aria-label="Campaign chapters">${seaButtons}</nav>`);
@@ -467,6 +464,15 @@ function dismiss() {
     const host=sheet.open?sheet:$(screen);
     host.querySelector('button[data-do="settings"]')?.focus({preventScroll:true});
   }
+  if(['practice','rescue'].includes(closed))
+    (sheet.open?sheet.querySelector('[data-do='+closed+']'):$('extras').querySelector('[data-do=activities]'))?.focus({preventScroll:true});
+  if(closed==='guide'||closed==='install'){
+    if(sheet.open){
+      if(closed==='install'&&returnVolumes)sheet.querySelector('.volumes').open=true;
+      sheet.scrollTop=returnScroll;
+    }
+    (sheet.open?sheet:$(screen)).querySelector('[data-do='+closed+']')?.focus({preventScroll:true});
+  }
   if(closed==='painting'){
     sheet.scrollTop=galleryTop;
     sheet.querySelector('button.plate[data-type="'+painting+'"]')?.focus({preventScroll:true});
@@ -476,6 +482,9 @@ function dismiss() {
 function openPanel(key) {
   stopNext();
   if(game)game.paused=true;
+  if(sheet.open&&(key==='guide'||key==='install')){
+    returnScroll=sheet.scrollTop;returnVolumes=!!sheet.querySelector('.volumes[open]');
+  }
   clock.suspend();stack.push(key);
   panelBody();
   if(!sheet.open){
@@ -489,8 +498,10 @@ function panelBody(keepScroll=false) {
   const scroll=sheet.scrollTop;
   const p=stack.at(-1);
   if(!p)return;
+  const volumes=keepScroll&&sheet.querySelector('.volumes')?.open;
   const before=sheet.contains(document.activeElement)?document.activeElement.dataset:{};
   const html={
+    activities:activitiesView,
     practice:practiceMenu,
     rescue:rescueBrief,
     intermission:()=>sideReport(game),
@@ -510,6 +521,7 @@ function panelBody(keepScroll=false) {
       <button class="primary" data-do="dismiss">${icon('add')}Build first</button>${minor('launch','play','Start anyway')}</section>`
   };
   sheet.dataset.panel=p;sheet.innerHTML=html[p]();
+  if(volumes)sheet.querySelector('.volumes').open=true;
   decorate(sheet);
   const match=matchingControl(sheet,before);
   const focus=(keepScroll&&match)||sheet.querySelector('.report .primary,button');
@@ -529,7 +541,7 @@ function handle(key,data) {
   if(!prefs.muted)audio.wake();
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
-    case 'practice':case 'rescue':if(screen==='home')openPanel(key);break;
+    case 'activities':case 'practice':case 'rescue':if(screen==='home')openPanel(key);break;
     case 'drill':if(stack.at(-1)==='practice')enterExercise(data.key);break;
     case 'takeWatch':if(stack.at(-1)==='rescue')enterExercise('rescue');break;
     case 'reset':if(game?.side)enterExercise(game.side.key);break;
@@ -539,14 +551,14 @@ function handle(key,data) {
       const back=game?.side&&!rewardExit&&(game.gates?'rescue':'practice');
       switchScreen('home');
       if(rewardExit)queueMicrotask(()=>document.querySelector('[data-trophy-open=home]')?.focus({preventScroll:true}));
-      if(back)$('menu').querySelector('[data-do="'+back+'"]').focus({preventScroll:true});
+      if(back)$('extras').querySelector('[data-do=activities]')?.focus({preventScroll:true});
       break
     }
     case 'difficulty':if(screen==='home'&&!game)openPanel('difficulty');break;
     case 'selectMode':
       if(screen==='home'&&!game&&book.select(data.key,true,data.revision==='1'?1:normalScore(data.key))) {
         closePanels();homeButtons();
-        const label=difficulties[book.difficulty].name+' · '+book.total+' stars';
+        const label=courseName(book)+' · '+book.total+' stars';
         announce(label);
         $('utility').querySelector('.mode').focus({preventScroll:true});
       }

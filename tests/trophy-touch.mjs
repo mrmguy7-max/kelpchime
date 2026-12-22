@@ -7,8 +7,8 @@ import {KEY} from '../docs/storage.js';
 const local=await serve(0);
 const browser=await launch();
 const action={
- practice:['[data-do="practice"]','#sheet[open][data-panel="practice"]'],
- rescue:['[data-do="rescue"]','#sheet[open][data-panel="rescue"]'],
+ activities:['[data-do="activities"]','#sheet[open][data-panel="activities"]'],
+ guide:['[data-do="guide"]','#sheet[open][data-panel="guide"]'],
  trophies:['[data-trophy-open="home"]','#trophy-stage[open]'],
 };
 const results='test-results';
@@ -39,6 +39,20 @@ try {
      await p.locator(target).waitFor({state:'hidden'});
     }
    }
+   await p.locator('#home [data-do="settings"]').tap();
+   const settings=p.locator('#sheet[data-panel="settings"]');
+   const levels=settings.locator('.volumes');
+   assert.equal(await levels.locator('input').first().isVisible(),false);
+   await levels.locator('summary').tap();
+   await settings.getByRole('switch',{name:'Music',exact:true}).tap();
+   assert.equal(await levels.locator('input').first().isVisible(),true);
+   const offline=settings.getByRole('button',{name:'Install & offline play'});
+   await offline.tap();
+   await p.keyboard.press('Escape');
+   await settings.waitFor();
+   assert.equal(await levels.locator('input').first().isVisible(),true);
+   assert(await offline.evaluate(node=>node===document.activeElement));
+   await p.keyboard.press('Escape');
    await p.locator('#home [data-do="chart"]').tap();
    await accessibility({p,label},'Sea chart WCAG');
    await p.getByRole('button',{name:/^Trophies/}).tap();

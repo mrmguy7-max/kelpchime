@@ -121,10 +121,13 @@ export class Player {
     return this.p.locator('#sheet[open] select[data-key="autoNext"], body:not(:has(#sheet[open])) .screen:not([hidden]) select[data-key="autoNext"]')
   }
   async pace(value){
+    const home=await this.p.locator('#home:not([hidden])').count()&&!await this.p.locator('#sheet[open]').count()&&!await this.autoChoice().count();
+    if(home)await this.act('settings');
     const choice=this.autoChoice();
     if(this.touch)await choice.tap();else await choice.focus();
     await choice.selectOption(value);
     assert.equal(await this.autoChoice().inputValue(),value);
+    if(home)await this.act('dismiss');
     this.noErrors()
   }
   async speed(n) {
