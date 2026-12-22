@@ -12,7 +12,7 @@ import {trial} from './plans.mjs';
 import {KEEL_WAVE} from '../docs/keel.js';
 import {trackFor} from '../docs/map-layout.js';
 
-const {server,url}=await serve(),browser=await launch();
+const {server,url}=await serve(),browser=await launch(process.env.KELP_ENGINE||'chromium');
 const seen='kelpchime.drawer.keel',id=3;
 const keyFor=s=>runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout);
 const raw=(t,k)=>t.p.evaluate(key=>localStorage.getItem(key),k);
@@ -116,11 +116,24 @@ async function freeAndSide(){
   // Closing/reopening without ever choosing Keel leaves the discrete badge.
   await t.act('trayClose');await badge(t).waitFor();
   await t.act('pause');await t.act('home');
-  await t.p.evaluate(k=>{const v=JSON.parse(localStorage.getItem(k));v.charts.classic.stars.fill(1);localStorage.setItem(k,JSON.stringify(v))},KEY);
-  await t.act('activities');await t.act('practice');await t.act('drill','[data-key="armor"]');await ready(t);
+  // The focused side fixture supplies the recognized Classic credits, not
+  // a sold or cleared ranking in the old compatibility shelf.
+  await t.p.evaluate(({key,revision})=>{
+   const v=JSON.parse(localStorage.getItem(key)),active=v.charts.classic.coastScore;
+   if(v.scoreRevision!==revision||!Array.isArray(active?.stars)||active.stars.length!==24)throw Error('Expected current Classic star vector');
+   active.stars=Array.from(active.stars,n=>Math.max(n||0,1));
+   localStorage.setItem(key,JSON.stringify(v));
+  },{key:KEY,revision});
+  // Reopen the profile so the application reads the changed fixture credit.
+  await t.p.reload({waitUntil:'domcontentloaded'});await t.ready();await t.offlineReady();
+  const saved=await raw(t,KEY),free=await raw(t,keyFor(encore.s));assert(free);
+  await t.act('activities');
+  assert.equal(await t.button('practice').isDisabled(),false);
+  await t.act('practice');await t.act('drill','[data-key="armor"]');await ready(t);
   assert.match(await t.button('start').innerText(),/wave 12/i);
   assert.equal(await badge(t).count(),0);await open(t);
   assert.equal(await card(t).count(),0);
+  assert.equal(await raw(t,KEY),saved);assert.equal(await raw(t,keyFor(encore.s)),free);
   t.noErrors();console.log('Genuine Freeplay W1 shows the marker immediately; side Practice W12 does not disclose Keel at all.')
  }finally{await c.close()}
 }
