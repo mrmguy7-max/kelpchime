@@ -18,7 +18,7 @@ class Drill extends Game {
 }
 export function makePracticeGame(preset,emit){
   if(!presets.includes(preset))throw new RangeError('Unknown practice preset');
-  const g=new Drill(reef.id,emit,'classic');
+  const g=new Drill(reef.id,emit,'classic',{layout:null});
   g.side=preset;
   g.s.wave=preset.wave-1;g.s.money=preset.bank;
   return g;
@@ -42,7 +42,7 @@ class Rescue extends Game {
 export function rescueWatch(emit=()=>{}){
   // An authored reserve buys two western towers. Play the real preceding
   // wave silently so their age, refund rights and post-wave state are exact.
-  const g=new Rescue(19,undefined,'surge');
+  const g=new Rescue(19,undefined,'surge',{layout:null});
   g.s.money=476;g.s.wave=3;
   g.build(0,'lens');g.upgrade(0,0);
   g.build(2,'bomb');g.upgrade(2,0);g.upgrade(2,0);
@@ -97,6 +97,7 @@ export function sidePause(g){
   return topOfSheet('Paused',g.side.label+' · '+g.rules.name)+`<section class="inset stack">
     <div class="statusline"><span>Wave ${g.s.wave+1}</span>${statusAmount('heart',g.s.life,'hearts')}${statusAmount('shell',g.s.money,'shells')}</div>
     ${action('resume','Resume')}
+    ${minor('forecast','wave','Watch rules and wave forecast')}
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
     ${minor('reset','restart',g.side.reward?'Reset watch':g.gates?'Reset rescue':'Reset practice')}
     <small class="note">Leaving ends this attempt. No campaign progress is affected.</small>

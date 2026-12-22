@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {levels as registry,freeWaves} from '../docs/levels.js';
+import {freeWaves} from '../docs/levels.js';
+import {levels as registry,Game,orders,trial,plan,run,checkpoint} from './stock-geometry.mjs';
 // The original line-up has its own exact geometry and balance controls.
 // tests/passages.test.mjs covers the complete chart and every addition.
 const levels=registry.filter(l=>l.id<18);
 import {beasts,types,difficulties} from '../docs/catalog.js';
-import {Game,rank} from '../docs/game.js';
-import {orders,campaigns,trial} from './plans.mjs';
-import {plan,run} from '../tools/bench.mjs';
-import {clone,sail,spend,checkpoint} from './scenario.mjs';
+import {rank} from '../docs/game.js';
+import {campaigns} from './plans.mjs';
+import {clone,sail,spend} from './scenario.mjs';
 
 test('opening, surface, Reef and the provisional deep have authored routes and a bounded seedable encore',()=>{
  assert.equal(levels.length,18);

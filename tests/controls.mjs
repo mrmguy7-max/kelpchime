@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {levels} from '../docs/levels.js';
+import {runKey} from '../docs/storage.js';
 import {WIDTH,HEIGHT} from '../docs/routes.js';
 
 const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -177,10 +178,13 @@ export async function background(t) {
   await p.waitForTimeout(350);
   // Browser headless tabs may all remain 'visible'. Perform a real away/back
   // navigation and observe the application's pagehide handler, never fake hidden.
-  await p.evaluate(()=>window.addEventListener('pagehide',()=>{
-    const saved=JSON.parse(localStorage.getItem('kelpchime.v3.classic.watch.0')).state;
+  const current=await t.state();
+  assert.equal(current.id,0);
+  const key=runKey(current.id,current.difficulty,current.free,current.scoreRevision,current.layout);
+  await p.evaluate(key=>window.addEventListener('pagehide',()=>{
+    const saved=JSON.parse(localStorage.getItem(key)).state;
     sessionStorage.setItem('qa.leave',JSON.stringify({tick:saved.tick,paused:document.querySelector('dialog').open}));
-  },{once:true}));
+  },{once:true}),key);
   await p.goto('about:blank');
   await p.waitForTimeout(950);
   await p.goBack();

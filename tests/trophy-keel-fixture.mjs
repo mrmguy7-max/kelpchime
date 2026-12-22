@@ -4,9 +4,9 @@ import {resolve,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {KEY,LogBook,runKey} from '../docs/storage.js';
 import {levels} from '../docs/levels.js';
-import {Game} from '../docs/game.js';
+import {StockGame as Game} from './stock-save-fixture.mjs';
 import {oldKeelKey} from '../docs/keel-custody.js';
-import {orders,trial} from './plans.mjs';
+import {stockOrders as orders,stockTrial as trial} from './stock-save-fixture.mjs';
 import {memory} from './score-keel-fixture.mjs';
 
 export const exactTrophyWorker='af8d9599b5d22ee8';

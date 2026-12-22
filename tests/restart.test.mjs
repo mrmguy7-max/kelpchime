@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LogBook,KEY,PREVIOUS,runKey} from '../docs/storage.js';
-import {Game} from '../docs/game.js';
-import {trial} from './plans.mjs';
+import {StockGame as Game} from './stock-save-fixture.mjs';
+import {stockTrial as trial} from './stock-save-fixture.mjs';
 class Disk {
   rows=new Map([[PREVIOUS,'{"prefs":{"music":false}}'],['neighbor','preserve']]);
   blocked=null;silent=false;

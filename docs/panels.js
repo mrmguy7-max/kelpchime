@@ -1,6 +1,7 @@
 import {guideURL} from './artwork.js';
 import {gear,beasts,regions,difficulties,saleRule,HZ} from './catalog.js';
 import {levels} from './levels.js';
+import {hasLayout,courseButton} from './map-layout.js';
 import {newBosses} from './bosses.js';
 import {normalScore} from './scores.js';
 import {following,finaleId} from './navigation.js';
@@ -102,7 +103,7 @@ export function pauseView(game,book) {
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
     <div class="twocol">${minor('chart','chart','Sea chart')}${minor('home','home','Main menu')}</div>
     ${minor('restart','restart',s.free?'Restart Freeplay':'Restart island')}
-    <small class="note">${book.watchSaved(game)?'This game is saved on your device.':book.conflict(l.id,s.free)?'Another tab changed this game. Reload to continue from its last save.':'Latest changes are in this session only. Resume and pause again to retry.'}</small>
+    <small class="note">${book.watchSaved(game)?'This game is saved on your device.':book.conflict(l.id,s.free,s.layout??null)?'Another tab changed this game. Reload to continue from its last save.':'Latest changes are in this session only. Resume and pause again to retry.'}</small>
     </section>`;
 }
 export function forecastView(g) {
@@ -113,7 +114,12 @@ export function forecastView(g) {
     counts[kind]??=Array(l.routes.length).fill(0);counts[kind][lane]++;
   }
   const interest=g.interest(g.s.checkpoint?.money??g.s.money);
+  const rules=g.side?(g.side.hint||(g.gates?n===4?
+    'Guard the short east channel at Gate B. You have three hearts and two waves.':
+    'A Flick rush comes from the east. Jellypods swim in from the west.':
+    'This practice watch does not change campaign progress.')):'';
   return topOfSheet(w.name,g.rules.name+' · Wave '+(n+1)+(g.side?' · '+g.side.label:' of '+l.waves.length))+`<section class="inset">
+    ${rules?`<p class="tip" data-watch-rules><strong>Watch rules.</strong> ${rules}</p>`:''}
     <p class="tip">${w.cue||l.tip}</p>${w.cue&&w.cue!==l.tip?'<p>'+l.tip+'</p>':''}
     ${l.waves[n+1]&&(!g.side||g.gates&&n===4)?`<details class="scout"><summary>Scout wave ${n+2} · ${l.waves[n+1].name}</summary>
       <p>${l.waves[n+1].cue}</p>
@@ -239,12 +245,12 @@ export function report(g,book,acknowledged=false) {
     s.life===g.maxLife?'Perfect defense. Every swimmer turned away.':'Island defended. Keep every heart to earn three stars.':
     `${reason} in wave ${s.wave+1}. Wave advice: ${g.wave.cue||l.tip}`;
   const next=levels[following(l.id)];
-  const more=won&&!ok?`<p role="alert" class="note saveAlert">${book.conflict(l.id,s.free)?'Another tab changed this game. Its save is protected. Reload to use it.':s.free?'Freeplay completion could not be saved. Campaign credit is safe.':'Victory still needs saving. Keep this tab open and retry. Your previous checkpoint stays in place if saving fails.'}</p>
+  const more=won&&!ok?`<p role="alert" class="note saveAlert">${book.conflict(l.id,s.free,s.layout??null)?'Another tab changed this game. Its save is protected. Reload to use it.':s.free?'Freeplay completion could not be saved. Campaign credit is safe.':'Victory still needs saving. Keep this tab open and retry. Your previous checkpoint stays in place if saving fails.'}</p>
    <button class="primary" data-do="retrySave">${icon('restart')}Retry save</button>`:
     won&&next&&!s.free?`<button class="primary" data-do="next">${book.runs.has(next.id)?'Resume':'Next'} · ${next.name} ${icon('next')}</button>`:
     won?`<button data-do="chart" class="primary">${icon('chart')}Sea chart · ${book.total}/${levels.length*3} ${icon('star')}</button>`:
     `<button class="primary" data-do="retry">${icon('restart')}Retry wave ${s.wave+1}</button><p class="note">Restore ${s.checkpoint.money} shells and your starting towers. Full refunds until the wave starts.</p>`;
-  const extra=won&&ok&&!s.free?`<button class="minor waveExtra" data-do="free" data-id="${l.id}">${icon('wave')}${book.freeRuns.has(l.id)?'Resume Freeplay':'Freeplay · 6 extra waves'}</button>`:'';
+  const extra=won&&ok&&!s.free?`<button class="minor waveExtra" data-do="free" data-id="${l.id}" ${hasLayout(l.id)?courseButton(s.layout):''}>${icon('wave')}${book.state(l.id,'freeRuns',s.layout??null)?'Resume Freeplay':'Freeplay · 6 extra waves'}</button>`:'';
   return `<section class="report ${won?'victory':''} ${won&&final?'finale':''}">
     ${won&&final?'<canvas id="coda" aria-hidden="true"></canvas>':''}
     <span class="kicker">${s.free?'Freeplay · ':l.fixture?'Layout test · ':''}${g.rules.name} · ${number(l.ordinal)} · ${l.name}</span>

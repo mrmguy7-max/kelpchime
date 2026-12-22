@@ -61,7 +61,7 @@ try {
  await lc.close();
  console.log('320 compact with 5/6 regional clears and 17/18 Abyss: both requirements readable without enabled actions; no storage changes.');
 
- for(const viewport of [phone,{width:768,height:1024},{width:1024,height:768}]){
+ for(const viewport of [phone,{width:390,height:844},{width:768,height:1024},{width:1024,height:768}]){
   const c=await context(viewport),t=await watchPage(c,url,viewport.width+'×'+viewport.height),p=t.p;
   await t.offlineReady();await c.setOffline(true);await p.reload();await t.ready();
   const prior=await snap(p);await p.evaluate(()=>guideWrites.length=0);
@@ -75,7 +75,11 @@ try {
    assert.match(await heading.innerText(),new RegExp('^'+mode+' · W','i'));
    assert.equal(await heading.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
    assert.match(await situation.textContent(),hint,mode+' planning hint');
-   assert.equal(await situation.isVisible(),viewport.width>320);
+   const access=scene(p).locator('button[data-do=forecast]');
+   assert(await access.isVisible(),mode+' readable rules action');
+   assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
+   await t.act('forecast');assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),hint);
+   await t.act('dismiss');
    assert.doesNotMatch(await allText(p),/\bundefined\b/i,mode+' initial guidance');
    const label=await p.locator('#board').getAttribute('aria-label');
    if(noBell){
@@ -100,7 +104,9 @@ try {
    }
    assert.doesNotMatch(await allText(p),/\bundefined\b/i,mode+' combat guidance');
    await accessibility(t,mode+' combat');
-   await t.act('pause');await t.act('home');await opener(p).waitFor();
+   await t.act('pause');
+   await t.act('forecast');assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),hint);
+   await t.act('dismiss');await t.act('home');await opener(p).waitFor();
    assert.deepEqual(await snap(p),prior);
    assert.deepEqual(await p.evaluate(()=>guideWrites),[]);
   }

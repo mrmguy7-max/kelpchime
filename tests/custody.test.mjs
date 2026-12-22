@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LogBook,PREVIOUS,LEGACY,KEY,runKey} from '../docs/storage.js';
-import {Game} from '../docs/game.js';
-import {plan,run} from '../tools/bench.mjs';
+import {StockGame as Game} from './stock-save-fixture.mjs';
+import {stockTrial} from './stock-save-fixture.mjs';
 import {LogBook as OldBook}from './released/docs/storage.js';
 const clone=o=>JSON.parse(JSON.stringify(o));
 export class Disk {
@@ -14,7 +14,7 @@ export class Disk {
 }
 const good=(disk,mode='classic')=>{
   const book=new LogBook(disk);book.select(mode);
-  const game=run(0,mode,plan(0,'d2 b5 k1 u4 d3',2),{bell:false,trace:true}).game;
+  const game=stockTrial(0,mode,['d2 b5 k1 u4 d3',2]).game;
   assert.equal(game.s.mode,'won');
   const watch=new Game(0,undefined,mode);assert(book.checkpoint(watch));
   game.s.runId=watch.s.runId;

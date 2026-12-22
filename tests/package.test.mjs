@@ -79,7 +79,8 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
   for(const [f,hash]of Object.entries(originalTracks))assert.equal(digest(await asset(f)),hash,'unchanged song '+f);
   const paintings=ls.filter(p=>/^assets\/boards\//.test(p)).sort();
   assert.deepEqual(paintings,[...paintedAssets].sort());
-  assert.equal(paintings.length,24);
+  assert.equal(paintings.length,25); // 24 maps plus untouched older Twin Inlets.
+  assert.equal(digest(await asset('assets/boards/twin-inlets-cove.webp')),'50ea197905280ec049eb1477bb28bdb80abba1e9dae6c97c865dda4d34ecaab5');
   for(const file of recordedAssets)assert.ok(ls.includes(file),file);
   for(const [id,hash] of [
    [0,'e7fc9a42e6f252473ac703d9b14a1e8b0f29cfbd7f30eecf7b2e6d275aae5223'],

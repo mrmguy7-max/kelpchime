@@ -2,11 +2,12 @@
 // planning and pause time. The browser campaign checks real input separately.
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {levels} from '../docs/levels.js';
 import {types,HZ} from '../docs/catalog.js';
-import {Game} from '../docs/game.js';
-import {campaigns,trial} from '../tests/plans.mjs';
-import {run,plan,notation} from './bench.mjs';
+import {campaigns} from '../tests/plans.mjs';
+import {notation} from './bench.mjs';
+// These fixed openings are published historical certificates. The paired
+// registered-campaign audit validates revised routes with paid live orders.
+import {Game,levels,plan,run,trial} from '../tests/stock-geometry.mjs';
 const table=[],losses=[],used=new Set();
 for(const mode of Object.keys(campaigns)){
  for(const l of levels){

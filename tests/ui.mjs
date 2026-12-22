@@ -5,6 +5,7 @@ import {chromium,webkit} from 'playwright';
 import {levels,levelFor} from '../docs/levels.js';
 import {trial} from './plans.mjs';
 import {runKey} from '../docs/storage.js';
+import {trackFor} from '../docs/map-layout.js';
 import {journey,finaleId} from '../docs/navigation.js';
 import {gear} from '../docs/catalog.js';
 export const phone={width:390,height:844};
@@ -68,6 +69,7 @@ export class Player {
   async act(key,attr='') {
     const b=this.button(key,attr);
     try {
+      if(key==='pick'&&!await b.count()&&await this.button('trayOpen').count())await this.act('trayOpen');
       // Reach offscreen towers with the same visible buttons as a player.
       if(key==='pick')for(let i=0;i<15;i++){
         const dir=await b.evaluate(e=>{
@@ -91,7 +93,9 @@ export class Player {
     const selected=await this.log();
     const which=mode||selected.selected;
     const current=revision??(which===selected.selected?selected.scoreRevision??1:which==='classic'?1:2);
-    const keys=[runKey(id,which,free,current)];
+    const original=runKey(id,which,free,current);
+    const revised=runKey(id,which,free,current,levels[id]?.layout);
+    const keys=revised===original?[original]:[revised,original];
     if(revision===undefined&&which!==selected.selected&&current===2)keys.push(runKey(id,which,free));
     return this.p.evaluate(entries=>{
       for(const k of entries){const s=JSON.parse(localStorage.getItem(k))?.state;if(s)return s}
@@ -195,7 +199,7 @@ export class Player {
       await this.button('ring').waitFor();
       if(id===finaleId&&final&&settings.boss!==false){
         const kind=revision===2?'unmooredB':'w',tick=l.waves.at(-1).queue.find(q=>q.kind===kind).tick;
-        const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision);
+        const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision,l.layout);
         await p.waitForFunction(({slot,kind})=>JSON.parse(localStorage.getItem(slot))?.state?.enemies.some(e=>e.kind===kind),{slot,kind},{timeout:20000+tick*1000/90});
         await this.screenshot(title+'-boss');
         await this.act('pause');
@@ -224,18 +228,21 @@ export class Player {
     const log=await this.log();
     assert.equal(log.selected,mode);
     const record=l.fixture?log.probes[l.fixture]:log;
-    assert.deepEqual(log.receipt,{id,runId:record.wins[id].runId,...expected.game.s.receipt,...(l.fixture?{fixture:l.fixture}:{})});
+    const track=trackFor(id,expected.game.s.layout);
+    const paid=track?record[track+'Wins'][id]:record.wins[id];
+    const receipt=track?log[track+'Receipt']:log.receipt;
+    assert.deepEqual(receipt,{id,runId:paid.runId,...expected.game.s.receipt,...(l.fixture?{fixture:l.fixture}:{})});
     for(const key of ['bounty','award','balance','interest']){
-      if(key==='interest'&&!log.receipt.interest)continue;
-      assert.equal(Number(await finish.locator('[data-pay="'+key+'"]').textContent()),log.receipt[key],key);
+      if(key==='interest'&&!receipt.interest)continue;
+      assert.equal(Number(await finish.locator('[data-pay="'+key+'"]').textContent()),receipt[key],key);
     }
     // A recorded four-heart film defense is a two-star win. All ordinary
     // campaign routes are separately required to earn the full three.
     const earned=expected.hp===(l.hearts||6)?3:expected.hp>=3?2:1;
     assert.equal(record.stars[id],earned);
-    assert.equal(record.wins[id].uses,0);assert.equal(record.wins[id].kills,expected.stops);
+    assert.equal(paid.uses,0);assert.equal(paid.kills,expected.stops);
     await this.screenshot(title+'-won');
-    console.log(this.label,'·',l.ordinal,l.name,l.waves.length,'waves',expected.hp,'hearts',expected.stops,'stops',wallet,'left, final bounty',log.receipt.bounty,'clear',log.receipt.award);
+    console.log(this.label,'·',l.ordinal,l.name,l.waves.length,'waves',expected.hp,'hearts',expected.stops,'stops',wallet,'left, final bounty',receipt.bounty,'clear',receipt.award);
     this.noErrors();
   }
 }

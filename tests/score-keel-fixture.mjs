@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import {Game} from '../docs/game.js';
+import {StockGame as Game} from './stock-save-fixture.mjs';
 import {levels} from '../docs/levels.js';
 import {keelBuy,keelOutlets} from '../docs/keel.js';
 import {KEY,LogBook} from '../docs/storage.js';
-import {orders,trial} from './plans.mjs';
+import {stockOrders as orders,stockTrial as trial} from './stock-save-fixture.mjs';
 
 export const id=22,mode='tempest',keelPost=1;
 export const earlierId=7;

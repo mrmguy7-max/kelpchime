@@ -1,3 +1,4 @@
+import {covePainting} from './twin-cove.js';
 // Map IDs own their artwork and scores independently of chapter order.
 const scenes={
  brass:{region:0,title:'Sunlit Brass'},fleet:{region:1,title:'Saltglass'},
@@ -71,5 +72,6 @@ export function mediaFor(id){
  if(!match)throw Error('No scene or track policy for map '+id);
  return match
 }
-export const paintedAssets=Object.freeze([...new Set([...media.values()].map(m=>m.scene.painting).filter(Boolean))]);
+// Keep exact stock art available to unchanged saves; the new art is additive.
+export const paintedAssets=Object.freeze([...new Set([...media.values()].map(m=>m.scene.painting).filter(Boolean)),covePainting]);
 export const recordedAssets=Object.freeze([...new Set([...media.values()].map(m=>m.track.source))]);

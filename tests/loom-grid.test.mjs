@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,stats} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
+import {levels as stock} from './stock-geometry.mjs';
 import {loomContacts} from '../docs/loom-preview.js';
 import {preview} from '../docs/board.js';
 import {sampleChannel} from '../docs/swim.js';
@@ -30,8 +31,8 @@ function expected(l,i,j,grade) {
   return result
  })
 }
-function placed(id,i,grade) {
- const g=new Game(id);g.s.runId='loom-grid';g.s.money=500;
+function placed(id,i,grade,layout) {
+ const g=new Game(id,undefined,'classic',{layout});g.s.runId='loom-grid';g.s.money=500;
  if(!g.build(i,'loom'))return null;
  if(grade>=1)assert(g.upgrade(i));
  const b=grade%2;
@@ -59,20 +60,20 @@ function offeredByGeometry(l,i,grade){
    fresh:fresh.toSorted((a,b)=>b.cuts.length-a.cuts.length||a.key-b.key)};
 }
 const name=(l,i,grade,j)=>`${l.name} site ${i+1} grade ${grade} post ${j+1}`;
-test('every campaign map, origin, grade and potential Loom anchor matches geometry, saved play and actual hits',t=>{
+for(const [maps,layout] of [[stock,null],[levels,undefined]])test((layout===null?'Stock':'Latest')+' every map, grade and Loom anchor matches geometry, saved play and actual hits',t=>{
  const m={maps:levels.length,availableMaps:0,unavailableMaps:0,posts:0,offeredPosts:0,unavailablePosts:0,
    offeredNoBaseCrossing:0,offeredNoGradeCrossing:0,geometryWhenUnbuildable:0,choices:0,invalid:0,self:0,
    withheldUnavailable:0,unreachableWhenUnbuildable:0,restore:0,rewind:0,alternate:0,preview:0,
    fresh:0,legacy:0,legacyUpgrade:0,oneOptionRetarget:0,defaultChanges:[],
    marks:0,badges:0,leaders:0,realDamage:0,noHit:0,blockedSites:[],byGrade:Array.from({length:6},()=>({legal:0,geometric:0,invalid:0,fresh:0,legacy:0}))};
- for(const l of levels){
+ for(const l of maps){
   const offered=l.open.includes('loom');
   if(offered)m.availableMaps++;else m.unavailableMaps++;
   for(let i=0;i<l.pads.length;i++){
    m.posts++;
    if(!offered){
     m.unavailablePosts++;
-    const no=new Game(l.id);no.s.money=500;
+    const no=new Game(l.id,undefined,'classic',{layout});no.s.money=500;
     for(let j=0;j<l.pads.length;j++){
      const before=structuredClone(no.s);assert.equal(no.build(i,'loom',j),false,name(l,i,0,j));
      assert.deepEqual(no.s,before);m.withheldUnavailable++;
@@ -80,15 +81,15 @@ test('every campaign map, origin, grade and potential Loom anchor matches geomet
     continue
    }
    m.offeredPosts++;
-   const base=placed(l.id,i,0);
+   const base=placed(l.id,i,0,layout);
    if(!base){
     m.offeredNoBaseCrossing++;m.blockedSites.push([l.name,i+1]);
-    const no=new Game(l.id);no.s.money=500;
+    const no=new Game(l.id,undefined,'classic',{layout});no.s.money=500;
     assert.equal(no.build(i,'loom'),false)
    }
    for(let grade=0;grade<6;grade++){
-    const template=placed(l.id,i,grade);
-    const g=template||new Game(l.id),fake={type:'loom',grade},opts=g.options(i,fake);
+    const template=placed(l.id,i,grade,layout);
+    const g=template||new Game(l.id,undefined,'classic',{layout}),fake={type:'loom',grade},opts=g.options(i,fake);
     const a=stats(fake),{raw,fresh}=offeredByGeometry(l,i,grade);
     assert.deepEqual(opts.map(x=>x.key),fresh.map(x=>x.key),name(l,i,grade,i)+' distinct fresh options');
     if(template&&raw[0].key!==fresh[0].key){
@@ -127,7 +128,7 @@ test('every campaign map, origin, grade and potential Loom anchor matches geomet
       m.legacy++;m.byGrade[grade].legacy++;
       assert(!template.turn(i,j),context+' duplicate is not newly selectable');
       if(grade===0){
-       const newBuild=new Game(l.id);newBuild.s.money=500;
+       const newBuild=new Game(l.id,undefined,'classic',{layout});newBuild.s.money=500;
        assert(!newBuild.build(i,'loom',j),context+' duplicate is not a fresh build');
        assert.equal(preview(newBuild,{index:i,type:'loom',link:j}).aim.key,opts[0].key,context+' new preview never shows duplicate');
       }
@@ -231,13 +232,20 @@ test('every campaign map, origin, grade and potential Loom anchor matches geomet
    }
   }
  }
+ t.diagnostic(JSON.stringify(m));
  assert.equal(m.maps,24);assert.equal(m.availableMaps,10);assert.equal(m.offeredPosts,81);
- assert.equal(m.byGrade[5].geometric,444);assert.equal(m.byGrade[5].legal,437);
- assert.equal(m.legacy,95);assert.equal(m.fresh,2002);assert.equal(m.defaultChanges.length,5);
+ if(layout===null){
+  assert.equal(m.byGrade[5].geometric,444);assert.equal(m.byGrade[5].legal,437);
+  assert.equal(m.legacy,95);assert.equal(m.fresh,2002);assert.equal(m.defaultChanges.length,5);
+ }else{
+  // Unlike the stock oracle, these placements are mathematically remapped.
+  // Every displayed hit and every retarget/outcome above still must match.
+  assert(m.byGrade[5].legal>=405,'variations still leave abundant distinct late-game wiring');
+  assert(m.realDamage>4000&&m.fresh+m.legacy===m.choices,'mapped tactical possibilities remain real, not decorative');
+ }
  assert(m.oneOptionRetarget>0);
  assert.deepEqual(m.blockedSites,[['Glass Bell',6],['The Last Peal',6]]);
  assert.equal(m.choices,m.restore);assert.equal(m.choices,m.rewind);assert.equal(m.choices,m.preview);
- t.diagnostic(JSON.stringify(m));
 });
 
 test('unseen future map uses the same geometry and rejects same-side, self and far posts',()=>{

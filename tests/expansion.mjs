@@ -8,11 +8,13 @@ import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs
 import {fits,accessibility} from './controls.mjs';
 import {levels} from '../docs/levels.js';
 import {campaigns} from './plans.mjs';
+import {registeredPlans} from './registered-plans.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
+import {runKey} from '../docs/storage.js';
 import {invested} from '../docs/game.js';
 const {server,url}=await serve();
-const profiles={modes:phone,ferry:compact,finale:phone,keys:desktop,compact,desktop,iphone,phone,landscape:{width:568,height:320},tablet:{width:768,height:1024}};
+const profiles={modes:phone,ferry:compact,finale:phone,keys:desktop,compact,desktop,iphone,phone,landscape:{width:568,height:320},'landscape-wide':{width:740,height:360},tablet:{width:768,height:1024}};
 const keys='1234567890QWERT';
 const chrome=process.env.KELP_ENGINE;
 const inspect=process.env.KELP_DEEP==='1';
@@ -61,6 +63,55 @@ async function contactPaint(page){
  });
  assert.deepEqual(failures,[])
 }
+async function shortcutSemantics(t,id,fire){
+ const p=t.p,card=type=>t.button('pick','[data-type="'+type+'"]');
+ const active=type=>card(type).getAttribute('aria-pressed');
+ async function holdMortar(){
+  await p.evaluate(()=>{window.qaHeldTowerKey=false});
+  await p.keyboard.down('2');
+  try{await p.keyboard.down('2')}finally{await p.keyboard.up('2')}
+  assert.equal(await p.evaluate(()=>window.qaHeldTowerKey),true,'real held-key repeat reached the page');
+  assert.equal(await active('bomb'),'true','holding Mortar does not deselect it');
+ }
+ await p.evaluate(()=>{
+  window.qaHeldTowerKey=false;
+  window.addEventListener('keydown',e=>{if(e.key==='2'&&e.repeat&&e.isTrusted)window.qaHeldTowerKey=true});
+ });
+ const shells=await t.money();
+ await p.keyboard.press('1');
+ assert.equal(await active('dart'),'true');
+ await p.keyboard.press('2');await holdMortar();
+ assert.equal(await p.evaluate(()=>document.activeElement.dataset.type),'bomb');
+ assert.equal(await t.money(),shells);
+ assert.equal((await t.state(id))?.towers?.filter(Boolean).length??0,0);
+ assert.equal(await t.p.locator('dialog[open]').count(),0);
+ await t.act('pick','[data-type="bomb"]');assert.equal(await active('bomb'),'false','card click still toggles the pending choice');
+ await p.keyboard.press('2');await p.keyboard.press('Escape');
+ assert.equal(await active('bomb'),'false','Escape still clears the pending choice');
+ assert.equal(await t.p.locator('dialog[open]').count(),0);
+ await fire('site','[data-id="0"]');await p.keyboard.press('2');
+ assert.match(await t.button('build').innerText(),/Build Mortar/);
+ assert.equal(await t.money(),shells,'switching a highlighted pad does not buy');
+ await fire('build');
+ assert.equal(await t.money(),shells-gear.bomb.cost);
+ assert.equal((await t.state(id)).towers[0].type,'bomb');
+ await fire('start');await t.button('ring').waitFor();
+ const before=await t.state(id),key=runKey(id,'classic',false,1,before.layout);
+ await p.keyboard.press('1');await holdMortar();
+ assert.equal(await t.p.locator('dialog[open]').count(),0,'hotkey did not pause battle');
+ await p.waitForFunction(({key,tick})=>{
+  const s=JSON.parse(localStorage.getItem(key))?.state;
+  return s?.mode==='sail'&&s.tick>tick;
+ },{key,tick:before.tick});
+ const running=await t.state(id);
+ const inventory=s=>s.towers.map(t=>t&&[t.uid,t.type,t.grade]);
+ assert.deepEqual(inventory(running),inventory(before),'shortcuts did not buy or replace a tower during play');
+ assert(running.money>=before.money,'hotkeys did not spend during play');
+ await fire('pause');await t.panel('pause').waitFor();
+ await t.act('restart');await t.act('replay');await p.locator('#seabed').waitFor({state:'hidden'});
+ assert.equal(await t.money(),shells);
+ console.log('Trusted repeated and alternating shortcuts retain selection both idle and sailing; manual card click and Escape still clear it.')
+}
 async function familyWalk(t,name){
  if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
  const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
@@ -75,13 +126,20 @@ async function familyWalk(t,name){
  const select=async key=>{
    const index=l.open.indexOf(key);
    if(keyboard){
-    await p.keyboard.press(keys[index]);assert.ok(await t.button('pick','[data-type="'+key+'"]').isVisible());
+    const card=t.button('pick','[data-type="'+key+'"]');
+    await p.keyboard.press(keys[index]);
+    assert.equal(await card.getAttribute('aria-pressed'),'true','Keyboard selects '+key);
+    if(key==='bomb'){
+     await p.keyboard.press(keys[index]);
+     assert.equal(await card.getAttribute('aria-pressed'),'true','Repeating Mortar shortcut does not clear it');
+    }
     await site()
    }else{
     await site();
     await fire('pick','[data-type="'+key+'"]')
    }
  };
+ if(keyboard)await shortcutSemantics(t,id,fire);
  const labels=new Set(),steps=[0,1];
  for(const key of l.open)for(const branch of steps){
    const info=gear[key],tag=name+' '+info.name+' '+branch;
@@ -259,7 +317,7 @@ async function run(name){
   if(name==='ferry')return await ferry(t,ctx);
   if(name==='finale'){
     await t.unlock(17,'classic');await t.offlineReady();
-    await t.act('go');await t.island(17,campaigns.classic[17]);
+    await t.act('go');await t.island(17,registeredPlans(17,'classic',1)[0]);
     await fits(t,'finale');await accessibility(t,'finale');
     console.log(name,'The Last Peal complete with a restored boss and verified final receipt');return
   }

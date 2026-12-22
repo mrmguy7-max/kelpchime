@@ -14,20 +14,24 @@ const pull=p=>import(pathToFileURL(p).href);
 const {Game}=await pull(resolve(engine,'game.js'));
 const {KEY,runKey}=await pull(resolve(engine,'storage.js'));
 const axe=await readFile(resolve(deps,'axe-core/axe.min.js'),'utf8');
-const g=new Game(0,()=>{},'surge');
-g.s.runId='fixture-real-paused';assert.ok(g.build(1,'dart'));assert.ok(g.start());
-for(let i=0;i<30;i++)g.step();assert.equal(g.s.mode,'sail');assert.ok(Game.restore(g.s,()=>{},'surge'));
+const {newLayout}=await pull(resolve(engine,'map-layout.js'));
+const layouts=[null,newLayout(0)];
+assert.ok(layouts[1]);
 const passed={version:1,through:null},fill=()=>Array(24).fill(0);
 const classic=fill(),surge=fill(),tempest=fill();
 classic[12]=1;classic[13]=3;surge[12]=2;surge[15]=2;for(const id of [12,13,14,15,16])tempest[id]=3;tempest[17]=2;
-function fixture(crown=false){
+function fixture(crown=false,layout=null){
+ const g=new Game(0,()=>{},'surge',{layout});
+ g.s.runId='fixture-real-paused';assert.ok(g.build(1,'dart'));assert.ok(g.start());
+ for(let i=0;i<30;i++)g.step();
+ assert.equal(g.s.mode,'sail');assert.ok(Game.restore(g.s,()=>{},'surge'));
  const t=tempest.slice();t[17]=crown?3:2;
  const ledger={schema:3,selected:'surge',prefs:{muted:true,music:false},charts:{
   classic:{stars:classic,passage:passed,last:0},
   surge:{stars:surge,passage:{version:1,through:17},last:0},
   tempest:{stars:t,passage:passed,last:17,probes:{practice:{stars:Array(24).fill(3)},rescue:{stars:Array(24).fill(3)}}}
  }};
- return {[KEY]:JSON.stringify(ledger),[runKey(0,'surge')]:JSON.stringify({schema:3,state:g.s}),
+ return {[KEY]:JSON.stringify(ledger),[runKey(0,'surge',false,1,g.s.layout)]:JSON.stringify({schema:g.s.layout?4:3,state:g.s}),
   [runKey(12,'tempest',true)]:JSON.stringify({externalSlotMarker:'preserve byte-for-byte'}),
   'kelpchime.v3.side.practice':JSON.stringify({stars:[3,3,3,3,3,3],completed:24}),
   'kelpchime.v3.side.rescue':JSON.stringify({campaignReward:'not eligible',clears:50}),
@@ -91,6 +95,8 @@ async function capture(p){
 }
 async function sail(p){
  await p.locator('#home:not([hidden]) [data-do="go"]').tap();
+ await p.locator('#sheet[open][data-panel="pause"]').waitFor();
+ assert.equal(await p.locator('#hud h2').innerText(),'Kitewater Reach');
  return capture(p)
 }
 try {
@@ -110,7 +116,9 @@ for(const width of [320,390]){
  await locked.p.keyboard.press('Escape');
  await unchanged(locked);await locked.c.close();
 
- const seed=fixture(true);const parsed=JSON.parse(seed[KEY]);parsed.prefs.reduced=true;parsed.prefs.still=true;seed[KEY]=JSON.stringify(parsed);
+ for(const layout of layouts){
+ const course=layout?'extended':'original';
+ const seed=fixture(true,layout);const parsed=JSON.parse(seed[KEY]);parsed.prefs.reduced=true;parsed.prefs.still=true;seed[KEY]=JSON.stringify(parsed);
  const baseline=await pageFor(b,url,width,seed);
  const old=await sail(baseline.p);await baseline.c.close();
 
@@ -126,15 +134,15 @@ for(const width of [320,390]){
  assert.deepEqual(await p.evaluate(()=>trophyAudit),[['set',appearance]]);
  const after=await test.snap();assert.deepEqual(withoutChoice(after),test.before);
  assert.equal(after.find(([k])=>k===appearance)?.[1],'abyss-crown');
- await visual(test,width,'reward-equipped-'+width);
+ await visual(test,width,'reward-equipped-'+width+'-'+course);
  await p.evaluate(axe);const a11y=await p.evaluate(()=>window.axe.run('#trophy-stage',{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}));
  assert.deepEqual(a11y.violations.map(e=>e.id),[],'Reward accessibility checks');
  await p.keyboard.press('Escape');
  const ink=await sail(p);
  assert.deepEqual(ink.spots,old.spots,'Tower footing changed');
  assert.deepEqual([ink.width,ink.height],[old.width,old.height]);
- const delta=await p.evaluate(async({old,ink})=>{
-  const {levels}=await import('/kelpchime/levels.js');
+ const delta=await p.evaluate(async({old,ink,layout})=>{
+  const {levelFor}=await import('/kelpchime/levels.js');
   const {portFor}=await import('/kelpchime/ports.js');
   const board=document.getElementById('board');
   const read=async saved=>{
@@ -148,20 +156,21 @@ for(const width of [320,390]){
   for(let n=0;n<a.length;n+=4)if(a[n]!==b[n]||a[n+1]!==b[n+1]||a[n+2]!==b[n+2]){
    const x=(n/4)%ink.width,y=Math.floor(n/4/ink.width);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);pixels++;
   }
-  const l=levels[0],gate=portFor(l,0);
+  const l=levelFor(0,'surge',1,false,1,layout),gate=portFor(l,0);
   const w=board.clientWidth,h=board.clientHeight,zoom=Math.min(w/420,h/(l.height??450)),dx=(w-zoom*420)/2,dy=(h-zoom*(l.height??450))/2;
   const origin=[(dx+gate.x*zoom)*ink.width/w,(dy+gate.y*zoom)*ink.height/h];
   return {pixels,x0,x1,y0,y1,origin,w:ink.width,h:ink.height,zoom};
- },{old,ink});
+ },{old,ink,layout});
  assert.ok(delta.pixels>=20 && delta.pixels<1200,JSON.stringify(delta));
  assert.ok(delta.x0>delta.origin[0]-30 && delta.x1<delta.origin[0]+30 &&
   delta.y0>delta.origin[1]-43 && delta.y1<delta.origin[1]+10,'Cosmetic diff escaped the Bell: '+JSON.stringify(delta));
  const pause=p.locator('#sheet[open] [data-do="resume"]');
  if(await pause.isVisible())await pause.tap();
- await p.screenshot({path:resolve(files,'reward-live-board-'+width+'.png')});
+ await p.screenshot({path:resolve(files,'reward-live-board-'+width+'-'+course+'.png')});
  assert.deepEqual(test.errors,[]);
  await test.c.close();
- console.log(width,JSON.stringify(delta),'only explicit cosmetic preference changed');
+ console.log(width,course,JSON.stringify(delta),'only explicit cosmetic preference changed');
+ }
 }
 const restored=await pageFor(b,url,390,{...fixture(true),[appearance]:'abyss-crown'});
  await restored.p.locator('[data-trophy-open="home"]').tap();

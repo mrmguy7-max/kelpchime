@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import {Game,rank} from '../docs/game.js';
-import {levels} from '../docs/levels.js';
+import {rank} from '../docs/game.js';
 import {beasts} from '../docs/catalog.js';
-import {orders,additions} from '../tests/plans.mjs';
+import {additions} from '../tests/plans.mjs';
+// Keep the historical Expanded-score/carry-over formations at their
+// original pads. The paired registered audit proves the current routes.
+import {Game,orders} from '../tests/stock-geometry.mjs';
 
 const modes=['surge','tempest'],chosen=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23];
 function purchase(g,q){

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Board} from '../docs/board.js';
-import {Game} from '../docs/game.js';
+// An exact historic W1 tick/shot fixture; do not retime it on the new route.
+import {Game} from './stock-geometry.mjs';
 import {WaveClock} from '../docs/clock.js';
 import {footprint,defaultAim,contactOnly} from '../docs/rig.js';
 import {enqueue} from '../docs/wake.js';

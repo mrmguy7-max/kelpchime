@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {Game} from '../docs/game.js';
-import {openWatch} from './scenario.mjs';
+import {loadWatch,openWatch} from './scenario.mjs';
 import {fits} from './controls.mjs';
 
 // Seed two geometrically valid, previously offered wires just as an old
 // version would save them, then exercise the player-visible controls.
 export async function loomPostControls(t,capture=async()=>{}){
- const game=new Game(2),i=5;
+ const game=new Game(2,undefined,'classic',{layout:null}),i=5;
  game.s.runId='loom-post-controls';game.s.money=432;
  assert(game.build(i,'loom')&&game.upgrade(i)&&game.upgrade(i,1)&&game.upgrade(i,1));
  game.s.towers[i].link=7;
@@ -37,7 +37,7 @@ export async function loomPostControls(t,capture=async()=>{}){
  await t.act('turn');assert.equal((await t.state(2)).towers[i].link+1,5);
  assert.match(await t.p.locator('#hud .kicker').innerText(),/Wave /i);
  await capture('active');
- const arch=new Game(22),site=6;arch.s.runId='loom-only-one';arch.s.money=432;
+ const arch=new Game(22,undefined,'classic',{layout:null}),site=6;arch.s.runId='loom-only-one';arch.s.money=432;
  assert(arch.build(site,'loom'));
  arch.s.towers[site].link=8;
  await openWatch(t,arch.s);
@@ -52,6 +52,24 @@ export async function loomPostControls(t,capture=async()=>{}){
  await t.act('pick','[data-type="loom"]');
  assert.match(await t.button('turn').getAttribute('aria-label'),/^Post 3/);
  await t.act('build');assert.equal((await t.state(22)).towers[3].link+1,3);
+ // The old calibrated labels above are intentionally literal. On the new
+ // route, exercise the same UI against a legal current-geometry tether.
+ const latest=new Game(2);latest.s.runId='loom-latest-controls';latest.s.money=432;
+ assert(latest.s.layout);assert(latest.build(i,'loom')&&latest.upgrade(i)&&latest.upgrade(i,1)&&latest.upgrade(i,1));
+ const offered=latest.options(i,latest.s.towers[i]);
+ assert(offered.length>=2);
+ await loadWatch(t,latest.s,{pauseEdit:false});await t.act('chart');
+ await t.act('island','[data-id="2"]');await t.act('sail','[data-course="tall"]');
+ await t.p.locator('#seabed').waitFor({state:'hidden'});
+ await t.site(i+1);
+ for(let n=0;n<offered.length;n++){
+   const before=(await t.state(2)).towers[i].link;
+   const next=offered[(offered.findIndex(p=>p.key===before)+1)%offered.length];
+   assert.match(await t.button('turn').getAttribute('aria-label'),/Change post/);
+   await t.act('turn');
+   assert.equal((await t.state(2)).towers[i].link,next.key);
+ }
+ await fits(t,'updated Iron Narrows tether');await capture('updated');
  t.noErrors();
  return {choices,savedLongRetarget:true,soleChoice8:true,activeRetarget:true,freshDefault3:true}
 }

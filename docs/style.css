@@ -511,6 +511,8 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 #destination .chartActions button{min-width:0;width:auto;font-size:16px;padding:6px 10px}
 #destination .chartActions .primary{flex:1}
 .chartActions .minor{flex-shrink:0}
+#destination .courseActions{flex-direction:column}
+#destination .courseActions button{width:100%;min-height:44px}
 .report .waveExtra{width:100%;color:var(--foam);min-height:46px}
 .stopAuto{gap:4px!important}.stopAuto .icon{width:1.1em}.stopAuto span{font-variant-numeric:tabular-nums}
 .saveAlert{color:#ffdf86;margin-bottom:6px}
