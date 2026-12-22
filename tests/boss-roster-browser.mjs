@@ -102,6 +102,39 @@ async function run(engine,b,id,width,height){
   assert.equal(tag.tower,'Towers');assert.match(tag.new,/New/);
   assert(tag.towerFit,JSON.stringify(tag)+' New badge obscures launcher');
   await t.act('trayOpen');await t.button('trayClose').waitFor();
+  const hint=record.rosterHint=await p.evaluate(()=>{
+   const tray=document.querySelector('#towerTray'),card=tray?.querySelector('#buildCard'),e=card?.querySelector('.trayDetail p');
+   if(!e||tray.dataset.open!=='true'||tray.dataset.placing!=='false')throw Error('Expected the actual open, browse-only tower roster');
+   const desktopPortrait=matchMedia('(orientation:portrait)').matches&&document.querySelector('#stage').classList.contains('portraitBoard');
+   const compact=matchMedia('(orientation:portrait) and (max-width:420px) and (max-height:680px)').matches;
+   const r=e.getBoundingClientRect(),b=card.getBoundingClientRect(),css=getComputedStyle(card);
+   const tap=n=>{
+    if(!n)return null;
+    const q=n.getBoundingClientRect(),label=n.getAttribute('aria-label')||n.textContent.trim();
+    const hit=q.width>=43.9&&q.height>=43.9&&q.left>=-.6&&q.top>=-.6&&q.right<=innerWidth+.6&&q.bottom<=innerHeight+.6&&
+     !n.disabled&&n.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2));
+    return {label,hit,at:q.toJSON()}
+   };
+   const strip=tray.querySelector('.towerStrip'),hide=tap(tray.querySelector('[data-do=trayClose]'));
+   const picks=[...strip.querySelectorAll('button[data-do=pick]')].map(tap).filter(v=>v.label&&v.hit);
+   return {text:e.textContent.trim(),mode:compact?'compact-hidden':desktopPortrait?'portrait-assistive':'visible',
+    box:r.toJSON(),card:b.toJSON(),display:css.display,position:css.position,clip:css.clipPath,overflow:css.overflow,
+    client:[e.clientWidth,e.clientHeight],content:[e.scrollWidth,e.scrollHeight],
+    fits:r.width>0&&r.height>0&&r.left>=-.6&&r.top>=-.6&&r.right<=innerWidth+.6&&r.bottom<=innerHeight+.6&&
+     e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1,
+    hide,picks,strip:{name:strip.getAttribute('aria-label'),overflow:getComputedStyle(strip).overflowX,
+     client:strip.clientWidth,content:strip.scrollWidth}}
+  });
+  assert.equal(hint.text,'Swipe or tap a tower.');
+  assert(hint.hide?.hit&&hint.hide.label&&hint.picks.length&&hint.strip.name==='Available towers',JSON.stringify(hint)+' no real browse/Hide controls');
+  if(hint.strip.content>hint.strip.client+1)assert.match(hint.strip.overflow,/^(auto|scroll)$/);
+  if(hint.mode==='compact-hidden'){
+   assert(hint.display==='none'&&hint.card.width===0&&hint.card.height===0,JSON.stringify(hint)+' expected the deliberate compact browse shell');
+  }else if(hint.mode==='portrait-assistive'){
+   assert(hint.display!=='none'&&hint.position==='absolute'&&hint.overflow==='hidden'&&
+    /^inset\(50%(?:\s+50%){0,3}\)$/.test(hint.clip)&&hint.card.width<=1&&hint.card.height<=1,
+    JSON.stringify(hint)+' expected the deliberate assistive portrait hint');
+  }else assert(hint.display!=='none'&&hint.fits,JSON.stringify(hint)+' clipped visible tower roster hint');
   assert.deepEqual(await rect(),board);
   const sample=p.locator('#hud .bossReadout b');
   await sample.waitFor();

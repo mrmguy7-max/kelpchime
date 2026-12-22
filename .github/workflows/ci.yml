@@ -32,8 +32,10 @@ jobs:
       - name: Check the game, snapshots and offline shell
         run: npm run check
       - name: Verify all three campaigns and alternate strategies
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:balance && npm run test:hard-score
       - name: Exercise every current schedule, paid wave score, and the six-wave encore
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:score3-diversity && npm run test:score3-balance
       - name: Install Chromium and WebKit
         id: runtime_browsers
@@ -297,6 +299,9 @@ jobs:
           path: |
             test-results/ram-fixed-paint-${{ matrix.browser }}/witness.json
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-settings.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-capture-failed.json
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-capture-failed.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-heading.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-east-release-*.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-south-release-*.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-automatic-release-*.png
