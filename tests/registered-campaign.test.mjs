@@ -52,6 +52,9 @@ for(const l of levels)test(l.name+' newest ranked courses and paid Freeplay',t=>
   }
   assert(best?.won,mode+'/'+revision+' no viable paid latest plan');
   assert.equal(best.hp,best.need,mode+'/'+revision+' whole latest map');
+  // Every Original score still has a perfect no-peal formation on the new
+  // course. Last Peal's stricter mid-battle refit is exercised below.
+  if(revision===1&&id!==17)assert.equal(best.peals,0,mode+' latest no-bell defense');
   const extra=additions[id]?orders(id,mode,additions[id].encore):[];
   const additional=extra.filter(([f,i])=>f==='build'&&!best.g.s.towers[i]).flatMap(([,i])=>extra.filter(([,j])=>j===i));
   const steps=[...refit(id,mode,revision),...best.q,...additional];

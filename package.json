@@ -25,7 +25,7 @@
     "test:panels": "node tests/panel-scroll.mjs",
     "test:offline": "node tests/offline.mjs",
     "test:layout": "node tests/layout.mjs && npm run test:tower-drawer-layout",
-    "test:balance": "node tools/audit.mjs",
+    "test:balance": "node tools/audit.mjs && node --test tests/registered-campaign.test.mjs",
     "test:mutations": "node tools/mutations.mjs",
     "test:legacy": "node --test tests/released/tests/*.test.mjs",
     "test:freeplay": "node tests/freeplay.mjs",

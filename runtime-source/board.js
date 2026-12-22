@@ -26,6 +26,29 @@ const mark=(ctx,text,x,y,r=7,active=true,opaque=false)=>{
  ctx.font='700 '+(r*1.29)+'px "DM Sans", sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
  ctx.fillText(text,x,y+.65)
 };
+// Touch targets overlap on short screens even when the painted stands don't.
+// Split only their shared edge by nearest center; hit testing/keyboard stay native.
+function padMask(i,points,size){
+ const a=points[i],h=size/2;let boundary;
+ for(const b of points){
+  const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
+  if(d===0||d>=size*size)continue;
+  boundary??=[[-h,-h],[h,-h],[h,h],[-h,h]];
+  const next=[],side=p=>dx*p[0]+dy*p[1]-d/2;
+  let u=boundary.at(-1),before=side(u);
+  for(const v of boundary){
+   const after=side(v);
+   if((before<=0)!==(after<=0)){
+    const t=before/(before-after);
+    next.push([u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1])])
+   }
+   if(after<=0)next.push(v);
+   u=v;before=after
+  }
+  boundary=next
+ }
+ return boundary?'polygon('+boundary.map(p=>p.map(v=>(v+h).toFixed(3)+'px').join(' ')).join(',')+')':''
+}
 function laneCurve(r){
  const d=new Path2D();
  for(let i=0;i<=r.length;i+=4)d.lineTo(r.samples[i].x,r.samples[i].y);
@@ -479,10 +502,12 @@ export class Board {
   }
   for(const slot of this.slots)slot.foot.scale=this.zoom*this.dpr;
   this.backgroundKey=null;
-  l.pads.forEach(({x,y},i)=>{
+  const positions=l.pads.map(({x,y})=>({x:this.dx+x*this.zoom,y:this.dy+y*this.zoom}));
+  const size=Math.max(44,this.zoom*54);
+  positions.forEach(({x,y},i)=>{
     const el=this.holder.children[i];if(!el)return;
-    const size=Math.max(44,this.zoom*54);
-    el.style.cssText='left:'+(this.dx+x*this.zoom)+'px;top:'+(this.dy+y*this.zoom)+'px;width:'+size+'px;height:'+size+'px;'
+    el.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;';
+    const mask=padMask(i,positions,size);if(mask)el.style.clipPath=mask
   });
   this.ready=true;this.draw(0)
  }

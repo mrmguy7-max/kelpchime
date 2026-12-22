@@ -87,7 +87,32 @@ async function rotate(){
  console.log('Rotating the same watch kept the roster’s position and all pad centers tappable; hiding/showing never moved them.')
  }finally{await c.close()}
 }
+// The 44px pad controls may touch on the shortest landscape. The inner
+// 20px of neighboring sites must still select the correct native button.
+async function shortLandscapeEdges(){
+ const c=await contextFor(browser,{width:568,height:320});
+ try{
+  const t=await watchPage(c,origin.url,'drawer-shared-edge-568');
+  await t.unlock(19);await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
+  if(!await t.button('trayOpen').count())await t.act('trayClose');
+  const camera=(await rects(t.p)).camera;
+  for(const drawer of ['closed','open']){
+   for(const [index,dy]of [[2,20],[3,-20]]){
+    const opened=await t.button('trayClose').isVisible();
+    if(opened!==(drawer==='open'))await t.act(opened?'trayClose':'trayOpen');
+    const button=t.button('site','[data-id="'+index+'"]'),b=await button.boundingBox();
+    assert(b.width>=44&&b.height>=44,drawer+' shortened a pad target');
+    await t.p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2+dy);
+    assert.equal(await button.getAttribute('aria-pressed'),'true',drawer+' adjacent pad stole the edge');
+    assert.deepEqual((await rects(t.p)).camera,camera,drawer+' pad selection moved the map');
+    if(process.env.KELP_SHOTS==='1')await snap(t,'shared-edge-'+drawer+'-'+index);
+    await t.act('cancel');
+   }
+  }
+  t.noErrors();console.log('Both adjacent Breakwater Mouth edges at ±20 CSS px select the correct 44px pad, open and closed.')
+ }finally{await c.close()}
+}
 try{
- const args=process.argv.slice(2),names=args.length?args:['compact','phone','landscape','directed','rotate'];
- for(const n of names)if(profiles[n])await catalog(n,profiles[n]);else if(n==='directed')await directed();else if(n==='rotate')await rotate();else throw Error(n)
+ const args=process.argv.slice(2),names=args.length?args:['edge','compact','phone','landscape','directed','rotate'];
+ for(const n of names)if(profiles[n])await catalog(n,profiles[n]);else if(n==='edge')await shortLandscapeEdges();else if(n==='directed')await directed();else if(n==='rotate')await rotate();else throw Error(n)
 }finally{await browser.close();origin.server.close()}

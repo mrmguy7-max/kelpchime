@@ -8,6 +8,7 @@ import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs
 import {fits,accessibility} from './controls.mjs';
 import {levels} from '../docs/levels.js';
 import {campaigns} from './plans.mjs';
+import {registeredPlans} from './registered-plans.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {invested} from '../docs/game.js';
@@ -259,7 +260,7 @@ async function run(name){
   if(name==='ferry')return await ferry(t,ctx);
   if(name==='finale'){
     await t.unlock(17,'classic');await t.offlineReady();
-    await t.act('go');await t.island(17,campaigns.classic[17]);
+    await t.act('go');await t.island(17,registeredPlans(17,'classic',1)[0]);
     await fits(t,'finale');await accessibility(t,'finale');
     console.log(name,'The Last Peal complete with a restored boss and verified final receipt');return
   }

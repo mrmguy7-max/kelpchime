@@ -169,8 +169,9 @@ export function controls(g,sel,prefs,seconds=null) {
   let action;
   if(i!=null) {
     const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
-    if(!can)return {title,action:`${minor('cancel','close','Cancel')}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel at a time':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
-    action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
+    const close=control('cancel','close','Cancel placement','minor closePick');
+    if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel at a time':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
+    action=`${close}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
   } else {

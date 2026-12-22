@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop} from './ui.mjs';
 import {trial,orders} from './plans.mjs';
+import {registeredPlans} from './registered-plans.mjs';
+import {trackFor} from '../docs/map-layout.js';
 import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
 import {KEY,LogBook,runKey} from '../docs/storage.js';
@@ -9,7 +11,7 @@ import {KEY,LogBook,runKey} from '../docs/storage.js';
 const id=7,mode='surge';
 const m=new Map();
 const mem={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
-const original=trial(id,mode).game;
+const original=trial(id,mode,undefined,{layout:null}).game;
 assert.equal(original.s.mode,'won');
 original.s.runId='browser-old-skiff-fixture';
 const prior={id,runId:original.s.runId,...original.s.receipt};
@@ -23,7 +25,7 @@ assert(log.checkpoint(oldEncore));
 const legacy=mem.getItem(runKey(id,mode,true));
 assert(log.select(mode,true,2));
 const fresh=new Game(id,()=>{},mode,{revision:2});
-const q=orders(id,mode);
+const q=orders(id,mode,registeredPlans(id,mode,2)[0]);
 while(fresh.s.wave<fresh.level.waves.length-1){
  assert.equal(fresh.s.mode,'plan');
  while(q.length){const [f,i,k]=q[0];if(!fresh[f](i,k))break;q.shift()}
@@ -72,7 +74,8 @@ try{
   await t.finishWave(true);
   const updated=JSON.parse(await read(t.p,KEY));
   assert.equal(updated.charts[mode].receipt.wave,12);
-  assert.equal(updated.charts[mode].extended.receipt.wave,18);
+  const family=trackFor(id,fresh.s.layout);
+  assert.equal(updated.charts[mode].extended[family?family+'Receipt':'receipt'].wave,18);
   assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
   await t.act('chart');await t.act('home');await t.act('difficulty');
   await t.p.getByText('Original campaign saves',{exact:true})[profile===desktop?'click':'tap']();

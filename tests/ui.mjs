@@ -199,7 +199,7 @@ export class Player {
       await this.button('ring').waitFor();
       if(id===finaleId&&final&&settings.boss!==false){
         const kind=revision===2?'unmooredB':'w',tick=l.waves.at(-1).queue.find(q=>q.kind===kind).tick;
-        const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision);
+        const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision,l.layout);
         await p.waitForFunction(({slot,kind})=>JSON.parse(localStorage.getItem(slot))?.state?.enemies.some(e=>e.kind===kind),{slot,kind},{timeout:20000+tick*1000/90});
         await this.screenshot(title+'-boss');
         await this.act('pause');

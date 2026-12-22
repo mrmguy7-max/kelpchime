@@ -9,9 +9,11 @@ import {levels} from '../docs/levels.js';
 import {gear} from '../docs/catalog.js';
 import {trial} from './plans.mjs';
 import {KEEL_WAVE} from '../docs/keel.js';
+import {trackFor} from '../docs/map-layout.js';
 
 const {server,url}=await serve(),browser=await launch();
-const seen='kelpchime.drawer.keel',id=3,key=runKey(id);
+const seen='kelpchime.drawer.keel',id=3;
+const keyFor=s=>runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout);
 const raw=(t,k)=>t.p.evaluate(key=>localStorage.getItem(key),k);
 const thumb=t=>t.p.locator('#towerLauncher');
 const card=t=>t.button('pick','[data-type="keel"]');
@@ -33,7 +35,7 @@ async function campaign(){
  let t;
  try{
   t=await watchPage(c,url,'keel-new-campaign');
-  const s=previous();await loadWatch(t,s,{autoNext:false,speed:1});
+  const s=previous(),key=keyFor(s);await loadWatch(t,s,{autoNext:false,speed:1});
   await t.act('go');await t.panel('pause').waitFor();
   await t.act('resume');await thumb(t).focus();
   assert.equal(await badge(t).count(),0,'last moments of Wave 11 are not yet eligible');
@@ -84,7 +86,7 @@ async function autoplay(){
  const c=await contextFor(browser,phone);
  try{
   const t=await watchPage(c,url,'keel-new-instant');
-  const s=previous();await loadWatch(t,s,{autoNext:true,autoDelay:0,speed:1});
+  const s=previous(),key=keyFor(s);await loadWatch(t,s,{autoNext:true,autoDelay:0,speed:1});
   await t.act('go');await t.panel('pause').waitFor();await t.act('resume');
   await badge(t).waitFor();
   await t.p.waitForFunction(([k,w])=>{
@@ -101,13 +103,14 @@ async function freeAndSide(){
  const c=await contextFor(browser,phone);
  try{
   const win=trial(0,'classic').game.s;assert.equal(win.mode,'won');win.runId='guide-approved-example';
-  const chart={stars:levels.map(l=>l.id===0?3:0),wins:{0:win},last:0};
+  const track=trackFor(0,win.layout);
+  const chart={stars:levels.map(l=>l.id===0?3:0),[track?track+'Wins':'wins']:{0:win},last:0};
   const data=new Map([[KEY,JSON.stringify({schema:3,selected:'classic',charts:{classic:chart},prefs:{muted:true}})]]);
   const disk={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   const encore=new LogBook(disk).freeWatch(0);
   assert.equal(encore.s.wave,0);assert.ok(encore.s.free);
   const t=await watchPage(c,url,'keel-new-free');
-  await openWatch(t,encore.s,{},chart.wins);
+  await openWatch(t,encore.s,{},{0:win});
   await badge(t).waitFor();await open(t);await cardBadge(t).waitFor();
   // Closing/reopening without ever choosing Keel leaves the discrete badge.
   await t.act('trayClose');await badge(t).waitFor();

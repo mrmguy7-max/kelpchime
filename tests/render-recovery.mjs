@@ -8,12 +8,12 @@ import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
 import {clone,openWatch} from './scenario.mjs';
 
-function iron(){
- const g=new Game(2);g.s.runId='qa-iron';
+function iron(layout){
+ const g=new Game(2,undefined,'classic',{layout});g.s.runId='qa-iron';
  assert.ok(g.build(3,'dart')&&g.upgrade(3,0)&&g.upgrade(3,0)&&g.start());
  while(g.s.mode==='sail')g.step();
  assert.ok(g.start());while(g.s.tick<173)g.step();
- assert.deepEqual([g.s.life,g.s.money,g.s.enemies.length,g.wave.queue.length-g.s.next],[6,71,3,11]);
+ assert.deepEqual([g.s.life,g.s.money,g.s.enemies.length,g.wave.queue.length-g.s.next],layout?[6,69,4,11]:[6,71,3,11]);
  assert.ok(Game.restore(g.s));return clone(g.s)
 }
 
@@ -92,11 +92,12 @@ async function away(t,id,mode){
  intact(actual,before);t.noErrors();return saved
 }
 
-async function ironReturn(t){
+async function ironReturn(t,layout){
  const {p}=t;
- await openWatch(t,iron(),{speed:2,autoNext:true,autoDelay:0,pauseEdit:true});
- const before=await score(p);assert.equal(Object.keys(before.icons).length,6);
+ await openWatch(t,iron(layout),{speed:2,autoNext:true,autoDelay:0,pauseEdit:true});
  await t.act('resume');
+ if(await t.button('trayOpen').count())await t.act('trayOpen');
+ const before=await score(p);assert.equal(Object.keys(before.icons).length,6);
  const saved=await away(t,2,'layers');
  await t.panel('pause').waitFor();await idle(p);
  assert.equal(await t.autoChoice().inputValue(),'instant');
@@ -205,24 +206,28 @@ async function islands(t,list){
  }
 }
 const {server,url}=await serve(0,process.env.KELP_DOCS);
-async function run(name){
+async function run(name,layout=null){
  const profile={compact,phone,desktop,webkit:iphone,maps:phone}[name];
  assert.ok(profile);
  const b=await launch(name==='webkit'?'webkit':'chromium'),c=await contextFor(b,profile);
  let t;
  try{
-   t=await watchPage(c,url,'recovery-'+name,{before:p=>p.addInitScript(surfaces)});
+   t=await watchPage(c,url,'recovery-'+name+(layout?'-extended':'-original'),{before:p=>p.addInitScript(surfaces)});
    await t.offlineReady();await c.setOffline(true);
    if(name==='maps')await islands(t,levels.map(l=>l.id));
    else{
-    await ironReturn(t);await failures(t);await overlap(t);
-    await islands(t,[0,4,8,17]);
-    if(name==='compact')await returnToExercises(t)
+    await ironReturn(t,layout);await failures(t);await overlap(t);
+    if(!layout){
+     await islands(t,[0,4,8,17]);
+     if(name==='compact')await returnToExercises(t)
+    }
    }
    t.noErrors()
  }catch(e){if(t)await t.screenshot('failed',true);throw e}
  finally{await b.close()}
 }
 try{
- for(const name of process.argv.length>2?process.argv.slice(2):['compact','webkit','maps'])await run(name)
+ for(const name of process.argv.length>2?process.argv.slice(2):['compact','webkit','maps']){
+  await run(name);if(name==='compact')await run(name,levels[2].layout)
+ }
 }finally{server.close()}

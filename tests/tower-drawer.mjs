@@ -162,7 +162,7 @@ async function unclipped(label,type){
  assert.ok(painted,'Each line is visible without ellipsis: '+type)
 }
 async function fullNames(name){
- const [width,height]=views[name],c=await contextFor(engine,{width,height},name!=='desktop');
+ const [width,height]=name==='short'?[568,320]:views[name],c=await contextFor(engine,{width,height},name!=='desktop');
  try{
   const t=await watchPage(c,url,'floating-tray-all-names-'+name),p=t.p;
   const {state}=checkpoint(17,12);
@@ -172,16 +172,40 @@ async function fullNames(name){
   assert.equal(typeNames.length,16);
   assert.deepEqual(typeNames.map(([x])=>gear[x].name),typeNames.map(([,y])=>y));
   const site=state.towers.findIndex(tower=>!tower)+1;assert(site);
+  const active=name==='short'||name==='landscape';
+  if(active){
+   await t.act('start');await t.button('ring').waitFor();
+  }
+  let paintedActions=0;
   for(const [key,n] of typeNames){
    const card=t.button('pick','[data-type="'+key+'"]');
    await t.act('pick','[data-type="'+key+'"]');
    await unclipped(card.locator('b'),name+' card '+n);
-   if(name==='compact')await hit(t,17,site);
+   if(name==='compact'||active){
+    // With the short side dock, verify actual valid placement where possible.
+    const actualSite=name==='compact'?site:await p.evaluate(async type=>{
+     const {preview}=await import('./board.js'),g=window.trayProbe.game;
+     return 1+g.s.towers.findIndex((tower,i)=>!tower&&preview(g,{index:i,type})?.legal);
+    },key)||site;
+    await hit(t,17,actualSite);
+   }
    const detail=p.locator('#buildCard .trayDetail b');
    assert.equal(await detail.textContent(),n);
    await unclipped(detail,name+' detail '+n);
-   if(name==='compact')await t.act('cancel');
+   if(active){
+    const build=t.button('build'),cancel=t.button('cancel'),exit=await cancel.boundingBox();
+    assert(exit.width>=43.9&&exit.height>=43.9,name+' '+n+': Cancel remains touch-sized '+JSON.stringify(exit));
+    const g=await geometry(p);assert(g.controls&&g.hits,name+' active placement remains within the side dock');
+    if(await build.count()){
+     const c=await build.boundingBox();assert(c.width>=44&&c.height>=44&&c.x>=exit.x+exit.width);
+     await unclipped(build.locator('[data-build]'),name+' Build '+n);
+     await unclipped(build.locator('.coins'),name+' cost '+n);
+     paintedActions++;
+    }
+   }
+   if(name==='compact'||active)await t.act('cancel');
   }
+  if(active)assert(paintedActions>=6,'Exercise actual enabled or costed placement, not just labels');
   if(name==='phone')await accessibility(t,'16 canonical drawer names at high contrast and reduced motion');
   await t.screenshot('full-name',true);
   t.noErrors();console.log(name+': 16/16 complete visible Field Guide card names and selection details, including Leviathan Keel.')
@@ -202,5 +226,5 @@ async function bossTell(){
 }
 try{
  const names=process.argv.length>2?process.argv.slice(2):[...Object.keys(views),'countdown','names','boss'];
- for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','desktop'])await fullNames(v);else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
+ for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','short','landscape','desktop'])await fullNames(v);else if(n==='short-names')for(const v of ['short','landscape'])await fullNames(v);else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
 }finally{await engine.close();server.close()}
