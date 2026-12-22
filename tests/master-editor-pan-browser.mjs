@@ -58,6 +58,17 @@ function read(e,i){
   inert:plate.inert,translate:transform==='none'?0:new DOMMatrixReadOnly(transform).m42};
 }
 const sameBox=(a,b,key)=>a[key].every((v,i)=>Math.abs(v-b[key][i])<=.2);
+function stableHeader(q,l,n,notice,first){
+ const {meta}=q;
+ assert.equal(meta.title.text,l.name+' · '+l.pads.length+' sites',notice+' full map name and site count');
+ assert.equal(meta.summary.text,'Sites changed: '+n,notice+' accurate override count');
+ assert.equal(meta.summary.lines.length,1,notice+' override count on a single line');
+ const [[left,,right]]=meta.summary.lines;
+ assert(left>=meta.summary.box[0]-.6&&right<=meta.summary.box[2]+.6&&
+  meta.title.lines.every(b=>b[2]<left),notice+' header text is not obscured '+JSON.stringify(meta));
+ if(first)assert(sameBox(first.meta,meta,'box')&&sameBox(first.meta.title,meta.title,'box')&&
+  sameBox(first.meta.summary,meta.summary,'box'),notice+' preserved header geometry '+JSON.stringify({first:first.meta,meta}));
+}
 async function profile(width,height,maps){
  const ctx=await browser.newContext(options({width,height},true));
  const name=width+'x'+height,compact=width<height&&height<=680;
@@ -78,6 +89,7 @@ async function profile(width,height,maps){
   assert.deepEqual(await choose.locator('option').evaluateAll(items=>items.map(n=>Number(n.value)).sort((a,b)=>a-b)),
    [...journey].sort((a,b)=>a-b),'the fixture reaches every real course');
   let moved=0,escapes=0;
+  const countMap=maps.includes(20)?20:22; // Actual Convoy reflow case or a long-title boundary control.
   for(id of maps){
    const l=levels[id],i=l.pads.reduce((best,point,j)=>point.y>l.pads[best].y?j:best,0);
    await choose.selectOption(String(id));await t.act('masterSites');
@@ -85,6 +97,7 @@ async function profile(width,height,maps){
    const notice=()=>JSON.stringify({engine,name,id,site:i+1});
    const point=()=>editor.evaluate(read,i);
    await frames(p);const first=await point();
+   stableHeader(first,l,0,notice());
    assert(first.hit&&!first.inert&&first.translate===0&&first.pad[2]-first.pad[0]>=43.9&&first.pad[3]-first.pad[1]>=43.9,notice());
    await p.evaluate(()=>{window.masterPanControlProof.events.length=0});
    await p.touchscreen.tap(first.x,first.y);
@@ -100,10 +113,11 @@ async function profile(width,height,maps){
     return q;
    };
    const open=await selected(compact);
+   stableHeader(open,l,1,notice(),first);
    if(open.translate<0)moved++;
    if(name==='390x680'&&id===19){
-    await p.setViewportSize({width,height:681});await frames(p);await selected(false);
-    await p.setViewportSize({width,height:680});await frames(p);await selected(true);
+    await p.setViewportSize({width,height:681});await frames(p);stableHeader(await selected(false),l,1,notice());
+    await p.setViewportSize({width,height:680});await frames(p);stableHeader(await selected(true),l,1,notice(),first);
    }
    const method=id%2===0?'Escape':'Back to map';
    const previous=await p.evaluate(()=>{
@@ -138,6 +152,28 @@ async function profile(width,height,maps){
      await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);editedBack=await point();
     }catch(e){probeError=e.message}
     assert.fail(notice()+' editor geometry changed '+JSON.stringify({method,delta,first,open,back,editedFresh,editedSelected,editedBack,probeError}));
+   }
+   stableHeader(back,l,1,notice(),first);
+   if(id===countMap){
+    const j=i===0?1:0,point2=()=>editor.evaluate(read,j),base=await point2();
+    for(const [action,attribute,number,effect] of [
+     ['masterEffect','[data-key="fast"]',2,'fast'],['masterAll','',l.pads.length,'fast'],['masterDefaults','',0,'map']
+    ]){
+     const q=await point2();assert(q.hit,notice()+' edit the second real site');
+     await p.touchscreen.tap(q.x,q.y);
+     await editor.locator('.masterSiteInfo[data-open=true]').waitFor();
+     await t.act(action,attribute);await frames(p);
+     const updated=await point2();
+     assert(updated.pressed==='true'&&updated.id===String(j)&&updated.effect===effect&&updated.shown,notice()+' '+action+' uses the selected site');
+     stableHeader(updated,l,number,notice(),first);
+     assert.equal(await editor.locator('.masterPad:not([data-effect="map"])').count(),number,notice()+' physical map count matches the header');
+     await t.act('masterBackMap');await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);
+     const returned=await point2();
+     stableHeader(returned,l,number,notice(),first);
+     assert(returned.hit&&returned.active&&returned.translate===0&&sameBox(base,returned,'board')&&sameBox(base,returned,'pad'),
+      notice()+' '+action+' retains unpanned board, pad, and focus');
+     await t.screenshot('header-'+number);
+    }
    }
    await t.act('masterDone');await setup.waitFor();
   }

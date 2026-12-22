@@ -60,7 +60,7 @@ export class MasterEditor{
     options.map(([key,name])=>button('<b>'+name+'</b><small>'+{map:'Keep map effect',neutral:'Standard reload',fast:'−20% reload time',slow:'+25% reload time'}[key]+'</small>',
       'masterEffect','data-key="'+key+'" aria-pressed="'+(key===value)+'"')).join('')+'</div><p>Keel recovery and Loom cuts unchanged.</p>';
   return topOfSheet('Customize sites','Master’s Watch')+
-   '<p class="masterMeta"><b>'+l.name+' · '+l.pads.length+' sites</b><span>'+summary(config)+'</span></p>'+
+   '<p class="masterMeta"><b>'+l.name+' · '+l.pads.length+' sites</b><span>Sites changed: '+count(config)+'</span></p>'+
    '<div class="masterPool"><div class="masterPlate" style="--pW:'+420/h*100+'cqh;--pH:'+h/420*100+'cqw">'+
    '<img src="./'+l.scene.painting+'" alt="'+l.name+' map with its paths and bell towers">'+gate+boxes+'</div></div>'+
    '<section class="masterSiteInfo" data-open="'+(site!==null)+'"><div class="masterMeta"><label>Site <select name="masterSite">'+

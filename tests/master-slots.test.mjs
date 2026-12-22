@@ -8,6 +8,7 @@ import {keelDelay} from '../docs/keel.js';
 import {KEY,progressResetKey} from '../docs/storage.js';
 import {masterConfig,masterMap,masterWatch} from '../docs/master-watch.js';
 import {masterSlots,slotKey,slotLimit,slotName,commitMasterSlot} from '../docs/master-slots.js';
+import {MasterEditor} from '../docs/master-editor.js';
 
 const ranked=(stars=3)=>({schema:3,charts:Object.fromEntries(['classic','surge','tempest'].map(mode=>[mode,{stars:Array(24).fill(stars)}]))});
 const disk=(stars=3)=>{
@@ -61,6 +62,20 @@ test('all canonical maps retain identical pads, waves and art; Sunken Kiln honor
  g.s.wave=2;assert.notDeepEqual(g.gold,g.level.gold);
  for(const effects of [[[0,'mystery']],[[0,'fast'],[0,'neutral']],[[100,'fast']],[[2,'fast'],[1,'neutral']]])assert.equal(config({effects}),null);
 });
+test('the editor names every real course and reports zero, one, multiple and all site changes',()=>{
+ for(const l of levels){
+  if(l.fixture)continue;
+  const editor=new MasterEditor(l.id,'classic',{});
+  for(const n of [0,1,2,l.pads.length]){
+   editor.setEffects(l.pads.slice(0,n).map((_,i)=>[i,'slow']));
+   const heading=editor.sites().match(/<p class="masterMeta"><b>([^<]+)<[/]b><span>([^<]+)<[/]span><[/]p>/);
+   assert.deepEqual(heading?.slice(1),[l.name+' · '+l.pads.length+' sites','Sites changed: '+n]);
+   const summary=n?n+' of '+l.pads.length+' sites customized':'Map defaults on all sites';
+   assert(editor.setup().includes('<small>'+summary+'</small>'),'setup retains the full map-defaults / customized summary');
+  }
+ }
+});
+
 test('five physical slots allow actual named save/open/replace/delete but not a sixth, stale replace or fake reserved state',()=>{
  const store=disk(),before=store.getItem(KEY);
  for(let i=1;i<=slotLimit;i++)assert.equal(transact(store,i,'save'),'ok');
