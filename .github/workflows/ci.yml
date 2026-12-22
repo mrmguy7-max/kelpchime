@@ -89,32 +89,43 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install the exact browser
+        id: portrait_browser
         run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
       - name: Install offline, tour all 24 rebuilt courses and buy on a native pad
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_PORTRAIT_PROFILES: compact,main,tall,long,landscape
         run: node tests/portrait-boards-browser.mjs "${{ matrix.browser }}"
       - name: Preserve the selected pad while changing towers
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
       - name: Explain coverage and show the Keel price with its assigned outlet
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/placement-coverage-browser.mjs "${{ matrix.browser }}"
       - name: Show Keel outlet losses before a confirmed Kiln upgrade
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/keel-pressure-browser.mjs "${{ matrix.browser }}"
       - name: Keep Keel unlock and keyboard focus visible through cache changes
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_SHOTS: '1'
         run: node tests/keel-cue-focus-browser.mjs "${{ matrix.browser }}"
       - name: Verify the offline Editor, named slots, and scoped Reset
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
       - name: Keep selected sites visible on all 24 compact Master’s Watch maps
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-editor-pan-browser.mjs "${{ matrix.browser }}"
       - name: Settle a complete Master’s Watch without changing campaign saves
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-result-browser.mjs "${{ matrix.browser }}"
       - name: Keep all four live boss warnings and health readable with the roster open
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
         run: node tests/boss-roster-browser.mjs
       - name: Play real paid late waves offline at normal speed
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
         run: npm run test:score3-live
@@ -171,12 +182,14 @@ jobs:
           KELP_VISUAL_PERF: '1'
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
       - name: Spot-check the intermediate 360-pixel layout
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
         env:
           KELP_VISUAL_SIZES: '360'
           KELP_VISUAL_MAPS: '02,07,14,24'
           KELP_VISUAL_RESULTS: test-results/coast-visual-small
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
       - name: Observe natural Bell contact with and without reduced motion
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" contacts
       - name: Check each island's advice and paid boss phases in both tray states
         if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' }}
@@ -198,13 +211,17 @@ jobs:
           name: kelp-coast-visibility-${{ matrix.browser }}
           path: |
             test-results/coast-visual/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual/${{ matrix.browser }}-atlas/failures.json
             test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-contrast.png
             test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-previous-contrast.png
             test-results/coast-visual/${{ matrix.browser }}-atlas/*-FAILED.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/*-FAILED-pixels.json
             test-results/coast-visual/${{ matrix.browser }}-contacts/
             test-results/coast-visual-small/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/failures.json
             test-results/coast-visual-small/${{ matrix.browser }}-atlas/360-??-contrast-open.png
             test-results/coast-visual-small/${{ matrix.browser }}-atlas/*-FAILED.png
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/*-FAILED-pixels.json
           retention-days: 3
           if-no-files-found: warn
           compression-level: 0
@@ -350,6 +367,7 @@ jobs:
             test-results/campaign-roster-${{ matrix.browser }}/witness.json
             test-results/campaign-roster-${{ matrix.browser }}/*-keel-w12-visible.png
             test-results/campaign-roster-${{ matrix.browser }}/*-earned-freeplay.png
+            test-results/roster-rollback/${{ matrix.browser }}/*/*-compatible-play.png
             test-results/targeting/*/${{ matrix.browser }}/checks.json
             test-results/*targeting-failure*.png
           retention-days: 3

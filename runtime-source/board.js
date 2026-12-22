@@ -183,10 +183,10 @@ function bottom(ctx,img,l,dx,dy,below=dy){
  }
  ctx.restore()
 }
-// Draw each shared reach once. The same registered foreground masks used
-// to hide swimmers preserve the metal and solid parts of the architecture.
-export function coastContrast(ctx,l,lanes,gates,last){
- const all=new Path2D(),active=new Path2D(),bounds=new Path2D();
+// Draw each shared reach once. Keep normal chevrons and contrast ink
+// off the same registered architecture that sits in front of swimmers.
+export function coastContrast(ctx,l,lanes,gates,last,dark=true){
+ const bounds=new Path2D();
  bounds.rect(-48,-48,WIDTH+96,(l.height||HEIGHT)+96);
  ctx.save();
  for(const g of gates)for(const piece of g.pieces){
@@ -196,24 +196,26 @@ export function coastContrast(ctx,l,lanes,gates,last){
   open.addPath(bounds);open.addPath(piece);
   ctx.clip(open,'evenodd')
  }
- for(const [i,r] of l.routes.entries()){
-  // The contrast line follows the very same world route into the open
-  // doorway. Its flat cap does not overshoot; the masks cut it at solid art.
-  const path=laneCurve(r);all.addPath(path);
-  if(lanes.includes(i))active.addPath(path)
- }
- ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=34;
- ctx.strokeStyle='#00202d75';ctx.stroke(all);
- if(lanes.length){
-  ctx.lineWidth=2;ctx.strokeStyle='#fbfce478';
-  ctx.setLineDash([3,6]);ctx.stroke(active);ctx.setLineDash([])
+ if(dark){
+  const all=new Path2D(),active=new Path2D();
+  for(const [i,r] of l.routes.entries()){
+   // Flat cap ends at the real contact; the shared masks protect solid art.
+   const path=laneCurve(r);all.addPath(path);
+   if(lanes.includes(i))active.addPath(path)
+  }
+  ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=34;
+  ctx.strokeStyle='#00202d75';ctx.stroke(all);
+  if(lanes.length){
+   ctx.lineWidth=2;ctx.strokeStyle='#fbfce478';
+   ctx.setLineDash([3,6]);ctx.stroke(active);ctx.setLineDash([])
+  }
  }
  ctx.lineCap='round';last?.();
  ctx.restore()
 }
 function channel(ctx,l,lanes,contrast,gates){
  const {line,at}=brush(ctx);
- const protectedCoast=contrast&&l.portrait&&gates.length;
+ const protectedCoast=l.portrait&&gates.length;
  const accents=()=>l.routes.forEach((route,i)=>{
    const active=lanes.includes(i);
    if(contrast&&!protectedCoast){
@@ -234,7 +236,7 @@ function channel(ctx,l,lanes,contrast,gates){
     }
    }
  });
- if(protectedCoast)coastContrast(ctx,l,lanes,gates,accents);else accents();
+ if(protectedCoast)coastContrast(ctx,l,lanes,gates,accents,contrast);else accents();
  l.routes.forEach((_,i)=>gateLetter(ctx,l,i,lanes.includes(i)))
 }
 function gateLetter(ctx,l,i,active,front=false){

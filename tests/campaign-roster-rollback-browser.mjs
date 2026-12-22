@@ -6,7 +6,7 @@ import {cp,mkdtemp,mkdir,readFile,rm} from 'node:fs/promises';
 import {join,relative,resolve,sep} from 'node:path';
 import {tmpdir} from 'node:os';
 import {serve} from '../tools/serve.mjs';
-import {KEY} from '../docs/storage.js';
+import {KEY,runKey} from '../docs/storage.js';
 import {levels} from '../docs/levels.js';
 import {gear} from '../docs/catalog.js';
 import {launch,contextFor,watchPage,compact,iphone} from './ui.mjs';
@@ -29,8 +29,9 @@ async function chart(t){
  await t.act('chart');await t.act('sea','[data-id="'+levels[id].chapter+'"]');await t.act('island','[data-id="'+id+'"]');
  assert.match(await t.p.locator('#destination').innerText(),/Three Sisters/);
 }
-async function go(t,free){
- if(free){await chart(t);await t.act('free','[data-id="'+id+'"]')}else await t.act('go');
+async function go(t,free,select=false){
+ if(free||select){await chart(t);if(free)await t.act('free','[data-id="'+id+'"]');else await t.act('sail')}
+ else await t.act('go');
  await t.p.locator('#seabed').waitFor({state:'hidden'});
  assert.equal(await t.p.locator('#hud h2').innerText(),levels[id].name);
 }
@@ -87,9 +88,28 @@ async function one({free=false,rewind=false,type='kiln'}={}){
   }
   assert.equal(await raw(t,k),bytes,'repeated old button actions leave the active envelope byte-exact');
   if(free)assert.deepEqual(await victory(t),payment);
+  const anotherIsland=!free&&!rewind&&type==='kiln';
+  if(anotherIsland){
+   // Verify an ordinary compatible island is playable in this same old-worker
+   // profile; the rejected Three Sisters checkpoint is not a global lock.
+   const other=levels[0],revision=held.state.scoreRevision,otherKey=runKey(0,held.state.difficulty,false,revision,other.layout);
+   assert.notEqual(otherKey,k);
+   await t.act('sea','[data-id="'+other.chapter+'"]');await t.act('island','[data-id="0"]');
+   assert.match(await t.p.locator('#destination h2').innerText(),/Kitewater Reach/);
+   await t.act('sail');await t.p.locator('#seabed').waitFor({state:'hidden'});
+   assert.equal(await t.p.locator('#hud h2').innerText(),other.name);
+   const shells=await t.money();await t.issue(['build',0,'dart']);assert.equal(await t.money(),shells-gear.dart.cost);
+   await t.act('start');await t.button('ring').waitFor();
+   await t.p.waitForFunction(key=>{const run=JSON.parse(localStorage.getItem(key))?.state;
+    return run?.id===0&&run.mode==='sail'&&run.tick>0&&run.towers[0]?.type==='dart'},otherKey,{timeout:8000});
+   assert.equal(await raw(t,k),bytes,'playing another compatible island never changes the protected watch');
+   await t.p.screenshot({path:join(output,t.label+'-compatible-play.png')});
+   await t.act('pause');await t.panel('pause').waitFor();
+   console.log(engine,'same prior-worker profile played Classic Kitewater with paid Harpoon; Three Sisters protected bytes stayed exact');
+  }
 
   t=await move(t,current,root,host.url,releases[1],kind+'-re-upgraded');
-  await go(t,free);await t.panel('pause').waitFor();assert.equal(await raw(t,k),bytes);
+  await go(t,free,anotherIsland);await t.panel('pause').waitFor();assert.equal(await raw(t,k),bytes);
   assert.equal(await t.money(),held.state.money);if(free)assert.deepEqual(await victory(t),payment);
   if(free){
    await t.act('home');await t.act('settings');await t.act('resetProgress');await t.act('cancelProgressReset');

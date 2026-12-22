@@ -29,9 +29,13 @@ test('the 216 total is exactly the ordinary accepted independently earned chart'
 test('every existing matchup maps to current native waves and a validated maximum',()=>{
  const store=source(recorded());
  for(const map of levels)for(const mode of modes){
-  const l=levelFor(map.id,mode,normalScore(mode));
+  const revision=normalScore(mode),ranked=levelFor(map.id,mode,revision);
   if(map.fixture){assert.equal(masterMap(map.id,mode),null);continue}
-  assert.equal(masterMap(map.id,mode),l);
+  const l=levelFor(map.id,mode,revision,false,1,map.layout,true);
+  assert.equal(masterMap(map.id,mode),l,'exact cached course with the original side roster');
+  assert.deepEqual(l.open,map.open,'cumulative ranked unlocks do not change Master’s tower restrictions');
+  for(const key of ['layout','scene','routes','pads','waves','lights','bank','hearts'])
+   assert.deepEqual(l[key],ranked[key],map.name+' '+mode+' native '+key);
   const opts={version:1,id:map.id,mode,waves:l.waves.length};
   const g=masterWatch(opts,undefined,store);
   assert.equal(g.level,l);assert.equal(g.s.scoreRevision??1,normalScore(mode));

@@ -60,6 +60,11 @@ test('all 24 exact boards x 3 difficulty use one contrast stroke, independently 
   assert.deepEqual(calls[1].clip,calls[0].clip);
   assert.equal(calls[0].p.ops.length,l.routes.length);
   assert.equal(calls[1].p.ops.length,active.length);
+  const normal=[];
+  coastContrast(ctx,l,active,gates,()=>normal.push(...ctx.current),false);
+  assert.equal(frames.length,0);
+  assert.equal(calls.length,2,'normal mode must not gain contrast strokes');
+  assert.deepEqual(normal.map(p=>p.ops[1][1]),pieces,'ordinary chevrons use the identical Bell exclusions');
   for(const [i,op] of calls[0].p.ops.entries()){
    assert.equal(op[0],'subpath');
    const r=l.routes[i],last=r.samples.at(-1);

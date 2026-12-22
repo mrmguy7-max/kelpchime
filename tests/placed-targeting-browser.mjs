@@ -39,21 +39,41 @@ const camera=p=>p.locator('#board').evaluate(c=>{
 });
 const prefs={pauseEdit:false,autoNext:false,music:false,reduced:true};
 
-async function physical(t,control,{min=true}={}){
- await control.scrollIntoViewIfNeeded();
+async function physical(t,control,{min=true,scroll=true}={}){
+ if(scroll)await control.scrollIntoViewIfNeeded();
  return control.evaluate((b,min)=>{
-  const r=b.getBoundingClientRect(),issues=[];
+  const r=b.getBoundingClientRect(),issues=[],outside=g=>g.width>1&&g.height>1&&
+   (g.left<r.left-1||g.right>r.right+1||g.top<r.top-1||g.bottom>r.bottom+1);
   const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
   if(r.x<-.6||r.y<-.6||r.right>innerWidth+.6||r.bottom>innerHeight+.6)issues.push('outside viewport');
   if(min&&(r.width<43.8||r.height<43.8))issues.push('under 44px');
   if(!b.contains(hit))issues.push('tap covered by '+hit?.outerHTML.slice(0,150));
-  const q=document.createRange();q.selectNodeContents(b);
-  for(const g of q.getClientRects()){
-   // Each text/sprite run belongs to its actual control or line box.
-   if(g.width>1&&g.height>1&&(g.left<r.left-1||g.right>r.right+1))issues.push('clipped content');
+  const q=document.createRange(),walk=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
+  for(let n=walk.nextNode();n;n=walk.nextNode()){
+   if(!n.nodeValue.trim())continue;
+   const sr=n.parentElement.closest('.sr');
+   // An intentionally clipped one-pixel assistive label is announced, not
+   // painted; Range reports the unpainted glyph's full width nevertheless.
+   if(sr&&b.contains(sr)&&sr.getBoundingClientRect().width<=1&&getComputedStyle(sr).clipPath!=='none')continue;
+   q.selectNodeContents(n);
+   if([...q.getClientRects()].some(outside))issues.push('clipped visible content: '+n.nodeValue.trim());
   }
+  if([...b.querySelectorAll('svg.icon')].some(e=>outside(e.getBoundingClientRect())))issues.push('clipped icon');
   return {text:b.innerText,issues,at:[r.x,r.y,r.width,r.height]}
  },min).then(result=>{assert.deepEqual(result.issues,[],t.label+' '+JSON.stringify(result));return result});
+}
+async function glyphDiscrimination(t,sell,refund){
+ assert.equal(await sell.getAttribute('aria-label'),'Sell for '+refund+' shells');
+ const probe=async readOnly=>sell.evaluate((b,readOnly)=>{
+   const node=document.createElement('span');node.dataset.glyphProbe='true';node.textContent='deliberate overflowing label';
+   if(readOnly)node.className='sr';
+   else {node.setAttribute('aria-hidden','true');node.style.cssText='position:absolute;left:-22px;top:12px;white-space:nowrap'}
+   b.append(node)
+ },readOnly);
+ try{await probe(true);await physical(t,sell);}
+ finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
+ try{await probe(false);await assert.rejects(physical(t,sell),/clipped visible content: deliberate overflowing label/)}
+ finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
 }
 async function action(t,do_,attr=''){
  const a=t.button(do_,attr);await a.waitFor();await physical(t,a);
@@ -142,7 +162,7 @@ async function priority(t,g,i,sample,all){
   if(['Last','Weak'].includes(name)){
    assert.equal(saved.aim,'First');assert.equal(JSON.parse(await raw(t,keyOf(g.s))).aimV1,g.s.runId);
   }
-  await show(t,sample,name.toLowerCase(),new RegExp('^'+name+'$'));
+  await show(t,sample,name==='First'?'wrapped-first':name.toLowerCase(),new RegExp('^'+name+'$'));
  }
 }
 async function review(t,type,sample){
@@ -167,7 +187,10 @@ async function review(t,type,sample){
  const upgrade=t.button('upgrade'),sell=t.button('sell');
  assert.ok(await upgrade.isVisible());const {text:offer}=await physical(t,upgrade);
  assert.match(offer,/\b\d+\b/,'upgrade still shows its price');
- if(await sell.count())assert.match((await physical(t,sell)).text,/Sell.*\d/s,'sell still shows the exact refund');
+ if(await sell.count()){
+  const refund=g.refund(i);assert.match((await physical(t,sell)).text,new RegExp('Sell.*'+refund,'s'),'sell still shows the exact refund');
+  if(!record&&type==='dart'&&sample.viewport.width===320)await glyphDiscrimination(t,sell,refund);
+ }
  sample.actions.push({step:'paid-actions-available',label:offer,at:done,ms:Date.now()-sample.start});
  if(record&&type==='kelp'){
   await away(t);await show(t,sample,'tap-away');
@@ -179,7 +202,14 @@ async function review(t,type,sample){
   assert.equal((await gameState(t,g.s)).towers[i].grade,1);
   assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
   await workshop(t).locator('.branch').first().waitFor();
-  for(const b of await t.button('upgrade').all())assert.match((await physical(t,b)).text,/\b\d+\b/);
+  for(const [branch,b] of (await t.button('upgrade').all()).entries()){
+   const {text}=await physical(t,b,{scroll:false});
+   assert(text.includes(gear[type].branches[branch])&&text.includes(String(gear[type].price[1])),text);
+  }
+  await physical(t,t.button('cancel'),{scroll:false});
+  if(await t.button('sell').count())await physical(t,t.button('sell'),{scroll:false});
+  if([320,568].includes(sample.viewport.width)&&['dart','ram','buoy','urchin','loom','keel'].includes(type))
+   await t.p.screenshot({path:join(output,sample.name+'-both-paid-branches.png')});
   await action(t,'cancel');
  }
  await assertWorker(t,release);t.noErrors();delete sample.start;

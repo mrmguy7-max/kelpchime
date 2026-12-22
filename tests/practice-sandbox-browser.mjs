@@ -48,7 +48,7 @@ async function configure(t,{id,difficulty,wave,free}){
  await p.locator('#sandboxWave').selectOption((free?'f':'')+wave);
  await touchTarget(t.button('sandboxStart'));
  await t.act('sandboxStart');await settled(t);
- assert.match(await phase(t),new RegExp('Sandbox'+(free?' Freeplay':'')+' · W'+wave+'$'));
+ assert.match(await phase(t),new RegExp('Sandbox'+(free?' Freeplay':'')+' · W'+wave+'$','i'));
  assert.match(await t.p.locator('#hud .wallet').innerText(),/Free builds/);
  const roster=await t.p.locator('#towerKit button.pick').evaluateAll(ns=>ns.map(n=>n.dataset.type));
  assert.deepEqual(roster,[...types]);
@@ -83,7 +83,7 @@ async function shore(t,size){
  assert.match(await end.innerText(),/No campaign rewards or changes to campaign saves/);
  assert.equal(await t.button('start').count(),0);
  await t.act('reset');await settled(t);
- assert.match(await phase(t),/Sandbox · W1/);
+ assert.match(await phase(t),/Sandbox · W1$/i);
  assert.doesNotMatch(await t.p.locator('#posts button'+id(0)).getAttribute('aria-label'),/rank \d/);
  await buy(t,1,'lens'); // not in the normal Shore 1 roster, same 0 cost
  await t.act('site',id(1));assert.match(await t.button('sell').innerText(),/Remove/);await t.act('sell');
@@ -119,7 +119,7 @@ async function encore(t,size){
  await t.panel('practice').waitFor();
  assert.equal(await t.p.locator('#sandboxWave').inputValue(),'f6');
  await configure(t,{id:17,difficulty:'tempest',wave:50,free:false});
- assert.match(await phase(t),/Sandbox · W50/);
+ assert.match(await phase(t),/Sandbox · W50$/i);
  await shot(t,'last-ordinary-'+size.width);
  results.push({case:'Tempest Freeplay 6 and Abyss ordinary 50 without unlocks inside Practice',size});
 }

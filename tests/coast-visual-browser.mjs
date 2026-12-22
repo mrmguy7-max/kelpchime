@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {copyFile,mkdir,writeFile} from 'node:fs/promises';
 import {join,resolve} from 'node:path';
 import {serve} from '../tools/serve.mjs';
 import {Game} from '../docs/game.js';
@@ -27,13 +27,14 @@ const wanted=process.env.KELP_VISUAL_MAPS?.split(',').map(Number);
 const maps=wanted?all.filter(l=>wanted.includes(l.ordinal)):all;
 const sizes={'320':[320,568],'360':[360,840],'390':[390,844],'412':[412,915],'568':[568,320],'1366':[1366,768]};
 const profiles=(process.env.KELP_VISUAL_SIZES||(mode==='atlas'?'320,390,412':'320,390')).split(',');
-const [a,b]=await Promise.all([serve(0,pinned),serve(0)]),browser=await launch(engine),rows=[];
+const [a,b]=await Promise.all([serve(0,pinned),serve(0)]),browser=await launch(engine),rows=[],failures=[];
 const resultsBasename=label=>join(evidence,label+'.png');
 const shot=(p,label)=>p.screenshot({path:resultsBasename(label),animations:'disabled'});
 async function hook(p){
  await p.evaluate(async()=>{
-  const {Board}=await import('./board.js'),bind=Board.prototype.bind,emit=Board.prototype.emit;
-  const state=globalThis.coastReview={hit:null};
+  const {Board}=await import('./board.js'),{WIDTH}=await import('./routes.js');
+  const bind=Board.prototype.bind,emit=Board.prototype.emit;
+  const state=globalThis.coastReview={hit:null,width:WIDTH};
   Board.prototype.bind=function(...args){state.board=this;return bind.apply(this,args)};
   Board.prototype.emit=function(e){
    const x=emit.call(this,e);
@@ -66,17 +67,38 @@ async function snap(t,pixels=true){
   q.draw(0);
   const m=c.getTransform(),r=q.canvas.getBoundingClientRect(),p=(x,y)=>[r.left+q.dx+x*q.zoom,r.top+q.dy+y*q.zoom];
   const exposed=(x,y)=>{const [a,b]=p(x,y),n=document.elementFromPoint(a,b);return n&&!n.closest('#commands')};
-  const base={id:l.id,zoom:q.zoom,camera:[q.dx,q.dy,r.x,r.y,r.width,r.height],height:l.height,paths:l.routes.map(r=>r.samples.map(p=>[p.x,p.y])),
+  const base={id:l.id,zoom:q.zoom,dpr:q.dpr,camera:[q.dx,q.dy,r.x,r.y,r.width,r.height],height:l.height,paths:l.routes.map(r=>r.samples.map(p=>[p.x,p.y])),
    pads:l.pads.map(({x,y})=>p(x,y)),ports:q.ports.map(g=>({x:g.x,y:g.y,end:[g.end.x,g.end.y],visible:!!exposed(g.end.x,g.end.y)})),
    contrast:q.contrast,reduce:!q.motion,exposed:Math.floor(Math.min(...[...document.querySelectorAll('#commands button')].filter(x=>x.offsetHeight).map(n=>n.getBoundingClientRect().top))-(r.top+q.dy+l.height*q.zoom))};
   if(!pixels)return base;
   const h=Math.min(canvas.height,Math.floor(m.f+m.d*l.height));
-  const hash=async y=>{
-   const a=c.getImageData(0,0,canvas.width,y).data;
-   return [...new Uint8Array(await crypto.subtle.digest('SHA-256',a))]
-    .map(v=>v.toString(16).padStart(2,'0')).join('')
+  const hash=async a=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',a))]
+    .map(v=>v.toString(16).padStart(2,'0')).join('');
+  const art=c.getImageData(0,0,canvas.width,h).data;
+  base.artHash=await hash(art);
+  // All 24 atlas scenes use the direct authored painting draw. Refuse to
+  // silently use a different source transform if future maps need one.
+  if(!l.portrait||l.transform||!q.bg)throw Error('No exact bare-paint reference for '+l.name);
+  const layer=(alpha=true)=>{
+   const p=document.createElement('canvas');p.width=canvas.width;p.height=h;
+   const g=p.getContext('2d',{alpha});g.setTransform(m);return g
   };
-  base.artHash=await hash(h);
+  const solid=layer();
+  for(const g of q.ports)for(const shape of g.pieces)solid.fill(shape);
+  const bare=layer(false);
+  bare.imageSmoothingEnabled=c.imageSmoothingEnabled;bare.imageSmoothingQuality=c.imageSmoothingQuality;
+  bare.drawImage(q.bg,0,0,globalThis.coastReview.width,l.height);
+  base.authoredHash=await hash(bare.getImageData(0,0,canvas.width,h).data);
+  // Preserve exact normal paint/cues outside the actual nonzero,
+  // anti-aliased Bell union. Inside it, both modes are separately checked
+  // against bare artwork with the unchanged eroded-stencil threshold.
+  const alpha=solid.getImageData(0,0,canvas.width,h).data;
+  let scope=0;
+  for(let i=3;i<alpha.length;i+=4)if(alpha[i]){
+   scope++;art[i-3]=art[i-2]=art[i-1]=art[i]=0
+  }
+  base.outsideBellHash=await hash(art);
+  base.bellScope=scope;
   base.faces=q.ports.map(g=>{
    // Use a tiny architecture-union raster strictly as a QA stencil, not
    // production. Erode before comparing to ignore clip anti-aliasing.
@@ -85,16 +107,20 @@ async function snap(t,pixels=true){
    z.setTransform(m.a,0,0,m.d,m.e-x,m.f-y);
    for(const p of g.pieces)z.fill(p);
    const mask=z.getImageData(0,0,size,size).data;
-   const img=c.getImageData(x,y,size,size).data;
-   const face=[];
+   const img=c.getImageData(x,y,size,size).data,paint=bare.getImageData(x,y,size,size).data;
+   const face=[],authored=[],points=[];
    // Visit every backing pixel; a 2px stride can discard most of a
    // compact painted Bell's eligible interior without testing its color.
    for(let j=3;j<size-3;j++)for(let k=3;k<size-3;k++){
     if(k+x<0||k+x>=canvas.width||j+y<0||j+y>=canvas.height)continue;
-    const n=j*size+k;if([-2,0,2,2*size,-2*size].every(d=>mask[(n+d)*4+3]>254))
-      face.push([img[n*4],img[n*4+1],img[n*4+2]])
+    const n=j*size+k;if([-2,0,2,2*size,-2*size].every(d=>mask[(n+d)*4+3]>254)){
+     if(j+y>=h)throw Error('Bell stencil outside authored paint: '+l.name);
+     face.push([img[n*4],img[n*4+1],img[n*4+2]]);
+     authored.push([paint[n*4],paint[n*4+1],paint[n*4+2]]);
+     points.push([x+k,y+j])
+    }
    }
-   return {box:[x,y,size,size],registered:[g.x,g.y,g.sx,g.sy],face}
+   return {box:[x,y,size,size],registered:[g.x,g.y,g.sx,g.sy],face,authored,points}
   });
   return base;
  },pixels);
@@ -114,20 +140,25 @@ async function timings(t){
  })
 }
 const parity=q=>[q.id,q.zoom,q.camera,q.height,q.paths,q.pads,q.ports];
-function paintMatch(normal,contrast,label,build){
- assert.equal(normal.faces.length,contrast.faces.length,label+' '+build+' Bell count');
- return normal.faces.map(({face,box,registered},i)=>{
-  const high=contrast.faces[i],v=high.face;
-  const info=JSON.stringify({label,build,gate:i,box,registered,zoom:normal.zoom,
-   camera:normal.camera,normalPixels:face.length,contrastPixels:v.length});
-  assert.deepEqual(high.box,box,'Bell probe drift '+info);
-  assert.equal(face.length,v.length,'Bell stencil parity '+info);
+function paintMatch(probe,reference,label,build,bare=false){
+ assert.equal(probe.faces.length,reference.faces.length,label+' '+build+' Bell count');
+ return probe.faces.map(({face,box,registered,points},i)=>{
+  const target=reference.faces[i],v=bare?target.authored:target.face;
+  const info=JSON.stringify({label,build,gate:i,box,registered,zoom:probe.zoom,
+   camera:probe.camera,actualPixels:face.length,referencePixels:v.length});
+  assert.deepEqual(target.box,box,'Bell probe drift '+info);
+  assert.deepEqual(target.points,points,'Bell stencil parity '+info);
   assert(face.length>20,'actual protected stencil pixels '+info);
-  let same=0;
-  for(const [p,j] of face.map((p,j)=>[p,j])){
-   if(p.every((a,c)=>Math.abs(a-v[j][c])<=3))same++;
+  let missed=0;const mismatch=[];
+  for(const [j,rgb] of face.entries()){
+   if(rgb.some((c,k)=>Math.abs(c-v[j][k])>3)){
+    missed++;
+    if(mismatch.length<60)mismatch.push({backing:points[j],screen:[
+      probe.camera[2]+points[j][0]/probe.dpr,probe.camera[3]+points[j][1]/probe.dpr],
+      actual:rgb,reference:v[j]})
+   }
   }
-  return same/face.length
+  return {survival:1-missed/face.length,missed,mismatch}
  });
 }
 async function atlas(l,key,w,h){
@@ -138,11 +169,13 @@ async function atlas(l,key,w,h){
   for(const u of [t,prior])await u.unlock(l.id);
   await Promise.all([loadFromHome(t,expected),loadFromHome(prior,previous)]);
   const old=await snap(prior),normal=await snap(t);
-  assert.equal(normal.artHash,old.artHash,'entire normal painted map inside art bounds');
-  assert.deepEqual(parity(normal),parity(old),'no geometry changes from sealed baseline');
-  if(w<h)assert(normal.ports.every(q=>q.visible));
   await shot(prior.p,label+'-previous-normal');
   await shot(t.p,label+'-normal');
+  assert.equal(normal.authoredHash,old.authoredHash,'unchanged authored painting inside art bounds');
+  assert.equal(normal.bellScope,old.bellScope,'same exact Bell paint scope');
+  assert.equal(normal.outsideBellHash,old.outsideBellHash,'normal paint and route cues pixel-identical outside Bell solids');
+  assert.deepEqual(parity(normal),parity(old),'no geometry changes from sealed baseline');
+  if(w<h)assert(normal.ports.every(q=>q.visible));
   await t.act('trayOpen');const open=await snap(t,false);
   assert.deepEqual(parity(open),parity(normal),'towers do not shift camera or hitboxes');
   await shot(t.p,label+'-normal-open');
@@ -154,11 +187,25 @@ async function atlas(l,key,w,h){
   // Preserve actual pixels even when the stencil floor or survival fails.
   await shot(prior.p,label+'-previous-contrast');
   await shot(t.p,label+'-contrast');
-  const survival=paintMatch(normal,high,label+' '+l.name,'candidate');
-  const oldSurvival=paintMatch(old,oldHigh,label+' '+l.name,'released');
+  const title=label+' '+l.name;
+  const normalArt=paintMatch(normal,normal,title,'normal vs authored paint',true);
+  const contrastArt=paintMatch(high,normal,title,'contrast vs authored paint',true);
+  const modeParity=paintMatch(high,normal,title,'contrast vs normal');
+  const priorArt=paintMatch(oldHigh,old,title,'previous contrast vs authored paint',true);
+  const priorModes=paintMatch(oldHigh,old,title,'previous contrast vs normal');
   const protectedPixels=normal.faces.map(q=>q.face.length),releasedPixels=old.faces.map(q=>q.face.length);
-  const stencil={map:l.name,label,protectedPixels,releasedPixels,survival,oldSurvival};
-  assert(survival.every(v=>v>.985),'dark ink still changes registered Bell architecture '+JSON.stringify(stencil));
+  const score=rows=>rows.map(q=>q.survival);
+  const stencil={map:l.name,label,protectedPixels,releasedPixels,bellScope:normal.bellScope,
+   normalSurvival:score(normalArt),survival:score(contrastArt),modeParity:score(modeParity),
+   oldSurvival:score(priorModes),oldArt:score(priorArt),
+   hashes:{normal:normal.artHash,previousNormal:old.artHash,authored:normal.authoredHash,outsideBell:normal.outsideBellHash}};
+  if(![normalArt,contrastArt,modeParity].flat().every(q=>q.survival>.985)){
+   await writeFile(join(evidence,label+'-FAILED-pixels.json'),JSON.stringify({stencil,normalArt,contrastArt,modeParity,priorArt},null,2));
+   assert.fail('route cues still change registered Bell architecture '+JSON.stringify(stencil))
+  }
+  // Positive control: the released Slackwater image in Chrome at this
+  // size must visibly fail the same strict gate; do not certify a no-op.
+  if(label==='390-03')assert(priorArt.some(q=>q.survival<.9),'released contrast defect not detected');
   await t.act('trayOpen');assert.deepEqual(parity(await snap(t,false)),parity(normal));
   await shot(t.p,label+'-contrast-open');
   let pace;
@@ -173,6 +220,11 @@ async function atlas(l,key,w,h){
   console.error('Coast atlas failure '+JSON.stringify({label,map:l.name,engine,w,h,expected,previous,error:String(e)}));
   if(t)await shot(t.p,label+'-FAILED').catch(()=>{});
   if(prior)await shot(prior.p,label+'-previous-FAILED').catch(()=>{});
+  // Keep the original pre-toggle pixels for comparison after a failure.
+  for(const prefix of ['','-previous']){
+   const source=resultsBasename(label+prefix+'-normal');
+   await copyFile(source,resultsBasename(label+prefix+'-normal-FAILED')).catch(()=>{})
+  }
   throw e
  }finally{await x.close();await y.close()}
 }
@@ -214,10 +266,21 @@ try{
    if(mode==='contacts'){
     if(!wanted&&![6,8,16,20,22,23,24].includes(l.ordinal))continue;
     for(const less of [false,true]){const row=await contactCase(l,key,w,h,less);rows.push(row);console.log(JSON.stringify(row))}
-   }else{const row=await atlas(l,key,w,h);rows.push(row);console.log(JSON.stringify(row))}
+   }else{
+    try{const row=await atlas(l,key,w,h);rows.push(row);console.log(JSON.stringify(row))}
+    catch(e){
+     failures.push({label:key+'-'+String(l.ordinal).padStart(2,'0'),map:l.name,id:l.id,w,h,engine,expected,previous,
+      error:String(e),actual:e.actual,expectedValue:e.expected});
+    }
+   }
   }
  }
 }finally{
  await writeFile(join(evidence,'observations.json'),JSON.stringify({engine,mode,expected,previous,rows},null,2));
+ if(mode==='atlas')await writeFile(join(evidence,'failures.json'),JSON.stringify({engine,mode,expected,previous,failures},null,2));
  await browser.close();a.server.close();b.server.close()
+}
+if(mode==='atlas'){
+ assert.equal(rows.length+failures.length,profiles.length*maps.length,'every independent map/profile was attempted');
+ assert.equal(failures.length,0,'one or more strict atlas cases failed; see failures.json and matched native frames')
 }

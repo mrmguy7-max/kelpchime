@@ -254,7 +254,7 @@ function workshop(g,t,i,sel) {
     ${placedTarget(g,t,i)}
     <div class="workshopBody targetTrades"><div class="upgrades">${upgrade}</div>
     <div class="orders tools">
-      ${lock?'':`<button data-do="sell" class="minor">${g.side?.sandbox?'Remove':'Sell '+coin(refund)+'<span class="sr">shells</span>'}</button>`}
+      ${lock?'':`<button data-do="sell" class="minor"${g.side?.sandbox?'':' aria-label="Sell for '+refund+' shells"'}>${g.side?.sandbox?'Remove':'Sell '+coin(refund)}</button>`}
       <button data-do="cancel" class="primary">Done</button>
     </div></div>`;
 }
