@@ -88,7 +88,13 @@ async function keel(t,size,branch){
  check(await box(notice(t),'outlets before purchase'));check(await box(t.button('build'),'Keel price'),{button:true});
  const initial=await t.money();
  await t.act('build');assert.equal(await t.money(),initial-235);
+ const purchase=(await t.state(g.s.id,g.s.difficulty,g.s.free,g.s.scoreRevision)).towers[i];
+ assert.equal(purchase?.type,'keel');assert.equal(purchase.grade,0);
+ // Buying intentionally clears the current selection. Reopen the actual
+ // placed site before inspecting the fixed assignment and price.
+ await t.act('site',site(i));
  const footer=t.p.locator('#towerWorkshop .keelDuty');
+ await footer.waitFor({state:'visible'});
  assert.equal(await t.p.locator('.workshopBody .keelDuty').count(),0);
  const rows=[];
  for(const rank of [0,1,2,3]){

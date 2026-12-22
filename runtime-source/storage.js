@@ -469,6 +469,7 @@ export class LogBook {
     return this.conflicts.has(runKey(id,this.difficulty,free,this.revision,layout))
   }
   belongs(game,replace=false){
+    if(game.side)return false; // Side watches never own a ranked slot or receipt.
     const s=game.s,layout=hasLayout(s.id)?s.layout??null:null,win=this.state(s.id,'wins',layout);
     return s.difficulty===this.difficulty&&(s.scoreRevision??1)===this.revision&&game.rules===difficulties[this.difficulty]&&
       s.id===game.level.id&&this.canPlay(s.id)&&(!s.free||!!win&&s.seed===freeSeed(win)&&

@@ -98,6 +98,8 @@ jobs:
         run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
       - name: Explain coverage and show the Keel price with its assigned outlet
         run: node tests/placement-coverage-browser.mjs "${{ matrix.browser }}"
+      - name: Show Keel outlet losses before a confirmed Kiln upgrade
+        run: node tests/keel-pressure-browser.mjs "${{ matrix.browser }}"
       - name: Keep Keel unlock and keyboard focus visible through cache changes
         env:
           KELP_SHOTS: '1'
@@ -123,6 +125,7 @@ jobs:
           name: kelp-placement-focus-${{ matrix.browser }}
           path: |
             test-results/coverage-${{ matrix.browser }}/
+            test-results/keel-pressure-${{ matrix.browser }}/
             test-results/${{ matrix.browser }}-keel-*.png
             test-results/${{ matrix.browser }}-cache-*.png
             test-results/${{ matrix.browser }}-short-guide-*.png
@@ -143,13 +146,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5da9c38 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install the exact browser
+        id: visual_engine
         run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
       - name: Prepare the literal published predecessor locally
+        id: visual_base
         run: |
           set -euo pipefail
           baseline="$RUNNER_TEMP/kelp-3390-visual-baseline"
@@ -159,6 +164,8 @@ jobs:
           printf '%s\n' "KELP_VISUAL_BASE_DOCS=$baseline/docs" >> "$GITHUB_ENV"
           worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
           printf '%s\n' "KELP_VISUAL_EXPECT=$worker" >> "$GITHUB_ENV"
+          candidate=$(sha256sum docs/sw.js)
+          printf '%s\n' "KELP_RAM_PAINT_CANDIDATE_SHA256=${candidate%% *}" >> "$GITHUB_ENV"
       - name: Inspect normal and high-contrast views on every coast
         env:
           KELP_VISUAL_PERF: '1'
@@ -171,6 +178,19 @@ jobs:
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
       - name: Observe natural Bell contact with and without reduced motion
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" contacts
+      - name: Check each island's advice and paid boss phases in both tray states
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' }}
+        run: node tests/tactical-advice-browser.mjs "${{ matrix.browser }}"
+      - name: Compare live fixed-direction Ram and automatic control at normal speed
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_RAM_PAINT_BASE_DOCS: ${{ env.KELP_VISUAL_BASE_DOCS }}
+          KELP_RAM_PAINT_BASE_SHA256: d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6
+          KELP_RAM_PAINT_OUT: test-results/ram-fixed-paint-${{ matrix.browser }}
+          KELP_RAM_PAINT_VIDEO: '1'
+        run: node tests/ram-fixed-paint-browser.mjs
       - name: Retain a compact screen gallery and exact measurements
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -188,6 +208,36 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           compression-level: 0
+      - name: Retain tactical layouts and exact boss phase observations
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-tactical-advice-${{ matrix.browser }}
+          path: |
+            test-results/tactical-${{ matrix.browser }}/report.json
+            test-results/tactical-${{ matrix.browser }}/first-320-0-*.png
+            test-results/tactical-${{ matrix.browser }}/first-390-8-*.png
+            test-results/tactical-${{ matrix.browser }}/first-568-0-*.png
+            test-results/tactical-${{ matrix.browser }}/phase-568-*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Retain comparative live Ram clips and preselected same-aim frames
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-ram-direction-${{ matrix.browser }}
+          path: |
+            test-results/ram-fixed-paint-${{ matrix.browser }}/witness.json
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-settings.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-east-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-south-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-automatic-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/clips/*-south.webm
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+
   release-hygiene:
     name: Release hygiene
     runs-on: ubuntu-24.04

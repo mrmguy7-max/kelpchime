@@ -66,7 +66,15 @@ function show(g,wave,kind){
   assert.doesNotMatch(sheet,/Bounties \+/);return;
  }
  assert.match(sheet,/Master[’']s Watch cleared/);
- assert.match(sheet,new RegExp('Bounties \\+'+g.s.receipt.bounty+'[^<]*Clear pay \\+'+g.s.receipt.award+'\\b'));
+ const {bounty,award,interest,balance}=g.s.receipt;
+ if(g.level.interest){
+  assert.match(sheet,new RegExp('data-pay="bounty">\\+'+bounty+'<'));
+  assert.match(sheet,new RegExp('data-pay="award">\\+'+award+'<'));
+  if(interest)assert.match(sheet,new RegExp('data-pay="interest">\\+'+interest+'<'));
+  else assert.doesNotMatch(sheet,/data-pay="interest"/);
+  assert.match(sheet,new RegExp('data-pay="balance">[^\\n]*'+balance+'</b>'));
+  assert.match(sheet,new RegExp('Wave '+wave+'[^<]*\\+'+(bounty+award+interest)+' shells'))
+ }else assert.match(sheet,new RegExp('Bounties \\+'+bounty+'[^<]*Clear pay \\+'+award+'\\b'));
 }
 function replayFactory(g,storage,before){
  const cfg=g.side.config;

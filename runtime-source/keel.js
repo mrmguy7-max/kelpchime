@@ -4,7 +4,7 @@ import {gear} from './catalog.js';
 // Geometry comes from the start-of-wave refit and cannot drift on reload.
 export const KEEL_WAVE=11;
 const gap={classic:30,surge:64,tempest:108};
-const memo=new WeakMap();
+const memo=new WeakMap(), forecast=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
 export const keelOffered=(g,wave=g.s.wave)=>!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
 export const keelDelay=(g,t)=>t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
@@ -42,19 +42,27 @@ export const keelPosition=(q,e)=>e.lane===q.lane?e.d:q.shared[e.lane]?.get(Math.
 
 export function keelOutlets(g,i,t){
  const {level:l,s}=g,p=l.pads[i];if(!p)return [];
- const max=t.grade>=4,a=gear.keel.levels[t.grade],slot=i+':'+t.grade,open=g.wave.lanes;
+ const slot=i+':'+t.grade,open=g.wave.lanes;
  const checkpoint=sailing(g)?s.checkpoint:null;
  let cache=memo.get(g);if(!cache)memo.set(g,cache=new Map());
  const found=cache.get(slot);
  if(checkpoint&&found?.checkpoint===checkpoint&&found.l===l)return found.out;
  const towers=checkpoint?checkpoint.towers:s.towers;
- const homes=[];
- towers.forEach((t,j)=>{
-  const b=t?.type==='kiln'&&gear.kiln.levels[t.grade];
-  if(b?.hold)homes.push({i:j,p:l.pads[j],r:b.range})
- });
+ const homes=holders(l,towers);
  const key=[s.wave,open.join(),...homes.map(h=>h.i+':'+h.r)].join('/');
  if(found?.l===l&&found.key===key){found.checkpoint=checkpoint;return found.out}
+ const out=solve(l,p,t.grade,open,homes);
+ cache.set(slot,{l,key,out,checkpoint});
+ return out
+}
+function holders(l,towers){
+ return towers.flatMap((t,i)=>{
+  const a=t?.type==='kiln'&&gear.kiln.levels[t.grade];
+  return a?.hold?[{i,p:l.pads[i],r:a.range}]:[]
+ })
+}
+function solve(l,p,grade,open,homes){
+ const max=grade>=4,a=gear.keel.levels[grade];
  const near=(p,q,r)=>Math.hypot(p.x-q.x,p.y-q.y)<=r;
  const fringe=l.routes.map(r=>r.samples.findLastIndex(q=>homes.some(h=>near(h.p,q,h.r)))+17);
  const windows=[];
@@ -84,8 +92,37 @@ export function keelOutlets(g,i,t){
   const second=windows.filter(q=>q!==first&&extra(q)).sort((a,b)=>extra(b)-extra(a)||score(b)-score(a)||a.lane-b.lane)[0];
   if(second)out.push(second)
  }
- cache.set(slot,{l,key,out,checkpoint});
  return out
+}
+// Read-only forecasts use the same solver, not the frozen in-combat cache.
+const gates=q=>[...q.lanes].sort().join('');
+const labels=paths=>paths.map(q=>[...q.lanes].sort().map(i=>'ABC'[i]).join('+')).join(' / ');
+export function pressureQuote(g,i,branch){
+ const {s,level:l}=g,t=s.towers[i],k=s.towers.findIndex(t=>t?.type==='keel');
+ if(t?.type!=='kiln'||k<0||branch!==1||![1,3].includes(t.grade)||!['plan','sail'].includes(s.mode))return;
+ const keel=s.towers[k],wave=s.wave+(s.mode==='sail'?1:0),open=l.waves[wave]?.lanes;
+ if(!open)return;
+ const grade=t.grade+2,homes=holders(l,s.towers),stamp=[s.runId,s.mode,wave,t.uid,t.grade,k,keel.uid,keel.grade,
+  ...homes.map(({i,r})=>i+':'+r)].join('/');
+ const old=forecast.get(g);
+ if(old?.l===l&&old.stamp===stamp)return old.quote;
+ const base=homes.filter(h=>h.i!==i),p=l.pads[k],g0=keel.grade;
+ const a=solve(l,p,g0,open,homes),b=solve(l,p,g0,open,[...base,{p:l.pads[i],r:gear.kiln.levels[grade].range}]);
+ const before=labels(a),after=labels(b),covered=new Set(b.flatMap(q=>q.lanes));
+ const loss=b.length<a.length||a.some(q=>q.lanes.some(n=>!covered.has(n)));
+ const quote=loss?{stamp,branch,wave:wave+1,before,after,zero:!b.length,live:s.mode==='sail',
+  price:gear.kiln.price[t.grade===1?1:2],
+  safe:t.grade===1&&a.map(gates).join()===solve(l,p,g0,open,base).map(gates).join(),
+  name:t.grade===1?'Reservoir':'High tide'}:undefined;
+ forecast.set(g,{l,stamp,quote});
+ return quote
+}
+export function keelPressureBlock(g,i){
+ if(!keelOffered(g)||keelRestriction(g)||!g.level.pads[i]||keelOutlets(g,i,{grade:0}).length)return '';
+ const {level:l,s}=g,p=l.pads[i],open=g.wave.lanes,homes=holders(l,s.towers);
+ if(!homes.length||!solve(l,p,0,open,[]).length)return '';
+ const sites=homes.filter(h=>solve(l,p,0,open,homes.filter(x=>x!==h)).length).map(h=>h.i+1);
+ return sites.length===1?'Brine Kiln at site '+sites[0]+' blocks this wave’s outlet.':'Kiln pressure blocks this wave’s outlet.'
 }
 export function fireKeel(g,t,i,units,strike){
  const a=gear.keel.levels[t.grade], power={power:a.power},recharge=keelDelay(g,t),tick=g.s.tick;

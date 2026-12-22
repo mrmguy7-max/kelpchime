@@ -21,7 +21,7 @@ import {masterMap,masterWatch} from './master-watch.js';
 import {MasterEditor} from './master-editor.js';
 import {hud,controls,situation,quickUpdate,waveActions,waveForecast} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
-import {keelOffered,keelRestriction,keelReason} from './keel.js';
+import {keelOffered,keelRestriction,keelReason,pressureQuote} from './keel.js';
 import {readDrawer,saveDrawer,stageScenery,acknowledgeKeel} from './tower-drawer.js';
 import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report,progressIssue,watchConflict,reloadProgress,saveBlockedView} from './panels.js';
 
@@ -151,24 +151,14 @@ function writeWatch(){
 // On compact boards, reserve the forecast row for brief messages instead of
 // covering the rear sites, a bell tower or an approaching swimmer.
 const shortTips=[
-  'Tap + to guard the lower-right bell tower.',
-  'Try a Shoalkeeper to intercept Flicks.',
-  'Prisms pierce Ironclaw armor.',
-  'New Arc bolts jump between swimmers.',
-  'Banks alternate. Full refunds between waves.',
-  'New Ember bolts burn and block healing.',
-  'Fixed pay. +58 per wave. No kill income.',
-  'Hunt targets Menders. Burns block healing.',
-  'Guard both bell towers.',
-  'Five sites. Upgrade for deeper reach.',
-  'Three gates. Hunt picks Menders first.',
-  'Burn Pearlbacks to stop their healing.',
-  'Watch the fast sites move each wave.',
-  'One glass heart. No escapes!',
-  'Fixed pay plus interest on launch shells.',
-  'Ring Bell twice. Save one use for Gate C.',
-  'Daybreak beams hit bosses 50% harder.',
-  'Shell cracks recharge Ring Bell.'
+  'Tap + to defend the Bell.', 'Slow the fast Flicks.', 'Prism pierces armor.',
+  'Guard both inlets.', 'Refit for a full refund.', 'Catch the split Sprats.',
+  '58 shells per wave. No bounties.', 'Hunt targets Menders.', 'Cover both bell towers.',
+  'Five sites. Plan upgrades.', 'Hunt targets Menders.', 'Burn to block healing.',
+  'Gold sites move each wave.', 'One heart. No escapes.', 'Earn interest on launch shells.',
+  'Save a Bell charge for Gate C.', 'Three gates. Watch the middle.', 'Hold the lower bend.',
+  'Cover the lower turns.', 'East gate opens on wave 3.', 'Each gate leads to its own Bell.',
+  'Relay shots or add reach.', 'Currents run opposite ways.', 'Second gate opens on wave 6.'
 ];
 let tip='',bossTip='';
 function layoutBanner() {
@@ -178,24 +168,23 @@ function layoutBanner() {
   const bottom=Math.max(...game.level.pads.map(p=>p.y+31),...game.level.routes.map(r=>Math.max(...r.knots.map(p=>p.y+28))));
   const room=board.h-board.dy-bottom*board.zoom;
   const compact=!b.hidden&&($('stage').matches('.mapFirst,.portraitBoard')||room<b.offsetHeight+23);
-  const hud=$('hud'),kicker=hud.querySelector('.kicker'),retreated=!fore.offsetHeight;
+  const hud=$('hud'),retreated=!fore.offsetHeight,planning=game.s.mode==='plan';
+  const small=portrait||fore.clientWidth<266;
   hud.classList.toggle('bossPeek',retreated);
+  hud.querySelector('.hudForecast').hidden=!retreated;
   const cue=hud.querySelector('.bossTell');
   if(cue){cue.textContent=bossTip;cue.hidden=!bossTip}
-  if(kicker?.dataset.trayBefore!==undefined){kicker.textContent=kicker.dataset.trayBefore;delete kicker.dataset.trayBefore}
-  const useRow=compact&&!game.side&&!retreated&&!(intro&&$('situation').offsetHeight);
-  // When the open compact tray replaces the forecast, keep a boss tell or
-  // settlement readable in the existing HUD rail instead of under the tray.
-  if(compact&&retreated&&!game.side&&!editing(sel)&&kicker&&!(intro&&portrait)){
-    kicker.dataset.trayBefore=kicker.textContent;kicker.textContent=bossTip||tip
-  }
+  const brief=planning&&small,opening=brief&&!game.side&&!game.s.wave;
+  const oneLine=tip.length<=54?tip:bossTip;
+  const note=opening?(!game.s.id&&game.s.towers.some(Boolean)?'Start the first wave.':shortTips[game.s.id]||'Read the island tip.'):compact&&!game.side&&!(intro&&$('situation').offsetHeight)?oneLine:'';
   b.classList.toggle('relocated',compact);
-  fore.classList.toggle('withTip',useRow);
-  fore.querySelector('.inlineTip').textContent=useRow?tip:'';
-  if(!useRow&&game.s.mode==='plan') {
+  fore.classList.toggle('briefForecast',brief);
+  fore.classList.toggle('withTip',!!note);
+  fore.querySelector('.inlineTip').textContent=note;
+  if(!note&&planning) {
     fore.classList.remove('compactForecast','shortForecast');
     const name=fore.querySelector('.waveName');
-    if(name.scrollWidth>name.clientWidth+1)fore.classList.add('compactForecast');
+    if(!brief&&name.scrollWidth>name.clientWidth+1)fore.classList.add('compactForecast');
     if(fore.scrollWidth>fore.clientWidth+1) {
       fore.classList.remove('compactForecast');
       fore.classList.add('shortForecast');
@@ -325,10 +314,10 @@ function choose(next={},message='') {
   const wasHeld=nextWave.held;
   // A sale confirmation quotes a particular refund. Never change the
   // terms underneath it by launching. Ordinary edits keep their claim.
-  if(next.sell&&nextWave.claim)next.autoCancelled=true;
-  if(next.sell||!game.s.towers.some(Boolean))stopNext(false);
+  if((next.sell||next.pressure)&&nextWave.claim)next.autoCancelled=true;
+  if(next.sell||next.pressure||!game.s.towers.some(Boolean))stopNext(false);
   nextWave.hold(prefs.pauseEdit&&editing(next),performance.now());
-  if(next.autoCancelled)message='Auto-start cancelled to keep this refund.';
+  if(next.autoCancelled)message=(message?message+' ':'')+(next.pressure?'Auto-start cancelled while you review this upgrade.':'Auto-start cancelled to keep this refund.');
   if(nextWave.held&&!wasHeld)message='Auto-start on hold while editing. Cancel before closing or '+(nextWave.seconds?'the countdown will resume.':'the wave will start immediately.');
   if(wasHeld&&nextWave.claim&&!nextWave.held)message=countdownMessage()+' '+message;
   if(message)announce(message);
@@ -404,7 +393,7 @@ function renderCommands(){
 function renderWatch() {
   if(!game)return;
   const l=game.level,s=game.s;
-  const focus=$('commands').contains(document.activeElement)?document.activeElement.dataset:null;
+  const active=document.activeElement,focus=$('commands').contains(active)||active.matches('.hudForecast')?active.dataset:null;
   set('hud',hud(game,prefs,editing(sel)?nextWave.countdown:null,nextWave.held));
   updateSaveCue();
   set('situation',situation(game,sel,prefs));
@@ -415,7 +404,7 @@ function renderWatch() {
     const type=sel.type||(tray.show&&sel.index==null&&game.open.includes(tray.type)?tray.type:null);
     const allowed=!t&&type?preview(game,{index:i,type})?.legal:null;
     if(allowed==null)delete post.dataset.preview;else post.dataset.preview=allowed?'legal':'blocked';
-    const pace=game.reloadScale(i),label='Site '+(i+1)+(pace>1?', slow reload':pace<1?', fast':'')+(t?', '+titleOf(t)+', rank '+rank(t):
+    const pace=game.reloadScale(i),label='Site '+(i+1)+(pace>1?', slow reload':pace<1?', fast reload':'')+(t?', '+titleOf(t)+', rank '+rank(t):
       allowed===null?', build tower':type==='keel'?(allowed?', Keel outlet available':', Keel cannot build here'):
         allowed?', can build '+gear[type].name:', '+gear[type].name+' cannot build here');
     post.setAttribute('aria-label',label);post.title=label;
@@ -430,7 +419,10 @@ function renderWatch() {
   }else if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
   layoutBanner();
   quickUpdate(game,sel);
-  if(focus&&!$('commands').contains(document.activeElement))matchingControl($('commands'),focus)?.focus({preventScroll:true});
+  if(focus&&document.activeElement===document.body){
+    const direct=matchingControl($('commands'),focus);
+    (direct?.offsetHeight?direct:focus.do==='forecast'?$('hud').querySelector('.hudForecast:not([hidden])'):null)?.focus({preventScroll:true})
+  }
   board.draw(0);
   if(!tray.keelWarned&&s.mode==='sail'&&!sheet.open&&prefs.autoNext&&prefs.autoDelay===0&&!keelOffered(game)&&keelOffered(game,s.wave+1)){
     tray.keelWarned=true;notice('Keel next. Turn off auto-start to buy between waves.')
@@ -592,7 +584,7 @@ function onEvent(e) {
   if(resting){
     reprice();
     const now=performance.now();
-    if(nextWave.rest(game,prefs,document.hidden||sheet.open,now)&&sel.sell){
+    if(nextWave.rest(game,prefs,document.hidden||sheet.open,now)&&(sel.sell||sel.pressure)){
       sel.autoCancelled=true;stopNext(false)
     }
     nextWave.hold(prefs.pauseEdit&&editing(sel),now);
@@ -606,13 +598,13 @@ function onEvent(e) {
     const unlocked=keelOffered(game)&&!keelOffered(game,game.s.wave-1);
     if(unlocked)notice('Leviathan Keel unlocked in Towers.',true);
     announce((unlocked?'Leviathan Keel unlocked in Towers. ':'')+(nextWave.held?'Auto-start on hold while editing.':nextWave.claim?countdownMessage():
-      pay+'. Balance '+game.s.money+' shells. Next, '+game.wave.name));
+      pay+'. Balance '+game.s.money+' shells. Next, '+game.wave.name+(sel.pressure&&sel.autoCancelled?'. Auto-start cancelled while you review this upgrade.':'')));
   } else {
     banner('');openPanel('report')
   }
 }
 function start() {
-  if(!game||game.s.mode!=='plan'||holdWatch(true))return;
+  if(!game||game.s.mode!=='plan'||sel.pressure||holdWatch(true))return;
   stopNext(false);
   if(game.start()) {
     if(!writeWatch())return;
@@ -643,6 +635,10 @@ function dismiss() {
   const closed=stack.pop();
   if(stack.length)panelBody();
   else closePanels();
+  if(closed==='forecast'){
+    const opener=$('watchForecast').querySelector('.forecast');
+    (opener?.offsetHeight?opener:$('hud').querySelector('.hudForecast:not([hidden])'))?.focus({preventScroll:true})
+  }
   if(closed==='settings'){
     if(!game){clearTimeout(audio.audition);audio.music(false)}
     // A preference change can redraw the utility row or the pause panel.
@@ -666,6 +662,7 @@ function dismiss() {
   }
 }
 function openPanel(key) {
+  if(sel.pressure)choose({index:sel.index});
   stopNext();
   if(game)game.paused=true;
   if(sheet.open&&(key==='guide'||key==='install')){
@@ -769,11 +766,21 @@ async function confirmProgressReset(){
     }
   }
 }
+function keepPressure(message=''){
+  const {index,pressure}=sel;
+  if(!pressure)return;
+  choose({index},message);
+  $('towerWorkshop').querySelector('[data-do=upgrade][data-id="'+pressure.branch+'"]')?.focus()
+}
+function reviewPressure(i,q,message=''){
+  choose({index:i,pressure:q,autoCancelled:sel.autoCancelled},message);
+  $('towerWorkshop').querySelector('[data-do=keepPressure]')?.focus({preventScroll:true})
+}
 function handle(key,data) {
   const id=Number(data.id);
   const s=game?.s;
   const i=sel.index;
-  if(s&&['build','upgrade','sell','confirmSell','ring','aim','turn','trackRam','retry'].includes(key)&&holdWatch(true))return;
+  if(s&&['build','upgrade','confirmPressure','sell','confirmSell','ring','aim','turn','trackRam','retry'].includes(key)&&holdWatch(true))return;
   if(!prefs.muted)audio.wake();
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
@@ -916,9 +923,19 @@ function handle(key,data) {
       if(sel.azimuth!=null){game.turn(i,{degrees:sel.azimuth});board.turn(i)}
       changedTower(gear[sel.type].name+' built at site '+(i+1))
     }break;
-    case 'upgrade':{
-      const tower=s.towers[i];
-      if(tower?.uid!==Number(data.uid)||tower.grade!==Number(data.grade)||!game.upgrade(i,id))break;
+    case 'keepPressure':keepPressure();break;
+    case 'confirmPressure':case 'upgrade':{
+      const tower=s.towers[i],p=sel.pressure;
+      if(key==='confirmPressure'?!p:p||tower?.uid!==Number(data.uid)||tower.grade!==Number(data.grade))break;
+      const branch=p?p.branch:id,q=pressureQuote(game,i,branch);
+      if(!p&&q?.zero){reviewPressure(i,q);break}
+      if(p&&q?.stamp!==p.stamp){
+        if(q?.zero)reviewPressure(i,q,'Keel forecast changed. Check the updated upgrade.');
+        else keepPressure('Keel forecast changed. Choose the upgrade again.');
+        break
+      }
+      if(!game.upgrade(i,branch))break;
+      if(p){sel={index:i};board.selection=sel}
       if(!writeWatch())break;
       renderWatch();
       const work=$('towerWorkshop'),next=work.querySelector('[data-do="upgrade"]:enabled')||work.querySelector('[data-do="cancel"]');
@@ -1068,7 +1085,8 @@ window.addEventListener('keydown',e=>{
   if(!game)return;
   if(e.key==='Escape'&&nextWave.claim){stopNext();restoreFocus({do:'stopAuto'});return}
   if(e.key==='Escape') {
-    if(sel.reselect){e.preventDefault();reselectTower(false)}
+    if(sel.pressure){e.preventDefault();keepPressure()}
+    else if(sel.reselect){e.preventDefault();reselectTower(false)}
     else if(sel.type||sel.index!=null)choose();
     else if(tray?.show&&(tray.type||tray.engaged)){
       e.preventDefault();
@@ -1095,6 +1113,7 @@ let stale=false;
 function movedAway() {
   stale=true;stopNext();clock.suspend();audio.hush();
   if(game) {
+    if(sel.pressure)choose({index:sel.index});
     rememberTray();book.checkpoint(game);
     if(!sheet.open&&game.s.mode==='sail')openPanel('pause');
   }
@@ -1164,7 +1183,7 @@ function animate(now) {
   if(screen!=='battle'||!game||document.hidden||sheet.open||!board.bg)return;
   if(board.ctx.isContextLost?.())return raster.lost();
   const was=nextWave.countdown;
-  if(nextWave.update(game,prefs,!!sel.sell,now))start();
+  if(nextWave.update(game,prefs,!!(sel.sell||sel.pressure),now))start();
   else if(was!==nextWave.countdown){
     const node=$('autoLeft');
     if(nextWave.seconds&&node)node.textContent=nextWave.seconds;

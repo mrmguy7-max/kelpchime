@@ -3,7 +3,7 @@ import {playerStorage,trophyProjection} from './trophy-projection.private.js';
 import {levels} from './levels.js';
 import {Game} from './game.js';
 import {icon,statusAmount} from './icons.js';
-import {minor,topOfSheet} from './panels.js';
+import {minor,receipt,topOfSheet} from './panels.js';
 
 const reef=levels[8];
 export const presets=Object.freeze([
@@ -114,12 +114,13 @@ export function sideReport(g){
   const title=fail?'Bell tower breached':next?'Wave '+wave+' defended':g.gates?'Both towers saved':g.side.master?'Master’s Watch cleared':g.side.reward?'Unranked watch cleared':'Practice wave cleared';
   const gates=g.gates?.map(({stops,leaks},i)=>
     '<p><b>'+['A · West','B · East'][i]+'</b> · '+stops+' stopped · '+leaks+' escaped</p>').join('');
-  const lines=fail?'No clear pay. Reset to try a new defense.':
-    'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award;
+  const itemize=!fail&&g.side.master&&g.level.interest;
+  const lines=itemize?receipt(s.receipt,'Wave '+wave):'<p>'+(fail?'No clear pay. Reset to try a new defense.':
+    'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award)+'</p>';
   return topOfSheet(title,label+' · Wave '+wave,next?'dismiss':null)+`<section class="inset stack drills">
-    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span>${statusAmount('heart',s.life,'hearts')}${statusAmount('shell',s.money,'shells')}</div>
+    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span>${statusAmount('heart',s.life,'hearts')}${itemize?'':statusAmount('shell',s.money,'shells')}</div>
     ${gates?'<div class="dispatch"><strong>This wave</strong>'+gates+'</div>':''}
-    <p>${lines}</p>
+    ${lines}
     ${g.badgeResult==='earned'||g.badgeResult==='kept'?'<p role="status" class="note">'+g.side.label+' completion badge '+(g.badgeResult==='earned'?'earned.':'already earned.')+'</p>':g.badgeResult==='changed'?'<p class="note">Progress changed. No completion badge was recorded.</p>':g.badgeResult==='unsaved'?'<p class="note">The completion badge could not be saved.</p><button class="minor" data-do="retryBadge">Retry saving badge</button>':''}
     ${next?'<p>'+(g.gates?rescue.advice[1]:'Keep your towers and shells. Start the next wave when ready.')+'</p>'+action('dismiss','Plan wave '+(wave+1)):
       '<small class="note">'+(g.side.reward?'Completion badges save separately. No campaign stars or progress change.':'No campaign rewards or changes to campaign saves.')+'</small>'+action('reset',g.gates?'Try the rescue again':g.side.master?'Replay this challenge':'Try the same wave')}

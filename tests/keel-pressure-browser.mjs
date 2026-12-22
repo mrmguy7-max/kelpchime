@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {serve} from '../tools/serve.mjs';
+import {launch,contextFor,watchPage} from './ui.mjs';
+import {openWatch,clone} from './scenario.mjs';
+import {keelOutlets,pressureQuote} from '../docs/keel.js';
+import {paidLace,kilnSite,keelSite,outlets,restore} from './keel-pressure-scenario.mjs';
+
+const engine=process.argv[2]||'chromium',dir=resolve('test-results/keel-pressure-'+engine);
+const report=[];await mkdir(dir,{recursive:true});
+let host,browser;
+const outletText=/Wave 14 (?:Leviathan )?Keel: A \/ B → no outlets/;
+const id=n=>'[data-id="'+n+'"]';
+const cov=t=>t.p.locator('#pressureTerms');
+const branch=(t,b=1)=>t.button('upgrade',id(b));
+const read=t=>t.state(8,'classic',false,3);
+const shot=(t,name)=>t.p.screenshot({path:resolve(dir,name+'.png'),animations:'disabled'});
+const close=t=>t.act('cancel');
+const coverage=g=>keelOutlets(g,keelSite,outlets(g)).map(q=>q.lanes);
+async function geometry(el,button=false){
+ const v=await el.evaluate(node=>{
+  function allowed(r){
+   let L=0,T=0,R=innerWidth,B=innerHeight;
+   for(let p=node.parentElement;p;p=p.parentElement){
+    const s=getComputedStyle(p),q=p.getBoundingClientRect();
+    if(/auto|scroll|hidden|clip/.test(s.overflowX)){L=Math.max(L,q.left);R=Math.min(R,q.right)}
+    if(/auto|scroll|hidden|clip/.test(s.overflowY)){T=Math.max(T,q.top);B=Math.min(B,q.bottom)}
+   }
+   return r.width>0&&r.height>0&&r.left>=L-1&&r.top>=T-1&&r.right<=R+1&&r.bottom<=B+1
+  }
+  const r=node.getBoundingClientRect(),range=document.createRange();
+  range.selectNodeContents(node);
+  const boxes=[...range.getClientRects()].filter(r=>r.width>1&&r.height>1);
+  return {text:node.innerText,w:r.width,h:r.height,fully:allowed(r)&&boxes.length>0&&boxes.every(allowed)}
+ });
+ assert(v.fully,JSON.stringify(v));
+ if(button)assert(v.w>=43.9&&v.h>=43.9,JSON.stringify(v));
+ return v
+}
+async function planning(t,size,keelBranch){
+ const g=paidLace(14,keelBranch);
+ await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:true,autoDelay:0});
+ await t.act('site',id(kilnSite));
+ const risky=branch(t);
+ await risky.scrollIntoViewIfNeeded();
+ assert.match(await risky.innerText(),outletText);
+ assert.equal(await risky.getAttribute('data-price'),'95');
+ const risk=await geometry(risky,true);
+ await t.act('upgrade',id(1));
+ await cov(t).waitFor();
+ assert.match(await cov(t).innerText(),outletText);
+ assert.match(await cov(t).innerText(),/Quick vent keeps coverage/);
+ assert.equal(await t.money(),133);
+ assert.equal((await read(t)).towers[kilnSite].grade,1);
+ assert.equal(await t.p.locator(':focus').getAttribute('data-do'),'keepPressure');
+ const terms=[await geometry(cov(t)),await geometry(t.button('keepPressure'),true),
+  await geometry(t.button('confirmPressure'),true)];
+ await shot(t,'quote-'+size.width+'-keel'+keelBranch);
+ if(size.width===390)await t.p.keyboard.press('Escape');else await t.act('keepPressure');
+ assert.equal(await cov(t).count(),0);
+ assert.equal(await t.money(),133);
+ assert.equal((await read(t)).towers[kilnSite].grade,1);
+ if(keelBranch===0){
+  await t.act('upgrade',id(1));await t.act('confirmPressure');
+  assert.equal(await t.money(),38);
+  assert.equal((await read(t)).towers[kilnSite].grade,3);
+  await close(t);await t.act('site',id(keelSite));
+  assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/No active outlet/);
+ }else{
+  await t.act('upgrade',id(0));
+  assert.equal(await t.money(),38);
+  assert.equal((await read(t)).towers[kilnSite].grade,2);
+  await close(t);await t.act('site',id(keelSite));
+  assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/2 outlets/);
+ }
+ report.push({kind:'paid-plan',size,keelBranch,risk,terms});t.noErrors()
+}
+async function live(t){
+ const g=paidLace(13,0);assert(g.start());
+ while(g.s.money<95){g.step();assert.equal(g.s.mode,'sail')}
+ const risk=pressureQuote(g,kilnSite,1);assert.equal(risk.wave,14);
+ await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:true,autoDelay:0,speed:1});
+ await t.panel('pause').waitFor();await t.act('resume');
+ await t.act('site',id(kilnSite));
+ await t.act('upgrade',id(1));
+ await cov(t).waitFor();
+ assert.match(await cov(t).innerText(),outletText);
+ assert.match(await cov(t).innerText(),/This wave is unchanged/);
+ assert.equal((await read(t)).towers[kilnSite].grade,1);
+ assert.deepEqual(coverage(restore({s:await read(t)})),[[0],[1]]);
+ await shot(t,'combat-next');
+ await t.p.waitForFunction(()=>document.querySelector('#pressureTerms')?.innerText.includes('Auto-start cancelled'),null,{timeout:55000});
+ assert.doesNotMatch(await cov(t).innerText(),/This wave is unchanged/);
+ assert.equal((await read(t)).wave,13);
+ assert.equal((await read(t)).mode,'plan');
+ const purse=await t.money();
+ await t.act('confirmPressure');
+ assert.equal(await t.money(),purse,'stale combat quote must not purchase after a transition');
+ assert.equal((await read(t)).towers[kilnSite].grade,1);
+ assert.equal(await t.p.locator(':focus').getAttribute('data-do'),'keepPressure');
+ await t.act('confirmPressure');
+ assert.equal(await t.money(),purse-95);
+ assert.equal((await read(t)).towers[kilnSite].grade,3);
+ const prefs=(await t.log()).prefs;
+ assert.equal(prefs.autoNext,true);assert.equal(prefs.autoDelay,0);assert.equal(prefs.pauseEdit,false);
+ await close(t);assert.match(await t.button('start').innerText(),/wave 14/i);
+ report.push({kind:'live-stale-instant',purse,mode:'plan',grade:3});
+ t.noErrors()
+}
+async function recovery(t){
+ const g=paidLace();
+ await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:false,speed:3});
+ await t.act('site',id(kilnSite));await t.act('upgrade',id(1));await t.act('confirmPressure');
+ await close(t);await t.act('start');
+ await t.panel('report').waitFor({timeout:55000});
+ assert.equal((await read(t)).mode,'lost');assert.equal(await t.life(),0);
+ await t.act('retry');
+ assert.equal((await read(t)).mode,'plan');assert.equal(await t.life(),6);
+ await t.act('site',id(kilnSite));await t.act('sell');
+ if(await t.button('confirmSell').count())await t.act('confirmSell');
+ assert.equal(await t.money(),278);
+ await t.act('site',id(keelSite));
+ assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/2 outlets/);
+ const c=t.p.context();
+ await c.setOffline(true);
+ try{
+  await t.p.reload({waitUntil:'domcontentloaded'});await t.ready();await t.act('go');
+  await t.p.locator('#seabed').waitFor({state:'hidden'});
+  await t.act('site',id(keelSite));
+  assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/2 outlets/);
+  assert.equal(await t.money(),278);
+  assert.equal((await read(t)).towers[kilnSite],null);
+  await shot(t,'retry-sale-offline')
+ }finally{await c.setOffline(false)}
+ report.push({kind:'retry-sale-offline',money:278});t.noErrors()
+}
+async function reverse(t){
+ const g=paidLace();
+ assert(g.sell(keelSite));assert(g.upgrade(kilnSite,1));
+ await openWatch(t,clone(g.s),{pauseEdit:false});
+ await t.act('site',id(keelSite));await t.act('pick','[data-type="keel"]');
+ const action=await t.p.locator('#buildCard .placeAction').innerText();
+ assert.match(action,/Brine Kiln at site 4 blocks this wave/);
+ assert.equal(await t.button('build').count(),0);
+ assert.equal(await t.money(),g.s.money);
+ await shot(t,'reverse-order');
+ report.push({kind:'reverse',action});t.noErrors()
+}
+try{
+ host=await serve();browser=await launch(engine);
+ for(const size of [{width:320,height:568},{width:390,height:844},{width:568,height:320}]){
+  const c=await contextFor(browser,size,true),unexpected=[];
+  try{
+   const origin=new URL(host.url).origin;
+   await c.route(/^https?:/,r=>{
+    if(new URL(r.request().url()).origin===origin)return r.continue();
+    unexpected.push(new URL(r.request().url()).origin);return r.abort()
+   });
+   const t=await watchPage(c,host.url,'keel-pressure-'+engine+'-'+size.width);
+   for(const b of [0,1])await planning(t,size,b);
+   if(size.width===390){await live(t);await recovery(t);await reverse(t)}
+   assert.deepEqual(unexpected,[])
+  }finally{await c.close()}
+ }
+ console.log('A7 paid compact before/after, safe choice, live/next, stale Instant, reverse order: '+engine)
+}finally{
+ await writeFile(resolve(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
+ await browser?.close();host?.server.close()
+}

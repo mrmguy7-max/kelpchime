@@ -5,7 +5,7 @@ import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam} from './tactics.js';
 import {preview} from './board.js';
 
-import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason} from './keel.js';
+import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {control,minor,price,autoChoice} from './panels.js';
 
@@ -61,6 +61,7 @@ export function hud(g,prefs,editorSeconds=null,held=false) {
       <span class="life" aria-label="${s.life} ${s.life===1?'heart':'hearts'}">${icon('heart')}<b id="life">${s.life}</b></span>
       <span class="wallet" aria-label="${s.money} shells">${icon('shell')}<b id="wallet">${s.money}</b></span>
     </div>
+    <button type="button" class="round hudForecast" data-do="forecast" aria-haspopup="dialog" aria-controls="sheet" aria-label="Wave forecast and tactical tips" hidden>${icon('info')}<small>Forecast</small></button>
     ${control('pause','pause','Pause game')}`;
 }
 export function situation(g,sel,prefs) {
@@ -103,7 +104,7 @@ export function waveForecast(g) {
   const lanes=w.lanes.map(letter).join('+');
   const head=g.side?g.noBell?'Bell disabled':'Watch rules':active?'In water':w.alert||w.name;
   return `<button type="button" class="forecast${g.side?' watchRules':''}" data-do="forecast" title="${g.side?'Watch rules · ':''}Wave ${s.wave+1} · ${w.name}" aria-describedby="wave-details">
-    <span class="gates">${lanes}</span><span class="inlineTip"></span>
+    <span class="forecastKey">${g.side?'Rules':'Forecast'}</span><span class="gates">${lanes}</span><span class="inlineTip"></span>
     <span class="waveName">${head}</span><span class="queueSize">${w.queue.length} swimmers</span>
     <span class="swimmers">${active?'<span id="count"></span>':Object.entries(counts).map(([k,n])=>`<span>${sprite(k)}${n}</span>`).join('')}</span>${icon('info')}
     ${active?'<i id="progress"></i>':''}
@@ -169,18 +170,29 @@ function compassView(g,t,i){
  <label class="dial"><span>Tap or drag to aim. 0° points up.</span><input type="range" min="0" max="360" step="1" value="${d}" id="azimuth" aria-label="Tap or drag to aim. 0° points up. Direction in degrees"></label>
  <div class="orders">${minor('trackRam','aim','Auto')}${minor('turn','aim','Gate')}<button class="primary" data-do="aimDone">Done</button></div>`
 }
+function pressureStory(q,name='Keel'){
+ return 'Wave '+q.wave+' '+name+': '+q.before+' → '+(q.after||'no outlets')+'.'
+}
+function pressurePanel(g,i,sel){
+ const q=pressureQuote(g,i,sel.pressure.branch),cash=g.s.money;
+ if(!q?.zero)return `<div class="pressureQuote"><b>Keel coverage changed</b><span>Review this upgrade again.</span></div><div class="orders pressureActions"><button data-do="keepPressure" class="minor">Back</button></div>`;
+ return `<div class="pressureQuote" id="pressureTerms"><b>${pressureStory(q,'Leviathan Keel')}</b><span>${q.live?'This wave is unchanged. ':''}${q.safe?'Quick vent keeps coverage.':'The Keel cannot fire on that wave.'}</span>${sel.autoCancelled?'<span>Auto-start cancelled for this wave.</span>':''}</div>
+ <div class="orders pressureActions"><button data-do="keepPressure" class="minor">Keep rank ${q.name==='Reservoir'?'II':'III'}</button>${price('confirmPressure','<span>Buy '+q.name+'</span>',q.price,cash,'primary','aria-describedby="pressureTerms"')}</div>`
+}
 function workshop(g,t,i,sel) {
   const s=g.s,k=gear[t.type],refund=g.refund(i),cash=s.money,next=k.levels[1],full=invested(t)===refund,b=branchOf(t);
   if(sel.aiming)return compassView(g,t,i);
+  if(sel.pressure)return pressurePanel(g,i,sel);
   if(sel.sell)return `<div class="inspectRow"><strong>Sell ${titleOf(t)}?</strong>${coin(refund)}</div>
     <div class="confirmSell">${sprite(t.type,t.grade)}<span>${full?'Full refund':g.rules.refund+'% of '+(t.credit?'earlier costs':'total cost')}<small>${full?'All '+refund+' shells back.':(t.credit?'New spending returned in full. ':'')+'Lose '+(invested(t)-refund)+' shells.'}${sel.autoCancelled?' Auto-start cancelled.':''}</small></span></div>
     <div class="orders">${minor('unsell','left','Keep')}<button class="primary" data-do="confirmSell">Sell for ${coin(refund)}</button></div>`;
   const target=b=>`data-id="${b}" data-uid="${t.uid}" data-grade="${t.grade}"`;
   const lock=t.type==='keel'&&s.mode!=='plan';
+  const risk=t.type==='kiln'&&pressureQuote(g,i,1),hint=risk&&pressureStory(risk);
   const upgrade=lock?'<p class="note">Refit Keel between waves.</p>':rank(t)===1?
     price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,k.price[0],cash,'step',target(0)):
-    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small>${k.notes[b]}</small></span>`,k.price[1],cash,'branch',target(b))).join(''):
-    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small>${t.type==='loom'?loomMastery(g,t,i,b):k.perks[b]}</small></span>`,k.price[2],cash,'step crown',target(b)):
+    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small${b&&hint?' class="pressureHint"':''}>${b&&hint||k.notes[b]}</small></span>`,k.price[1],cash,'branch',target(b))).join(''):
+    rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small${hint?' class="pressureHint"':''}>${hint||(t.type==='loom'?loomMastery(g,t,i,b):k.perks[b])}</small></span>`,k.price[2],cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
   return `<div class="inspectRow"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>${['I','II','III','IV'][rank(t)-1]}</small></span>
       ${t.type==='loom'?loomSummary(g,t,i):summary(t,g,i)}</div>
@@ -210,7 +222,7 @@ export function controls(g,sel,prefs,seconds=null) {
   if(i!=null) {
     const info=gear[type],low=info.cost>s.money,coverage=preview(g,sel),can=coverage.legal;
     const close=control('cancel','close','Cancel placement','minor closePick');
-    if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(keelReason[keelRestriction(g)]||'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
+    if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(keelReason[keelRestriction(g)]||keelPressureBlock(g,i)||'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
     notice=placementNotice(g,coverage);
     action=`${close}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary',notice?'aria-describedby="placeCoverage"':'')}`;
   } else if(type) {

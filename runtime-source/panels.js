@@ -45,7 +45,7 @@ export function difficultyView(book) {
     <small class="note">${fullRefunds}</small>
   </section>`;
 }
-function receipt(r,title='Final wave') {
+export function receipt(r,title='Final wave') {
   const amount=r.bounty+r.award+r.interest;
   return `<div class="receipt">
     <strong>${title} · +${amount} shells</strong>
@@ -100,7 +100,7 @@ export function optionsView(book,g) {
     ${book.side?'':autoChoice(p,true)}
     ${toggle('still','Still scenery',p.still,'Calm the water and keep the attack animations.')}
     ${toggle('reduced','Reduce motion',p.reduced,'Fewer flashes, still water and static menus')}
-    ${toggle('contrast','High contrast',p.contrast,'Outlined creatures and persistent health bars')}
+    ${toggle('contrast','High contrast',p.contrast,'Outlined swimmers and prioritized health bars')}
     <button data-do="speed" class="toggle"><strong>Wave speed</strong><span class="pill">${p.speed}×</span></button>
     <p class="note">${alarm}</p>
     ${r?receipt(r,levels[r.id].name+(current?' · Last win':' · Earlier win')):''}
@@ -120,6 +120,31 @@ export function pauseView(game,book) {
     <small class="note">${book.watchSaved(game)?'This game is saved on your device.':book.conflict(l.id,s.free,s.layout??null)?'Another tab changed this game. Reload to continue from its last save.':'Latest changes are in this session only. Resume and pause again to retry.'}</small>
     </section>`;
 }
+// These are local battle tips, not restrictions on the general Field Guide.
+function swimmerTip(g,key){
+ const has=k=>g.open.includes(k),original=beasts[key].info;
+ switch(key){
+  case 'b':return has('dart')?original:'Follows the current. Place a tower on an inside bend to cover more of the route.';
+  case 'f':return has('kelp')?original:'Sprints through short lanes. Cover the longest stretch you can before the Bell.';
+  case 's':
+   if(has('bomb')&&has('kelp'))return original;
+   return 'Tiny fish travel in shoals. '+(has('bomb')?'A Mortar blast can hit several at once.':has('kelp')?'A Kelp pulse can hit several at once.':'Use attacks that hit several swimmers at once.');
+  case 'c':return has('lens')?original:'Its shell blocks 8 damage per hit. Use heavy blows or piercing attacks.';
+  case 'r':return has('kelp')?original:'Dashes every three seconds unless slowed or stunned. Interrupt it before the sprint.';
+  case 'o':return has('ember')?original:'Regrows a quarter of its health every three seconds. Use a concentrated burst between heals.';
+  case 'unmooredB':{
+   const available=['dart','lens','ember'].filter(has).map(k=>gear[k].name);
+   if(available.length===3)return original;
+   return 'The bright weak point turns through three positions. '+(available.length?available.join(' and ')+' deal extra damage when facing it. ':'')+'Two warnings precede a surge down its channel.'
+  }
+  default:return original
+ }
+}
+function localCue(g,text=''){
+ if(!g.open.includes('ember'))text=text.replace('Use Ember or a concentrated burst.','Use a concentrated burst between heals.');
+ if(g.noBell||!g.open.includes('kelp'))text=text.replace('with Kelp or Ring Bell.',g.noBell?(g.open.includes('kelp')?'with a Kelp pulse.':'with a slowing or stunning attack.'):'with a slow, a stun, or Ring Bell.');
+ return text
+}
 export function forecastView(g) {
   const l=g.level,w=g.wave,n=g.s.wave;
   const region=regions[l.region];
@@ -133,9 +158,10 @@ export function forecastView(g) {
     'This practice watch does not change campaign progress.')):'';
   return topOfSheet(w.name,g.rules.name+' · Wave '+(n+1)+(g.side?' · '+g.side.label:' of '+l.waves.length))+`<section class="inset">
     ${rules?`<p class="tip" data-watch-rules><strong>Watch rules.</strong> ${rules}</p>`:''}
-    <p class="tip">${w.cue||l.tip}</p>${w.cue&&w.cue!==l.tip?'<p>'+l.tip+'</p>':''}
+    ${!g.side&&!n&&l.intro&&l.intro!==l.tip&&l.intro!==w.cue?`<p class="tip" data-island-tip><strong>Island tip.</strong> ${l.intro}</p>`:''}
+    <p class="tip" data-wave-tip>${localCue(g,w.cue||l.tip)}</p>${w.cue&&w.cue!==l.tip?'<p data-map-tip>'+localCue(g,l.tip)+'</p>':''}
     ${l.waves[n+1]&&(!g.side||g.gates&&n===4)?`<details class="scout"><summary>Scout wave ${n+2} · ${l.waves[n+1].name}</summary>
-      <p>${l.waves[n+1].cue}</p>
+      <p>${localCue(g,l.waves[n+1].cue)}</p>
       ${l.waves[n+1].lanes.map(lane=>{
         const lineup=l.waves[n+1].queue.filter(v=>v.lane===lane).map(v=>v.kind);
         return '<p><b>Gate '+letter(lane)+'</b> · '+[...new Set(lineup)].map(k=>lineup.filter(a=>a===k).length+' '+beasts[k].name).join(', ')+'</p>'
@@ -144,11 +170,11 @@ export function forecastView(g) {
       ${l.contract?'No kill bounties.':'You also keep each bounty.'}
       ${l.interest?'Interest +'+interest+' at this launch balance.':''}
       ${g.freeRefit?'Full refunds until launch.':''}
-      ${g.gold.length?(g.side?.master?'Fast sites this wave · ':'Fast sites · ')+g.gold.map(i=>i+1).join(' and ')+'.':''}
+      ${g.gold.length?(g.side?.master?'Fast sites this wave · ':'Fast sites · ')+g.gold.map(i=>i+1).join(' and ')+'. Reload time −20%.':''}
       ${g.peals>1?'Two Ring Bell charges.':''}</p>
     ${Object.entries(counts).map(([key,lanes])=>`<article class="entry">${sprite(key)}<div>
         <h3>${beasts[key].name}</h3><strong>${g.health(key)} HP · ${lanes.map((a,i)=>a?'Gate '+letter(i)+' × '+a:'').filter(Boolean).join(' · ')}</strong>
-        <p>${beasts[key].info}</p></div></article>`).join('')}
+        <p>${swimmerTip(g,key)}</p></div></article>`).join('')}
     ${g.s.receipt?`<p class="logline">Last wave · +${g.s.receipt.bounty} bounties, +${g.s.receipt.award} clear pay${g.s.receipt.interest?', +'+g.s.receipt.interest+' interest':''}.</p>`:''}
     ${n===0?`<p class="logline"><b>${region.title}</b> · ${region.story}</p>`:''}
     ${minor('guide','book','Field guide')}

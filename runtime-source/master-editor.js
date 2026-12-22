@@ -15,6 +15,33 @@ const position=(x,y,h)=>'style="left:'+100*x/420+'%;top:'+100*y/h+'%"';
 const count=c=>c.effects.length;
 const summary=c=>count(c)?count(c)+' of '+levels[c.id].pads.length+' sites customized':'Map defaults on all sites';
 const description=c=>levels[c.id].name+' · '+difficulties[c.mode].name+' · '+c.waves+' waves';
+function groupedSites(rows){
+ const groups=new Map();
+ for(const [i,note] of rows){
+  if(!groups.has(note))groups.set(note,[]);
+  groups.get(note).push(i+1)
+ }
+ return [...groups].map(([note,sites])=>'<p><b>Site'+(sites.length===1?' ':'s ')+sites.join(', ')+':</b> '+note+'</p>').join('')
+}
+function siteComparison(saved,next,state){
+ const list=c=>groupedSites(c.effects.map(([i,key])=>[i,siteEffects[key]]))||'<p>Map defaults on all sites.</p>';
+ const comparable=saved&&state==='ready'&&saved.id===next.id&&saved.layout===next.layout&&saved.sites===next.sites;
+ let text;
+ if(comparable){
+  const old=new Map(saved.effects),now=new Map(next.effects),changes=[];
+  for(let i=0;i<levels[next.id].pads.length;i++){
+   const from=old.get(i)||'map',to=now.get(i)||'map';
+   if(from!==to)changes.push([i,siteEffects[from]+' → '+siteEffects[to]])
+  }
+  text='<p><strong>Site changes</strong></p>'+(groupedSites(changes)||'<p>No site changes.</p>')
+ }else{
+  text=saved&&state==='ready'?'<p>'+ (saved.id!==next.id?'Different islands.':'Different site layouts.')+
+    ' Site numbers are separate.</p><p><strong>Saved sites</strong></p>'+list(saved):
+    '<p>'+(state==='review'?'Review the saved setup to compare its sites.':'Saved site settings are unavailable.')+'</p>';
+  text+='<p><strong>Replacement sites</strong></p>'+list(next)
+ }
+ return '<div data-site-changes>'+text+'</div>'
+}
 const messages={
  locked:'Master’s Watch requires all 216 ranked stars.',changed:'That setup or progress changed. Check the slots and try again.',
  storage:'Saved challenges are unavailable. Check this device’s storage and try again.',
@@ -91,10 +118,11 @@ export class MasterEditor{
  confirmation(){
   const op=this.choice;
   if(!op)return this.setup();
-  const {operation,i,name,config}=op,remove=operation==='delete',create=operation==='save';
+  const {operation,i,name,config,state}=op,remove=operation==='delete',create=operation==='save';
   return topOfSheet(remove?'Delete this challenge?':create?'Name this challenge':'Replace this challenge?','Saved challenges · Slot '+i)+
    '<section class="inset stack masterConfig">'+(create?'':('<p>'+ (remove?'Delete ':'Replace ')+'“'+escape(name)+'” in slot '+i+'?</p>'))+
-   (!create&&!remove?'<div class="dispatch"><p><strong>Saved</strong> · '+(config?description(config)+' · '+summary(config):'Unavailable')+'</p><p><strong>Replace</strong> · '+description(this.config)+' · '+summary(this.config)+'</p></div>':'')+
+   (!create&&!remove?'<div class="dispatch"><p><strong>Saved</strong> · '+(state==='review'?'Needs review':config?description(config)+' · '+summary(config):'Unavailable')+
+   '</p><p><strong>Replace</strong> · '+description(this.config)+' · '+summary(this.config)+'</p>'+siteComparison(config,this.config,state)+'</div>':'')+
    (remove?'':'<label>Challenge name<input name="masterName" type="text" maxlength="56" value="'+escape(name)+'"></label>')+
    '<p class="note">Only this slot changes. Your campaign is untouched.</p><div class="masterPair">'+
    button('Cancel','dismiss')+button(remove?'Delete slot '+i:create?'Save challenge':'Replace slot '+i,'masterCommit','',create?'primary':'minor masterDanger')+
