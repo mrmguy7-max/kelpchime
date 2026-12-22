@@ -31,38 +31,66 @@ export async function workshopIdentity(p,{reveal=false}={}){
  const identity=p.locator('.targetTitle');
  if(!await identity.count())return null;
  const shown=reveal?await revealWorkshop(identity):null;
- const r=await identity.evaluate(root=>{
+ const r=await identity.evaluate((root,verifiedReveal)=>{
   const own=root.getBoundingClientRect().toJSON();
   const name=root.querySelector('.towerName b'),rank=root.querySelector('.towerName small');
   const stats=[...root.children].filter(n=>!n.classList.contains('towerName'));
+  const port=root.closest('.placedWorkshop'),viewport=[0,0,innerWidth,innerHeight],clip=viewport.slice();
+  const clamps=[];
+  for(let e=root;e;e=e.parentElement){
+   const css=getComputedStyle(e),q=e.getBoundingClientRect();if(!q.width||!q.height)continue;
+   const x=/auto|scroll|hidden|clip/.test(css.overflowX),y=/auto|scroll|hidden|clip/.test(css.overflowY);
+   if(!x&&!y)continue;
+   const l=q.left+e.clientLeft,t=q.top+e.clientTop;
+   if(x){clip[0]=Math.max(clip[0],l);clip[2]=Math.min(clip[2],l+e.clientWidth)}
+   if(y){clip[1]=Math.max(clip[1],t);clip[3]=Math.min(clip[3],t+e.clientHeight)}
+   clamps.push({name:e.id||e.className,x,y,box:[l,t,l+e.clientWidth,t+e.clientHeight]});
+  }
+  const ctx=document.createElement('canvas').getContext('2d');
   function textInk(n){
-   const q=document.createRange(),w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),ink=[];
+   const q=new Range(),w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),ranges=[],paint=[];
    for(let t=w.nextNode();t;t=w.nextNode()){
-    if(!t.nodeValue.trim())continue;
+    const text=t.nodeValue.trim();if(!text)continue;
     const sr=t.parentElement.closest('.sr');
     if(sr&&n.contains(sr)){
      const r=sr.getBoundingClientRect(),style=getComputedStyle(sr);
      if(r.width<=1&&r.height<=1&&style.position==='absolute'&&style.clipPath!=='none'&&style.overflow==='hidden')continue;
     }
+    const css=getComputedStyle(t.parentElement);
+    ctx.font=css.fontStyle+' '+css.fontWeight+' '+css.fontSize+' '+css.fontFamily;
+    const m=ctx.measureText(text),ascent=m.fontBoundingBoxAscent,descent=m.fontBoundingBoxDescent;
+    const span=ascent+descent;
+    if(!Number.isFinite(span)||span<=0||!Number.isFinite(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+     throw Error('Native identity font ink bounds unavailable for '+text);
     q.selectNodeContents(t);
-    ink.push(...[...q.getClientRects()].filter(r=>r.width>1&&r.height>1).map(r=>r.toJSON()))
+    for(const rect of [...q.getClientRects()].filter(r=>r.width>1&&r.height>1)){
+     ranges.push(rect.toJSON());
+     // Range gives font-box leading, not the ink. Use the engine's own
+     // glyph ascent/descent for clipping; keep Range for separation.
+     const scale=rect.height/span,base=rect.top+ascent*scale;
+     paint.push({left:rect.left,right:rect.right,top:base-m.actualBoundingBoxAscent*scale,
+      bottom:base+m.actualBoundingBoxDescent*scale});
+    }
    }
-   return ink
+   return {ranges,paint}
   }
-  const n=textInk(name),k=textInk(rank),s=stats.flatMap(textInk);
-  const inside=(r,b)=>r.left>=b.left-1&&r.right<=b.right+1&&r.top>=b.top-1&&r.bottom<=b.bottom+1;
+  const a=textInk(name),b=textInk(rank),info=stats.map(textInk),
+   n=a.ranges,k=b.ranges,s=info.flatMap(g=>g.ranges),ink=[...a.paint,...b.paint,...info.flatMap(g=>g.paint)];
+  const inside=(q,[l,t,r,b])=>q.left>=l-1&&q.right<=r+1&&q.top>=t-1&&q.bottom<=b+1;
   const apart=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||
     Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1;
-  const fits=n.length>0&&k.length>0&&s.length>0&&[...n,...k,...s].every(r=>inside(r,own))&&
+  // A deliberately scrolled-off identity is not reported clipped. Its
+  // real clipped edges are judged at initial full visibility or after
+  // the real scroll path has brought this row back.
+  const onScreen=inside(own,clip)&&!!port;
+  const fits=n.length>0&&k.length>0&&s.length>0&&[...n,...k,...s].every(q=>q.left>=own.left-1&&q.right<=own.right+1)&&
     n.every(r=>k.every(t=>r.bottom<=t.top+1))&&[...n,...k].every(r=>s.every(t=>apart(r,t)));
-  return {name:name.textContent,rank:rank.textContent,nameInk:n,rankInk:k,statsInk:s,box:own,fits}
- });
+  return {name:name.textContent,rank:rank.textContent,nameInk:n,rankInk:k,statsInk:s,fontInk:ink,
+   box:own,clip,clamps,fits,realClipChecked:onScreen||verifiedReveal,
+   paintUnclipped:!(onScreen||verifiedReveal)||ink.every(g=>inside(g,clip))}
+ },!!shown);
  assert(r.fits,'tower name, rank and stats must retain independent readable bands '+JSON.stringify(r));
- if(shown){
-  const [l,t,rt,b]=shown.after.port;
-  assert([...r.nameInk,...r.rankInk,...r.statsInk].every(q=>q.left>=l-1&&q.right<=rt+1&&q.top>=t-1&&q.bottom<=b+1),
-    'native return to tower identity must reveal its full name, rank and stats');
- }
+ assert(r.paintUnclipped,'revealed native tower name, rank and stats must not paint outside actual clipping ancestors '+JSON.stringify(r));
  return shown?{...r,shown}:r
 }
 export async function stickyWorkshop(p){
@@ -90,11 +118,11 @@ export async function revealWorkshop(loc,{method='wheel'}={}){
  const p=loc.page();
  if(!await portState(loc))return null;
  const disclosure=await workshopDisclosure(p),before=await portState(loc);
- const mobileWebKit=p.context().browser()?.browserType().name()==='webkit'&&
-   await p.evaluate(()=>navigator.maxTouchPoints>0);
- // Playwright does not send a mouse-wheel event to mobile WebKit. Keep
- // its real taps, but move the focusable pane with trusted native keys.
- const input=method==='keyboard'||mobileWebKit?'keyboard':'wheel';
+ const runner=p.context().browser()?.browserType().name();
+ assert(runner==='chromium'||runner==='webkit','identify the native Workshop test runner');
+ // Playwright cannot wheel a mobile WebKit context. Select the native
+ // key path by runner, not viewport touch-point heuristics.
+ const input=method==='keyboard'||runner==='webkit'?'keyboard':'wheel';
  const seen=q=>q.node[0]>=q.port[0]-1&&q.node[1]>=q.port[1]-1&&q.node[2]<=q.port[2]+1&&q.node[3]<=q.port[3]+1;
  const field=await workshopView(p),footer=await stickyWorkshop(p);
  assert.deepEqual(field.outer,[0,0,0,0],'workshop has already scrolled the battlefield');
@@ -130,7 +158,7 @@ export async function revealWorkshop(loc,{method='wheel'}={}){
  assert(seen(after),'real scroll did not fully reveal the requested control '+JSON.stringify(after));
  assert.deepEqual(await workshopView(p),field,'native scroll moved the HUD, map or the battlefield itself');
  assert.deepEqual(await stickyWorkshop(p),footer,'native scroll moved the persistent actions');
- return {action:before.label,before,after,disclosure,method:steps?input:'none',steps}
+ return {action:before.label,before,after,disclosure,runner,method:steps?input:'none',steps}
 }
 export async function workshopGlyphs(loc,{button=true}={}){
  const r=await loc.evaluate((node,button)=>{
