@@ -134,17 +134,23 @@ export class MasterEditor{
  mount(node,p){
   this.unmount();
   if(p!=='masterSites')return;
-  const plate=node.querySelector('.masterPlate');
+  const plate=node.querySelector('.masterPlate'),panel=node.querySelector('.masterSiteInfo');
   if(!plate)return;
+  let dy=0;
   const fit=()=>{
    const pads=[...plate.querySelectorAll('.masterPad')],box=plate.getBoundingClientRect();
    if(!box.width)return;
    plate.inert=this.site!==null&&matchMedia('(max-height:680px) and (orientation:portrait)').matches;
    const positions=this.level.pads.map(({x,y})=>({x:x*box.width/420,y:y*box.height/this.level.height}));
+   // Compact edit mode is already inert: slide its preview as a unit to keep
+   // the selected stand above the actual controls. The original map is rebuilt
+   // unpanned when returning to the map, with the same hit regions and focus.
+   const next=plate.inert?Math.min(0,Math.floor(panel.getBoundingClientRect().top-box.top+dy-positions[this.site].y-32)):0;
+   if(next!==dy)plate.style.transform='translateY('+(dy=next)+'px)';
    pads.forEach((pad,i)=>{pad.style.clipPath=padMask(i,positions,44)})
   };
   // The image and buttons share one box, including on rotation.
-  this.observer=new ResizeObserver(fit);this.observer.observe(plate);fit()
+  this.observer=new ResizeObserver(fit);this.observer.observe(plate);this.observer.observe(panel);fit()
  }
  unmount(){this.observer?.disconnect();this.observer=null}
  async commit(data){

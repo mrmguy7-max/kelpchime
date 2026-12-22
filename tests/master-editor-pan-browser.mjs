@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import {serve} from '../tools/serve.mjs';
+import {levels} from '../docs/levels.js';
+import {journey} from '../docs/navigation.js';
+import {KEY} from '../docs/storage.js';
+import {launch,options,watchPage} from './ui.mjs';
+import {assertWorker,releaseOf} from './release-origin.mjs';
+
+// The narrow detail sheet used to cover the selected map marker. Use real
+// player taps on the deepest authored stand of every island, on both sides
+// of the compact layouts. No setup is saved by this visual/editor exercise.
+const engine=process.argv[2];
+assert(['chromium','webkit'].includes(engine));
+assert.equal(new Set(journey).size,24);
+const seal=await releaseOf('docs');
+const seed={schema:3,selected:'classic',prefs:{muted:true,reduced:true,still:true},
+ charts:Object.fromEntries(['classic','surge','tempest'].map(mode=>[mode,{coastScore:{stars:Array(24).fill(3),last:0}}]))};
+const control=[0,8,19,22];
+const profiles=[[320,568,journey],[390,680,journey],[390,681,control],[390,844,control],[568,320,control]];
+const {server,url}=await serve();
+const browser=await launch(engine);
+const frames=p=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+function read(e,i){
+ const b=n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]};
+ const plate=e.querySelector('.masterPlate'),pool=b(e.querySelector('.masterPool'));
+ const pad=e.querySelector('.masterPad[data-id="'+i+'"]'),panel=b(e.querySelector('.masterSiteInfo'));
+ const [l,t,r,h]=b(pad),x=(l+r)/2,y=(t+h)/2,transform=getComputedStyle(plate).transform;
+ const visible=([a,b,c,d])=>c>a&&d>b&&a>=pool[0]-.6&&b>=pool[1]-.6&&c<=pool[2]+.6&&d<=pool[3]+.6&&
+   !(a<panel[2]-.6&&c>panel[0]+.6&&b<panel[3]-.6&&d>panel[1]+.6);
+ return {pad:[l,t,r,h],board:b(plate),x,y,hit:pad.contains(document.elementFromPoint(x,y)),
+  active:pad===document.activeElement,pressed:pad.getAttribute('aria-pressed'),id:e.querySelector('[name=masterSite]').value,
+  shown:visible(b(pad.querySelector('span')))&&visible(b(pad.querySelector('small'))),effect:pad.dataset.effect,
+  inert:plate.inert,translate:transform==='none'?0:new DOMMatrixReadOnly(transform).m42};
+}
+async function profile(width,height,maps){
+ const ctx=await browser.newContext(options({width,height},true));
+ const name=width+'x'+height,compact=width<height&&height<=680;
+ let t,id;
+ try{
+  await ctx.addInitScript(([key,value])=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value))},[KEY,seed]);
+  t=await watchPage(ctx,url,'master-map-pan-'+engine+'-'+name);
+  const p=t.p;await t.offlineReady();await assertWorker(t,seal);await ctx.setOffline(true);
+  await p.reload();await t.ready();assert(t.touch);
+  const storage=()=>p.evaluate(()=>Object.entries(localStorage).sort()),before=await storage();
+  await p.locator('[data-trophy-open=home]').tap();
+  await p.getByRole('dialog',{name:'Trophy Chart'}).locator('[data-master-open]').tap();
+  const setup=t.panel('masters'),editor=t.panel('masterSites');
+  const choose=setup.getByLabel('Island');
+  assert.deepEqual(await choose.locator('option').evaluateAll(items=>items.map(n=>Number(n.value)).sort((a,b)=>a-b)),
+   [...journey].sort((a,b)=>a-b),'the fixture reaches every real course');
+  let moved=0;
+  for(id of maps){
+   const l=levels[id],i=l.pads.reduce((best,point,j)=>point.y>l.pads[best].y?j:best,0);
+   await choose.selectOption(String(id));await t.act('masterSites');
+   await editor.locator('.masterPlate img').evaluate(img=>img.decode());
+   const notice=()=>JSON.stringify({engine,name,id,site:i+1});
+   const point=()=>editor.evaluate(read,i);
+   await frames(p);const first=await point();
+   assert(first.hit&&!first.inert&&first.translate===0&&first.pad[2]-first.pad[0]>=43.9&&first.pad[3]-first.pad[1]>=43.9,notice());
+   await p.touchscreen.tap(first.x,first.y);
+   await editor.locator('.masterSiteInfo[data-open=true]').waitFor();
+   await t.act('masterEffect','[data-key="slow"]');await frames(p);
+   const selected=async small=>{
+    const q=await point();
+    assert(q.pressed==='true'&&q.id===String(i)&&q.effect==='slow'&&q.shown&&q.inert===small&&
+     (small?q.translate<=0:q.translate===0),notice()+' '+JSON.stringify(q));
+    return q;
+   };
+   const open=await selected(compact);
+   if(open.translate<0)moved++;
+   if(name==='390x680'&&id===19){
+    await p.setViewportSize({width,height:681});await frames(p);await selected(false);
+    await p.setViewportSize({width,height:680});await frames(p);await selected(true);
+   }
+   if(id%2===0)await p.keyboard.press('Escape');else await t.act('masterBackMap');
+   await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);
+   const back=await point();
+   assert(back.hit&&back.active&&!back.inert&&back.translate===0&&back.effect==='slow',notice()+' Back restores the same focus and click target');
+   for(const key of ['board','pad'])assert(back[key].every((v,j)=>Math.abs(v-first[key][j])<=.2),notice()+' Back retains unpanned '+key);
+   await t.act('masterDone');await setup.waitFor();
+  }
+  assert(compact?moved>0:moved===0,name+' exercises the intended preview mode');
+  assert.deepEqual(await storage(),before,'preview edits, Escape and Back do not write any progress or named slots');
+  await assertWorker(t,seal);t.noErrors();
+  console.log(engine,seal,name,maps.length+' real islands; '+moved+' selected previews panned; markers, effects, focus and offline isolation passed');
+ }catch(e){if(t)await t.screenshot('course-'+id+'-selected-preview-failure',true);throw e}
+ finally{await ctx.close()}
+}
+try{for(const pass of profiles)await profile(...pass)}
+finally{await browser.close();server.close()}

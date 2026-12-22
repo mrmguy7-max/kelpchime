@@ -98,6 +98,8 @@ jobs:
         run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
       - name: Verify the offline Editor, named slots, and scoped Reset
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
+      - name: Keep selected sites visible on all 24 compact Master’s Watch maps
+        run: node tests/master-editor-pan-browser.mjs "${{ matrix.browser }}"
       - name: Keep all four live boss warnings and health readable with the roster open
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}

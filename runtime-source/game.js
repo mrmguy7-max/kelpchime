@@ -376,7 +376,12 @@ export class Game {
       validNum(e.d,0,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
       validNum(e.slow,0,1)&&[0,40,60].includes(e.vulnerable)&&validInt(e.burn,0,60)&&validInt(e.strip,0,114)&&
       validInt(e.pulse,e.burn?1:0,e.burn?10:0)&&validInt(e.heat,e.burn?1:0,e.burn?20:0)&&
-      validNum(e.pushed,0,maxShove(e.kind)+.0001)&&validNum(e.high,e.d,l.routes[e.lane].length)&&validNum(e.lastHigh,0,e.high)&&
+      // Movement records the high-water mark before a Ram can push the swimmer
+      // back onto the route. Preserve that mark: it may be at most one step
+      // beyond the Bell (dash 2.25x times haste at most 1.29x), and the swimmer
+      // cannot have been farther ahead than its total recorded displacement.
+      validNum(e.pushed,0,maxShove(e.kind)+.0001)&&validNum(e.high,e.d,Math.max(l.routes[e.lane].length,
+        Math.min(e.d+e.pushed+.0001,l.routes[e.lane].length+3*beasts[e.kind].speed/HZ)))&&validNum(e.lastHigh,0,e.high)&&
       Array.isArray(e.traces)&&e.traces.length<=N*2&&e.traces.every(m=>m&&validInt(m.by,1,s.uid)&&(m.site===undefined||index(m.site))&&validNum(m.end,0,e.high+.0001)&&
         validNum(m.rate,0,200)&&validInt(m.left,1,300)&&validNum(m.debt,0,1))&&
       validInt(e.phase,0,beasts[e.kind].boss?2:0)&&validInt(e.age,0,s.tick)&&
