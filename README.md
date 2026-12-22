@@ -12,7 +12,7 @@ Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover
 
 - Swipe the tower row or use its arrows to see more towers. Browsing keeps your choice. Tapping an empty site first previews the first available tower. **Build** confirms the purchase.
 - Open the forecast to see the next wave. **Ring Bell** briefly pushes the school back so your towers get another shot. The ability recharges each wave.
-- Pick a tower to upgrade, change its target or sell. It stays selected after each upgrade. Choose one of two specialties at rank III and master it at rank IV. Gold sites shorten reloads by 20%.
+- Pick a tower to upgrade, change its target or sell. It stays selected after each upgrade. Choose one of two specialties at rank III and master it at rank IV. Gold sites shorten ordinary reloads by 20%; the Keel has fixed recovery.
 - Try Kelp against a rush and Prism against armor. Tide Ram aims ahead of swimmers on its own. To hold a lane, tap **Auto-aim** and choose a gate or set an angle. Tap that angle and choose **Auto** to track swimmers again. Chorus and Aiming Buoy need a nearby attacker to support.
 - Bounties pay as swimmers fall. Clear pay arrives after every wave, including the last. Drydock and Tollwater use contracts and pay no kill bounties.
 - Keep at least one heart to unlock the next island. Retrying a lost wave restores your towers and budget at the start of that wave. All difficulties give full refunds while preparing a retry or planning any wave at Ferry Switch.
@@ -22,14 +22,14 @@ Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover
 
 Both are available from the home screen. Start each wave yourself. **Reset** immediately restores the starting position. Use **Pause → Return to campaign** to leave. Reloading also ends the attempt. Your campaign, Freeplay and saved settings stay as you left them.
 
-- **Practice** uses all 15 towers on Lace Reef at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
+- **Practice** uses all 15 standard towers on Lace Reef at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
 - **Rescue Watch** puts you in charge of Breakwater Mouth on Surge. You inherit two western towers, three hearts and 130 shells. Defend waves 5 and 6. Watch the short eastern channel. Check each gate’s escapes before you plan the second wave.
 
 ## Four seas
 
-Each chart has six islands, each with its own recorded score. The campaign includes 414 waves. Each island offers a selection from 15 tower families. Check the Field Guide for the tower branches, ten kinds of swimmers and the effects of armor, slowing and healing.
+Each chart has six islands, each with its own recorded score. The Classic campaign includes 414 waves. Choose from 15 standard towers. Leviathan Keel opens at wave 12 or in Freeplay where a post has a valid outlet. Its crests follow the active channels; refit it between waves. The Field Guide covers all towers, 14 kinds of swimmers and the full paintings.
 
-| Sea | Waves per island | Opening | Final island |
+| Sea | Classic waves per island | Opening | Final island |
 | --- | ---: | --- | --- |
 | Shore | 12 | Kitewater Reach | Twin Inlets |
 | Surface | 12 | Ferry Switch | Tide Moorings |
@@ -38,7 +38,7 @@ Each chart has six islands, each with its own recorded score. The campaign inclu
 
 ## Choose a difficulty
 
-Each difficulty has its own chart. Switching from the main menu preserves your progress on other difficulties. Sales round down. The sale quote shows the actual amount before a partial refund.
+Each difficulty has its own chart. Surge adds six campaign waves per island (558 total); Tempest adds twelve (702 total). Both keep six optional Freeplay waves. Their four final islands add Breakwater Crown, Skiff, Choir Mantis and The Unmoored. Returning players can find their original harder watches and Freeplay under **Original campaign saves**. Sales round down, and the sale quote shows the exact partial refund.
 
 | Mode | Enemy health | Ordinary refund |
 | --- | ---: | --- |
@@ -55,11 +55,11 @@ Change both pace controls on the main menu, in **Pause** or in **Pause → Setti
 
 Use Settings to change game speed, adjust music and sound effects, reduce motion or increase contrast.
 
-Use Tab to reach a site and Enter to select it. On a tower button, Left and Right move focus, Home and End jump to the first and last buttons, and Enter or Space selects. The shortcuts 1–9, 0, Q, W, E, R and T follow the full island roster in order, even when scrolled. On the compass, arrows adjust a selected bearing. Escape cancels or pauses. P pauses and resumes. With the board focused, Space launches a wave or uses Ring Bell.
+Use Tab to reach a site and Enter to select it. On a tower button, Left and Right move focus, Home and End jump to the first and last buttons, and Enter or Space selects. The shortcuts 1–9, 0, Q, W, E, R, T and Y follow the full island roster in order, even when scrolled. On the compass, arrows adjust a selected bearing. Escape cancels or pauses. P pauses and resumes. With the board focused, Space launches a wave or uses Ring Bell.
 
 ## Install and keep your game
 
-Open the game online and check **Settings → Install & offline play** for offline readiness before disconnecting. Allow about 42 MB of storage for the game, plus temporary space for updates. In Android Chrome, use Install app or Add to Home screen when offered. In iPhone Safari, open Share and choose Add to Home Screen. Appearance and install eligibility depend on the device and browser.
+Open the game online and check **Settings → Install & offline play** for offline readiness before disconnecting. Allow about 43 MB of storage for the game, plus temporary space for updates. In Android Chrome, use Install app or Add to Home screen when offered. In iPhone Safari, open Share and choose Add to Home Screen. Appearance and install eligibility depend on the device and browser.
 
 The browser stores each edition separately on this device. The four-sea edition begins a fresh campaign and carries forward compatible settings. The previous campaign remains available if the earlier edition is restored. Keep using the same browser profile and origin. Clearing site data removes local saves. A session-only warning means the latest watch still needs storage space. Keep that window open while resolving it.
 

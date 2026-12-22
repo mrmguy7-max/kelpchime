@@ -1,3 +1,5 @@
+import {newBosses} from './bosses.js';
+
 // One balance table feeds combat, the guide, placement previews and upgrade quotes.
 // Times are integer 30 Hz simulation ticks. Costs are shells.
 export const HZ = 30, LIFE = 6;
@@ -123,7 +125,8 @@ export const beasts = {
   r:{name:'Razorfin', hp:94, speed:64, reward:3, harm:2, size:15, info:'Dashes every three seconds unless slowed or stunned. Kelp stops its burst.'},
   o:{name:'Pearlback', hp:201, speed:45, armor:5, reward:4, harm:3, size:18, info:'Regrows a quarter of its shell every three seconds. Ember blocks this healing. A concentrated burst also works.'},
   h:{name:'Old Hull', hp:560, speed:32, armor:6, reward:12, harm:6, size:23, boss:true, info:'A colossal hermit crab. Drops Sprats at each third of its shell. Costs six hearts if it reaches a bell tower.'},
-  w:{name:'The Soundless', hp:10800, speed:29, armor:9, reward:0, harm:6, size:25, boss:true, info:'Each time its shell cracks it calls escorts from other channels and recharges Ring Bell. Train Daybreak on its armor.'}
+  w:{name:'The Soundless', hp:10800, speed:29, armor:9, reward:0, harm:6, size:25, boss:true, info:'Each time its shell cracks it calls escorts from other channels and recharges Ring Bell. Train Daybreak on its armor.'},
+  ...newBosses
 };
 
 // Levels are I, II, III-left, III-right, IV-left and IV-right.
@@ -196,11 +199,18 @@ const additions={
      [160,77,39,{span:300,marks:1,bossBonus:1.7}],[142,53,46,{span:134,marks:5}]])
 };
 Object.assign(gear,additions);
+const dual=[175,755,30,{span:270,cap:14}];
+gear.keel=family('Leviathan Keel','Crest','#9bf3f4',235,[85,120,385],
+ 'Late-wave build, one per watch. Sends a crest down a highlighted stretch, not across dry ground. Plan between waves.',
+ ['Long wake','Heavy bow'],['A longer, faster crest catches a seventh swimmer.','A harder blow on a shorter stretch.'],
+ ['Dual Breakwater','Dual Breakwater'],['Up to two outlets. Each crest can hit up to 14 different swimmers.','Up to two outlets. Each crest can hit up to 14 different swimmers.'],
+ [[175,145,141,{span:155,cap:6}],[175,156,137,{span:160,cap:6}],
+  [175,169,131,{span:175,cap:7}],[175,178,140,{span:160,cap:6}],dual,dual]);
 export const types=Object.keys(gear);
 export const partners=['dart','bomb','lens','arc','ember','hook','shoal','well'];
 export const linked=['buoy','chorus'];
 export const directed=['loom','ram','urchin'];
-export const passive=['kelp','kiln',...linked,...directed];
+export const passive=['kelp','kiln','keel',...linked,...directed];
 export const regions = [
   {name:'Sunlit Brass',title:'The first watch',story:'The shore’s bell towers have gone quiet. Bring the fishing boats home.'},
   {name:'Saltglass',title:'The drifting fleet',story:'Beyond the last headland, even the moorings drift.'},

@@ -1,4 +1,6 @@
-import {levels} from './levels.js';
+import {levels,levelFor} from './levels.js';
+import {normalScore} from './scores.js';
+import {newBosses} from './bosses.js';
 import {gear,beasts,regions,difficulties} from './catalog.js';
 import {Game,rank,aims,titleOf,invested} from './game.js';
 import {WaveClock,NextWave,sailing,editing,quote,confirm} from './clock.js';
@@ -15,6 +17,7 @@ import {openBook} from './storage.js';
 import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} from './practice.js';
 import {hud,controls,situation,quickUpdate} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
+import {keelBuy} from './keel.js';
 import {control,minor,soundControl,paceControls,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,report} from './panels.js';
 
 const $=id=>document.getElementById(id);
@@ -160,7 +163,7 @@ function homeButtons() {
   const id=book.current,l=levels[id],run=book.runs.get(id);
   const text=run?(run.mode==='won'?'Save victory':run.mode==='lost'?'Try again':'Resume game'):book.completed?'Replay finale':id?'Continue':'Set sail';
   const mode=difficulties[book.difficulty].name;
-  set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${mode}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
+  set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${mode}${book.revision===1&&book.difficulty!=='classic'?' · Original':''}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
   set('menu',`<button data-do="go" class="primary go">${icon('play')}<span>${text}<small>${number(l.ordinal)} · ${l.name}${run?' · Wave '+(run.wave+1):''}</small></span></button>
     <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/${levels.length*3}</span></button>
     ${paceControls(prefs)}<div class="training">
@@ -213,7 +216,7 @@ function adjacent(direction,focus=false) {
 function showTrip(id) {
   if(!stop(id)||screen!=='chart')return;
   selected=id;
-  const l=levels[id],run=book.runs.get(id),locked=!book.canPlay(id);
+  const l=levelFor(id,book.difficulty,book.revision),run=book.runs.get(id),locked=!book.canPlay(id);
   const sea=chapters[l.chapter],prior=preceding(id),next=following(id);
   const progress=sea.ids.filter(k=>book.stars[k]>0).length;
   const verb=run?(run.mode==='won'?'Save victory':run.mode==='lost'?'Retry wave':'Resume wave '+(run.wave+1)):book.stars[id]?'Replay island':'Set sail';
@@ -259,8 +262,9 @@ function choose(next={},message='') {
 function renderCommands(){
   const host=$('commands'),view=controls(game,sel,prefs,nextWave.countdown);
   if(view.panel){set('commands',view.panel);return}
-  if(!picker){
-    picker=towerPicker(game.level.open);
+  const available=game.open;
+  if(!picker||picker.count!==available.length){
+    picker?.root.remove();picker=towerPicker(available);
     decorate(picker.root)
   }
   if(!picker.root.isConnected){
@@ -283,7 +287,9 @@ function renderWatch() {
   set('dockLinks',minor('guide','book','Guide')+soundControl(prefs)+control('settings','options','Settings'));
   for(let i=0;i<l.pads.length;i++) {
     const t=s.towers[i],post=$('posts').children[i];
-    const label='Site '+(i+1)+(game.gold.includes(i)?', fast':'')+(t?', '+titleOf(t)+', rank '+rank(t):', build tower');
+    const canKeel=sel.type==='keel'&&!t?keelBuy(game,i):null;
+    const label='Site '+(i+1)+(game.gold.includes(i)?', fast':'')+(t?', '+titleOf(t)+', rank '+rank(t):
+      canKeel===null?', build tower':canKeel?', Keel outlet available':', Keel cannot build here');
     post.setAttribute('aria-label',label);post.title=label;
     post.setAttribute('aria-pressed',i===sel.index);
   }
@@ -327,7 +333,7 @@ function embark(id,restart=false,free=false) {
   let prepared=null;
   if(free)prepared=book.freeWatch(id,onEvent,restart);
   else if(restart){
-    const candidate=new Game(id,onEvent,book.difficulty);
+    const candidate=new Game(id,onEvent,book.difficulty,{revision:book.revision});
     if(book.checkpoint(candidate,true))prepared=candidate;
   }
   if(!prepared&&(restart||free))return blocked(restart?
@@ -337,7 +343,7 @@ function embark(id,restart=false,free=false) {
   acknowledged=false;picker=null;
   const state=!prepared&&book.runs.get(id);
   game=prepared||(state?Game.restore(state,onEvent,book.difficulty):null);
-  if(!game)game=new Game(id,onEvent,book.difficulty);
+  if(!game)game=new Game(id,onEvent,book.difficulty,{revision:book.revision});
   if(!game.s.free){
     book.last=id;book.save();
     if(game.s.mode==='won')acknowledged=book.finish(game);
@@ -386,6 +392,8 @@ function onEvent(e) {
   if(finale)audio.play('complete');
   else if(!['shot','surge'].includes(e.kind))audio.event(e);
   if(e.kind==='crack')banner('Ring Bell recharged · Gates B + C',2600);
+  else if(e.kind==='skiffSignal')banner('Skiff signals Gate '+('ABC'[e.gate]),1400);
+  else if(e.kind==='undertowTell')banner('The Unmoored is about to surge',1150);
   if(e.kind==='leak')announce(beasts[e.what].name+' reached the bell tower. '+game.s.life+(game.s.life===1?' heart left.':' hearts left.'));
   if(!['won','lost','rest'].includes(e.kind))return;
   const resting=e.kind==='rest';
@@ -429,7 +437,7 @@ function start() {
   stopNext(false);
   if(game.start()) {
     book.checkpoint(game);choose(sel);
-    const boss=game.wave.queue.find(q=>beasts[q.kind].boss);
+    const boss=game.wave.queue.find(q=>Object.hasOwn(newBosses,q.kind))||game.wave.queue.find(q=>beasts[q.kind].boss);
     if(boss)banner(beasts[boss.kind].name+' approaches',1600);
   }
 }
@@ -536,7 +544,7 @@ function handle(key,data) {
     }
     case 'difficulty':if(screen==='home'&&!game)openPanel('difficulty');break;
     case 'selectMode':
-      if(screen==='home'&&!game&&book.select(data.key)) {
+      if(screen==='home'&&!game&&book.select(data.key,true,data.revision==='1'?1:normalScore(data.key))) {
         closePanels();homeButtons();
         const label=difficulties[book.difficulty].name+' · '+book.total+' stars';
         announce(label);
@@ -620,7 +628,7 @@ function handle(key,data) {
       else {choose({index:id,type:sel.type||game.level.open[0]});picker.reveal(sel.type)}
       break;
     case 'pick':
-      if(game.level.open.includes(data.type)) {
+      if(game.open.includes(data.type)) {
         if(sel.type===data.type&&i==null)choose();
         else {choose({index:s.towers[i]?undefined:i,type:data.type});picker.reveal(data.type)}
       }
@@ -646,7 +654,7 @@ function handle(key,data) {
     }
     case 'sell':
       if(game.refund(i)===invested(s.towers[i])) {
-        game.sell(i);changedTower('Full refund');
+        if(game.sell(i))changedTower('Full refund');
       } else choose({index:i,sell:quote(game,i)});
       break;
     case 'unsell':choose({index:i});break;
@@ -785,7 +793,7 @@ window.addEventListener('keydown',e=>{
   }
   const slot=hotkeys.indexOf(e.key.toUpperCase());
   if(slot>=0) {
-    const type=game.level.open[slot];
+    const type=game.open[slot];
     if(type) {handle('pick',{type});$('commands').querySelector('button[aria-pressed="true"]')?.focus()}
   }
 });

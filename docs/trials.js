@@ -1,3 +1,2 @@
-// Keep the trial shelf empty in a build with the six authored encounters.
-// New, explicitly marked studies can be staged in a separate checkpoint.
+// Generated from runtime-source/trials.js by npm run pack:runtime.
 export const trials=[];

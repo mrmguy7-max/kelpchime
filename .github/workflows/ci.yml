@@ -29,7 +29,7 @@ jobs:
       - name: Check the game, snapshots and offline shell
         run: npm run check
       - name: Verify all three campaigns and alternate strategies
-        run: npm run test:balance
+        run: npm run test:balance && npm run test:hard-score
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Shared controls and real win, loss and retry

@@ -52,8 +52,8 @@ export function plan(id,sequence,opening=2,lean=2,spin=0,limit=99) {
   }
   return queue;
 }
-export function run(id,mode,queue,{bell=false,restore=false,trace=false,free=false,seed=1}={}){
-  let g=new Game(id,undefined,mode,{free,seed}),s=g.s;
+export function run(id,mode,queue,{bell=false,restore=false,trace=false,free=false,seed=1,revision=1}={}){
+  let g=new Game(id,undefined,mode,{free,seed,revision}),s=g.s;
   let master=0,total=0,highest=0,blocked='',out=[],orders=queue.slice(),maxShots=0;
   while(s.mode==='plan'){
     let w=s.wave,acts=[],rings=[];

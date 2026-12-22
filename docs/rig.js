@@ -7,7 +7,7 @@ export const delta=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const swivel={ram:[4,-50,63,.70],dart:[7,-81,73,.59],lens:[0,-63,46,.78],
   hook:[-2,-48,54,.64],buoy:[6,-57,46,.71],ember:[0,-49,43,.69]};
 const fixed={bomb:[7,-66],kelp:[0,-23],kiln:[0,-97],arc:[1,-109],loom:[5,-33],
-  chorus:[-5,-29],shoal:[9,-62],urchin:[0,-23],well:[0,-25]};
+  chorus:[-5,-29],shoal:[9,-62],urchin:[0,-23],well:[0,-25],keel:[0,-34]};
 // The calibrated plate is projected in a fixed light about the mount's
 // vertical axle. Latch the physical lip from the very same indexed pose.
 // [spatial bearing count, forward distance, height]

@@ -1,7 +1,8 @@
-
-
+import {bossHit} from './bosses.js';
 import {gear,beasts,partners,linked,directed,HZ} from './catalog.js';
 import {at,distance} from './routes.js';
+import {fireKeel} from './keel.js';
+
 const stat=t=>gear[t.type].levels[t.grade];
 const sq=x=>x*x;
 const near=(a,b)=>sq(a.x-b.x)+sq(a.y-b.y);
@@ -275,6 +276,7 @@ function resetTraps(g,i,t,full) {
   t.stock=full?a.stock:0;t.reload=a.delay;t.deploy=0;
 }
 export function resetGear(g,t,i){
+  if(t.type==='keel')delete t.crest;
   t.window=0;t.patrol=null;t.charge=t.type==='kiln'?stat(t).tank:0;
   if(t.type==='urchin')resetTraps(g,i,t,true);
 }
@@ -293,11 +295,11 @@ function event(g,t,i,targets,extra={}){
   g.emit({kind:'shot',type:t.type,index:i,uid:t.uid,grade:t.grade,range:a.radius||reach(g.level,a),
     targets:targets.map(e=>e.kind?{...xy(g.point(e)),id:e.id}:xy(e)),...extra});
 }
-export function strike(e,a,power=a.power,secondary=false) {
+export function strike(e,a,power=a.power,secondary=false,weak=1) {
   if(!e||e.hp<=0)return;
   const b=beasts[e.kind],armor=a.pierce||e.strip?0:b.armor||0;
   const weight=b.boss?a.bossBonus||a.heavy||1:b.armor?a.heavy||1:1;
-  e.hp-=Math.max(1,Math.round(Math.max(1,power-armor)*weight*(1+e.vulnerable/100)));
+  e.hp-=Math.max(1,Math.round(Math.max(1,power-armor)*weight*(1+e.vulnerable/100)*weak));
   if(a.stun&&!secondary)interrupt(e,b.boss?Math.ceil(a.stun/3):a.stun);
   if(a.burn&&a.burn>=e.heat){e.heat=a.burn;e.burn=60;e.pulse ||= 10}
   if(a.strip)e.strip=Math.max(e.strip,a.strip===true?60:a.strip);
@@ -465,6 +467,7 @@ function priorities(g,t,inRange){
 export function fire(t,index,units) {
   const g=this,a=stat(t),p=g.level.pads[index],key=t.type;
   if(linked.includes(key))return;
+  if(key==='keel')return fireKeel(g,t,index,units,strike);
   if(key==='urchin')return fireTrap(g,t,index,a);
   if(key==='loom')return trip(g,t,index,a);
   if(key==='kiln')t.charge=Math.min(a.tank,t.charge+1);
@@ -548,7 +551,7 @@ export function fire(t,index,units) {
         targets.push(next);
       }
       const hits=key==='kelp'?inRange:a.radius?units.filter(e=>e.hp>0&&near(g.point(e),center)<=sq(a.radius)):targets;
-      for(const e of hits)strike(e,a,power);
+      for(const e of hits)strike(e,a,power,false,g.s.scoreRevision===2&&['dart','lens','ember'].includes(key)?bossHit(g,e,origin):1);
       event(g,t,index,targets,info);
     }
   }

@@ -1,6 +1,8 @@
 import {guideURL} from './artwork.js';
 import {gear,beasts,regions,difficulties,saleRule,HZ} from './catalog.js';
 import {levels} from './levels.js';
+import {newBosses} from './bosses.js';
+import {normalScore} from './scores.js';
 import {following,finaleId} from './navigation.js';
 import {letter,stars} from './game.js';
 import {icon,coin,number,sprite,ratingStars} from './icons.js';
@@ -32,11 +34,14 @@ export const paceControls=prefs=>`<div class="paces">
   ${autoChoice(prefs)}</div>`;
 const fullRefunds='All difficulties give 100% back while preparing a retry or planning any wave at Ferry Switch. Partial refunds round down.';
 export function difficultyView(book) {
+  const older=['surge','tempest'].filter(mode=>book.hasLegacy(mode));
+  const selected=key=>book.difficulty===key&&book.revision===normalScore(key);
   return topOfSheet('Difficulty','Choose your waters')+`<section class="inset stack">
-    <p>Each difficulty saves progress and stars separately.</p>
-    ${Object.entries(difficulties).map(([key,d])=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" aria-pressed="${book.difficulty===key}">
+    <p>Classic stays the same. Expanded Surge adds six campaign waves per island; Tempest adds twelve. Each still has six optional Freeplay waves after a win.</p>
+    ${Object.entries(difficulties).map(([key,d])=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" aria-pressed="${selected(key)}">
        <span><b>${d.name}</b><strong>${d.hp}% enemy health</strong><small>Usual refund · ${saleRule(key)}</small></span>
-       ${icon(book.difficulty===key?'check':'next')}</button>`).join('')}
+       ${icon(selected(key)?'check':'next')}</button>`).join('')}
+    ${older.length?`<details class="legacyScores"><summary>Original campaign saves</summary><p>Your earlier watch and Freeplay are saved separately from the longer campaign.</p>${older.map(key=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" data-revision="1" aria-pressed="${book.difficulty===key&&book.revision===1}"><span><b>${difficulties[key].name} · Original</b><small>Continue the shorter campaign</small></span>${icon('next')}</button>`).join('')}</details>`:''}
     <small class="note">${fullRefunds}</small>
   </section>`;
 }
@@ -121,7 +126,8 @@ export function forecastView(g) {
     ${minor('guide','book','Field guide')}
   </section>`;
 }
-const sceneHeight=key=>({bomb:984,shoal:607,b:648,f:648}[key]||651);
+const scenic=key=>Object.hasOwn(newBosses,key)||key==='keel';
+const sceneHeight=key=>scenic(key)?324:({bomb:984,shoal:607,b:648,f:648}[key]||651);
 function artButton(key,t,index){
   const h=sceneHeight(key);
   return `<button type="button" class="plate" data-type="${key}" data-do="painting" aria-label="View art · ${t.name}" style="--plateWidth:${(486*50/h).toFixed(2)}vh">
@@ -133,8 +139,9 @@ export function paintingView(key){
  const list=Object.hasOwn(gear,key)?gear:beasts,all=Object.keys(list),index=all.indexOf(key);
  const other=n=>all[(index+all.length+n)%all.length];
  const t=list[key];
- return topOfSheet(t.name,'Field guide · '+number(index+1)+' / '+all.length)+`<figure class="fullPainting">
+ return topOfSheet(t.name,'Field guide · '+number(index+1)+' / '+all.length)+`<figure class="fullPainting${scenic(key)?' scenic':''}">
    <img width="486" height="${sceneHeight(key)}" src="${guideURL(key)}" alt="${t.name} · Full field painting">
+   ${scenic(key)?`<figcaption>${sprite(key)}<div><strong>Field notes</strong><p>${t.info}</p></div></figcaption>`:''}
   </figure>
   <div class="artNav"><button class="minor" data-do="turnPlate" data-type="${other(-1)}">${icon('left')}Previous</button>
     <button class="minor" data-do="turnPlate" data-type="${other(1)}">Next${icon('next')}</button></div>`
@@ -156,7 +163,7 @@ export function guideView(tab,difficulty='classic') {
     <h3>Use Ring Bell</h3>
     <p>Ring Bell pushes swimmers back and briefly stuns them. You start each wave with one charge, or two on Echo Strait. Cracking the Soundless’s shell recharges the bell. Use it when a group is within reach of several towers. Bosses resist stuns, push and slow.</p>
     <h3>Build and upgrade</h3>
-    <p>Tap a tower to upgrade it. Pick a specialty at rank III and master it at rank IV. Gold sites shorten reloads by 20%.</p>
+    <p>Tap a tower to upgrade it. Pick a specialty at rank III and master it at rank IV. Gold sites shorten reloads by 20%; the Keel has fixed recovery.</p>
     <p><b>${difficulties[difficulty].name} · ${difficulties[difficulty].hp}% enemy health.</b> Usual refund · ${saleRule(difficulty)} ${fullRefunds}</p>
     <p>Each island starts with its own budget. Bounties arrive when swimmers fall. Clear pay arrives after every wave, including the last. Drydock and Tollwater pay no bounties.</p>
     <p>First shoots the swimmer closest to its own bell tower. Strong prioritizes maximum health. Hunt picks Menders, then First. Kelp always hits everyone in reach.</p>
@@ -171,7 +178,7 @@ export function guideView(tab,difficulty='classic') {
     <h3>Freeplay</h3>
     <p>Choose Freeplay after a win for six more waves with your final towers, shells and hearts. Start wave 1 yourself. Auto-start can advance waves 2–6. Resume from the sea chart until you replay that island on the same difficulty. Win again for a fresh Freeplay run. Freeplay never changes stars or unlocks.</p>
     <h3>Keyboard</h3>
-    <p>Tab to a site or button. Enter selects. In the tower row, Left and Right move focus. Home and End reach the first and last towers. Keys 1–9, 0, Q, W, E, R and T select towers in island order, even offscreen. On the compass, arrows adjust the bearing. Escape cancels or pauses, P pauses and resumes. With the board focused, Space starts a wave or uses Ring Bell.</p>
+    <p>Tab to a site or button. Enter selects. In the tower row, Left and Right move focus. Home and End reach the first and last towers. Keys 1–9, 0, Q, W, E, R, T and Y select towers in island order, even offscreen. On the compass, arrows adjust the bearing. Escape cancels or pauses, P pauses and resumes. With the board focused, Space starts a wave or uses Ring Bell.</p>
     <p class="note">Kelpchime · Original art, code and sound. Fraunces and DM Sans are distributed under the SIL Open Font License.</p>
   </div>`;
   const towers=Object.entries(gear).map(([key,t],i)=>`<article class="entry chapterArt">${artButton(key,t,i)}<div>
@@ -219,7 +226,7 @@ export function report(g,book,acknowledged=false) {
   const fatal=won?null:fatalLeak(s);
   const reason=fatal?`${beasts[fatal].name} took the last heart`:'The last heart was lost';
   const name=won?(s.free?'Beyond the reef':final?'The coast sings':l.bellTowers>1?'Bell towers defended':'Bell tower defended'):'Bell tower breached';
-  const summary=won?s.free?'All six extra waves are clear. Your campaign stars are safe.':final?'The last bell rings. The Soundless dives, and for the first time in a hundred tides the little Blinks sing back.':
+  const summary=won?s.free?'All six extra waves are clear. Your campaign stars are safe.':final?(s.scoreRevision===2?'The Unmoored sinks below the lanterns. The last bell rings clear.':'The last bell rings. The Soundless dives, and for the first time in a hundred tides the little Blinks sing back.'):
     s.life===g.maxLife?'Perfect defense. Every swimmer turned away.':'Island defended. Keep every heart to earn three stars.':
     `${reason} in wave ${s.wave+1}. Wave advice: ${g.wave.cue||l.tip}`;
   const next=levels[following(l.id)];

@@ -64,7 +64,7 @@ async function contactPaint(page){
 async function familyWalk(t,name){
  if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
  const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
- assert.equal(l.open.length,15);assert.equal(keys,hotkeys);
+ assert.equal(l.open.length,15);assert.equal(hotkeys,keys+'Y');
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);
  await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
  const fire=async(key,attr='')=>{
@@ -167,10 +167,10 @@ async function chooseMode(t,mode) {
   await t.act('difficulty');
   const panel=t.panel('difficulty');
   for(const [key,hp,rate] of [['classic',100,80],['surge',120,70],['tempest',140,50]]){
-    const text=await panel.locator('[data-key="'+key+'"]').innerText();
+    const text=await panel.locator('[data-key="'+key+'"]:not([data-revision])').innerText();
     assert.ok(text.includes(hp+'% enemy health')&&text.includes(rate+'%'));
   }
-  await t.act('selectMode','[data-key="'+mode+'"]');
+  await t.act('selectMode','[data-key="'+mode+'"]:not([data-revision])');
   assert.equal((await t.log()).selected,mode);
 }
 async function modes(t,ctx){
@@ -213,7 +213,7 @@ async function modes(t,ctx){
   await t.act('pause');await t.act('restart');await t.act('replay');
   await t.island(0,campaigns.tempest[0]);await t.act('chart');await t.act('home');
   await chooseMode(t,'classic');
-  assert.equal((await t.log()).stars[0],0);assert.equal((await t.log()).charts.tempest.stars[0],3);
+  assert.equal((await t.log()).stars[0],0);assert.equal((await t.log()).charts.tempest.extended.stars[0],3);
   await t.act('chart');await t.act('island','[data-id="1"]');
   assert.equal(await t.button('sail').isEnabled(),false);
   await t.act('home');await chooseMode(t,'tempest');await t.p.reload();await t.ready();

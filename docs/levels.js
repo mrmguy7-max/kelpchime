@@ -7,6 +7,7 @@ import {trials} from './trials.js';
 import {additions} from './additions.js';
 import {mediaFor} from './media.js';
 import {stop,journey} from './navigation.js';
+import {longerScore,scoreAllowed} from './scores.js';
 
 // A score is read left to right. Whitespace starts a new wave, a slash
 // switches gates and a dot delays the next formation on the same gate.
@@ -128,8 +129,8 @@ export const levels=catalogue.map((def,id)=>{
   const seen=new Set();
   for(const wave of l.waves){
     const kind=warning(wave);
-    if(beasts[kind].boss&&!seen.has(kind))wave.alert=beasts[kind].name+' · Boss';
-    else if(region<2&&!seen.has(kind)&&!['b','s'].includes(kind))wave.alert=beasts[kind].name+' · New';
+    if(beasts[kind]?.boss&&!seen.has(kind))wave.alert=beasts[kind].name+' · Boss';
+    else if(kind&&region<2&&!seen.has(kind)&&!['b','s'].includes(kind))wave.alert=beasts[kind].name+' · New';
     for(const q of wave.queue)seen.add(q.kind);
   }
   if(def.lights)l.lights=list.map((_,n)=>def.lights[n%def.lights.length]);
@@ -145,4 +146,26 @@ export function freeWaves(id,seed=1) {
     const wave=movement(l,variant,i,6,l.waves.at(-1).scale*(.925+i*.042),true,next()*.88);
     return wave
   });
+}
+
+const longCourses=new Map();
+export function levelFor(id,mode,revision=1,free=false,seed=1){
+ const base=levels[id];
+ if(!base||!scoreAllowed(mode,revision))return null;
+ if(revision===1)return free?{...base,waves:freeWaves(id,seed),lights:base.lights?.slice(0,6)}:base;
+ const key=mode+':'+id;
+ if(!free&&longCourses.has(key))return longCourses.get(key);
+ const waves=longerScore(base,mode,seed,s=>freeWaves(id,s),free);
+ const counterpoint=id===17?(free?{
+  intro:'Six more waves. Your formation and remaining hearts carry over.',
+  tip:'Cover the final bends. Check the forecast before each encore wave.',
+  shortTip:'Watch the three routes into the last bell.'
+ }:{
+  intro:'One bell tower left. Hold against The Unmoored and watch for two surges.',
+  tip:'The Unmoored turns its weak point and surges twice. Any angle still deals damage.',
+  shortTip:'Watch the weak point. This boss will not refill Ring Bell.'
+ }):{};
+ const course={...base,...counterpoint,waves,lights:base.lights&&waves.map((_,i)=>base.lights[i%base.lights.length])};
+ if(!free)longCourses.set(key,course);
+ return course
 }
