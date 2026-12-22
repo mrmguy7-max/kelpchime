@@ -5,20 +5,22 @@ import {WIDTH,HEIGHT,distance} from './routes.js';
 import {stats} from './game.js';
 import {reach,carriageLead,autoRam} from './tactics.js';
 import {survey} from './survey.js';
-import {checkPaint,ground,artwork,actors,loadRam} from './artwork.js';
+import {checkPaint,ground,artwork,actors,loadRam,latePicture,loadLate} from './artwork.js';
+import {isLateBoss,keelArt,keelMuzzle,signals,drawWeakNodes} from './late-art.js';
 import {mount,urchin} from './moorings.js';
 import {footprint,defaultAim,Head,direction,project} from './rig.js';
 import {SwimLayer,sampleChannel} from './swim.js';
 import {gatesFor,liftPorts,foreground,contact} from './ports.js';
 import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
 import {loomContacts} from './loom-preview.js';
+import {keelBuy,keelOutlets,keelDelay} from './keel.js';
 
 const ink='#071d31';
 const directShot=type=>type==='dart'||type==='ember';
 const samePoint=(a,b)=>a.x===b.x&&a.y===b.y;
-const mark=(ctx,text,x,y,r=7,active=true)=>{
+const mark=(ctx,text,x,y,r=7,active=true,opaque=false)=>{
  const {oval}=brush(ctx);
- oval(x,y,r,r,active?'#072740ef':'#123649dc',active?cream:'#9cb4ae',1.1);
+ oval(x,y,r,r,active?(opaque?'#072740':'#072740ef'):'#123649dc',active?cream:'#9cb4ae',1.1);
  ctx.fillStyle=active?cream:'#a2c3c7';
  ctx.font='700 '+(r*1.29)+'px "DM Sans", sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
  ctx.fillText(text,x,y+.65)
@@ -32,14 +34,14 @@ function laneCurve(r){
 function drape(ctx,img,l,dx,dy,col){
  const {grad,line,oval,at,poly}=brush(ctx),h=l.height||HEIGHT,w=WIDTH;
  const x=-dx-3,y=-dy-3,W=w-2*x,H=h-2*y;
-
+ // Blur the margins so they never resemble extra pads.
  const tone=layer();tone.width=11;tone.height=14;
  const g=tone.getContext('2d');
  g.imageSmoothingQuality='high';g.drawImage(img,0,0,tone.width,tone.height);
  ctx.save();ctx.globalAlpha=.29;ctx.drawImage(tone,x,y,W,H);ctx.restore();
  ctx.fillStyle=grad(x,y,x,H,'#02374530','#00122823','#000d1c78');ctx.fillRect(x,y,W,H);
  ctx.save();ctx.translate(x,y);grain(ctx,W,H,.038);ctx.restore();
-
+ // Hand-engraved soundings around the quiet margins.
  const margin=(cx,cy,a,ext,cross,turn)=>{
   at(cx,cy,1,()=>{
    for(let n=11;n<ext;n+=13.4){
@@ -58,7 +60,7 @@ function drape(ctx,img,l,dx,dy,col){
      for(let i=31;i<cross;i+=22)line('M'+rim+' '+i+'h'+(i%5===1?6:2.5),'#ffe8ae4a',1)
    }
    if(ext<119)return;
-
+   // Compass petals are large and faint. They cannot be mistaken for a pad.
    at(ext*.65,cross*turn,.76,()=>{
     oval(0,0,88,88,null,'#e5cf9028',1.2);oval(0,0,81,81,null,'#dff1d41b',1);
     for(let j=0;j<32;j++){
@@ -78,8 +80,8 @@ function drape(ctx,img,l,dx,dy,col){
 }
 function bottom(ctx,img,l,dx,dy){
  const w=WIDTH,h=l.height||HEIGHT;
-
-
+ // Extend the water color across aspect-ratio gutters. The playable center
+ // retains the native proportions of the selected painting.
  ctx.save();
  const col=['#063a41','#061b33','#052433','#061331'][l.region];
  ctx.fillStyle=col;ctx.fillRect(-dx-2,-dy-2,w+2*dx+4,h+2*dy+4);
@@ -91,8 +93,8 @@ function bottom(ctx,img,l,dx,dy){
    for(const edge of [0,w]){
     const outside=edge===0?-rim:0;
     ctx.save();ctx.translate(edge,0);
-
-
+    // Extend only the thin no-pad source margin. Fade in the normal
+    // sea-gutter color farther out; preserve every interior map pixel.
     ctx.scale(-1,1);
     ctx.drawImage(img,edge===0?0:pw-sw,0,sw,ph,edge===0?0:-rim,0,rim,h);
     ctx.restore();
@@ -120,7 +122,7 @@ function channel(ctx,l,lanes,contrast){
     if(active){ctx.setLineDash([3,6]);line(d,'#fbfce478',2);ctx.setLineDash([])}
    }
    if(l.reefTrial&&!contrast&&active){
-
+    // Let the clear channel carry the eye. No line crosses the painted banks.
     line(d,'#01293b1a',22);
     line(d,'#03283913',14)
    }
@@ -131,14 +133,15 @@ function channel(ctx,l,lanes,contrast){
     }
    }
  });
- l.routes.forEach((route,i)=>{
-   const p=route.samples[12];
-   const gate=l.reefTrial?p.x+(i===0?-32:32):p.x;
-   mark(ctx,'ABC'[i],Math.max(12,Math.min(408,gate)),Math.max(12,p.y),10.6,lanes.includes(i))
- })
+ l.routes.forEach((_,i)=>gateLetter(ctx,l,i,lanes.includes(i)))
+}
+function gateLetter(ctx,l,i,active,front=false){
+ const p=l.routes[i].samples[12],gate=l.reefTrial?p.x+(i===0?-32:32):p.x;
+ mark(ctx,'ABC'[i],Math.max(12,Math.min(408,gate)),Math.max(12,p.y),10.6,active,front)
 }
 
-
+// Tiny painted fans. A few slender branches sway independently about
+// their actual roots. The coral is inside the reef and behind every actor.
 const fans=new Map();
 function fan(k) {
  if(fans.has(k))return fans.get(k);
@@ -165,10 +168,10 @@ function fan(k) {
  b(0,0,.16*random(),28+random()*3,6.4,3);
  fans.set(k,src);return src
 }
-
-
+// Shoals occupy shaded negative space beyond the painted channels. No
+// creature in these groups has a status bar, attack pulse or luminous eye.
 const reefFringe={
-
+ // Keep the arch and the nursery’s outside bend clear in motion.
  arch:[[14,214,1,.36,0],[407,219,-1,.37,1],[205,430,1,.32,2]],
  nursery:[[11,228,1,.34,1],[412,133,-1,.34,2],[23,411,1,.31,0],[209,525,-1,.26,2]],
  lace:[[7,190,1,.42,1],[417,203,-1,.48,0],[10,545,1,.48,0],[407,520,-1,.46,2],[147,597,1,.31,1],[276,599,-1,.27,2]],
@@ -179,8 +182,8 @@ const reefFringe={
 const shadePockets={arch:[151,396,117],nursery:[29,385,36],lace:[143,606,130],spiral:[7,413,38],sisters:[3,418,68],pearl:[7,193,31]};
 function underwater(ctx,t,id){
  const {at,path,line}=brush(ctx);
-
-
+ // No fringe data means open water. Keep light shafts and plankton,
+ // never copy a different map's coral or fish onto a playable lane.
  const places=Object.hasOwn(reefFringe,id)?reefFringe[id]:[];
  for(const [x,y,dir,size,k] of places){
   for(let j=0;j<3;j++){
@@ -215,7 +218,7 @@ function living(ctx,l,t){
   }
   ctx.fillStyle=light;ctx.fill(shafts)
  }
-
+ // Use ordinary alpha for both the shafts and the plankton.
  for(let i=0;i<38;i++){
   const x=i*141.18%410+5+3.65*Math.sin(t*.66+i*2.11);
   const y=under?h-((i*341.37+t*(6+i%7*1.8))%h):i*170.42%h;
@@ -228,7 +231,7 @@ function living(ctx,l,t){
  ctx.restore();
  if(reef)underwater(ctx,t,l.scene?.fringe);
  if(l.region===1){
-
+  // Breakers skim the offshore pontoons in time with an unhurried swell.
   const wake=new Path2D();
   for(const p of l.pads){
     const a=t*.72+p.x*.046+p.y*.025;
@@ -245,7 +248,7 @@ export function preview(game,sel){
  if(i==null||!type)return null;
  const t=owned||{type,grade:0,link:sel.link??null,azimuth:sel.azimuth};
  const aim=game.bearing(i,t);
- return {i,t,owned,type,aim,legal:!directed.includes(type)||!!aim,options:game.options(i,t)}
+ return {i,t,owned,type,aim,legal:type==='keel'?(!!owned||keelBuy(game,i)):!directed.includes(type)||!!aim,options:game.options(i,t)}
 }
 function loomTether(ctx,g,i,t,target,selected=false,legalPosts=[]) {
  const p=g.level.pads[i],tone=gear.loom.color,{oval,poly,at,line}=brush(ctx);
@@ -269,8 +272,38 @@ function loomTether(ctx,g,i,t,target,selected=false,legalPosts=[]) {
  }else if(selected)at(p.x,p.y,1,()=>line('M-14 -14L14 14M-14 14L14 -14','#ff8766',4));
  ctx.restore()
 }
+function keelWake(ctx,r,start,end,bright){
+ if(end<=start)return;
+ const stroke=new Path2D(),a=sampleChannel(r,start),b=sampleChannel(r,end);
+ stroke.moveTo(a.x,a.y);
+ for(let n=start+4;n<end;n+=4){const p=sampleChannel(r,n);stroke.lineTo(p.x,p.y)}
+ stroke.lineTo(b.x,b.y);
+ const {line,at,path,grad,oval}=brush(ctx);
+ if(!bright){
+   line(stroke,'#102437',8);line(stroke,'#64bcb8',5);line(stroke,'#edfff4',1.35);return
+ }
+ line(stroke,'#7ce6f0a0',6.1);line(stroke,'#c0fcfac0',1.25);
+ const prior=sampleChannel(r,Math.max(start,end-5));
+ const endAngle=Math.atan2(b.y-prior.y,b.x-prior.x);
+ at(b.x,b.y,1,()=>{
+  path('M-20 -10Q-5 -13 -2 -7Q5 0 -2 7Q-5 13 -20 10Q-7 5 -9 0Q-7 -5 -20 -10Z',
+   grad(-20,0,2,0,'#49aac02d','#95e4e9bb','#e4fff7'),'#103e54',1.45);
+  line('M-14 -9Q-4 -10 0 -3Q2 0 0 3Q-4 10 -14 9','#effffa',1.7);
+  for(const side of [-1,1])oval(-13,side*11,2,1.55,'#d0fff4a4')
+ },endAngle);
+}
+function keelPreview(ctx,g,{i,t,legal}){
+ const p=g.level.pads[i],{at,line}=brush(ctx);
+ if(!legal)return at(p.x,p.y,1,()=>line('M-14 -14L14 14M-14 14L14 -14','#ff8766',4));
+ keelOutlets(g,i,t).forEach((q,j)=>{
+  const r=g.level.routes[q.lane],tip=sampleChannel(r,q.start+18);
+  keelWake(ctx,r,q.start,q.end,false);
+  mark(ctx,String(j+1),tip.x,tip.y,8);
+ })
+}
 function showReach(ctx,g,sel,info){
  const {i,t,type,aim,legal}=info;
+ if(type==='keel')return keelPreview(ctx,g,info);
  if(type==='loom')return loomTether(ctx,g,i,t,aim,true,info.options);
  const center=g.level.pads[i],s=stats(t),r=reach(g.level,s);
  const {oval,path,line,at,poly}=brush(ctx),tone=legal?gear[type].color:'#ff8766';
@@ -352,8 +385,8 @@ export class Board {
   this.swim=new SwimLayer((lane,d)=>sampleChannel(game.level.routes[lane],d),{
    maxOffset:(lane,d,r)=>{
      if(!game.level.reefTrial)return Math.min(5.1,Math.max(0,19-r));
-
-
+     // The two bends pass either side of the coral shelf. A shoal can
+     // fan out in open water but must file through the narrowest neck.
      const y=sampleChannel(game.level.routes[lane],d).y;
      const room=lane?Math.min(18,12+Math.abs(y-375)*.09,13+Math.abs(y-505)*.12):
        Math.min(18,14+Math.abs(y-198)*.1,13+Math.abs(y-340)*.13);
@@ -373,7 +406,12 @@ export class Board {
     this.onLoading?.(false)
   }).catch(()=>{
     if(current()){this.bg=null;this.onError?.()}
-  })
+  });
+  if(!game.side){
+    const late=new Set(game.level.waves.flatMap(w=>w.queue.map(e=>e.kind)).filter(isLateBoss));
+    if(!game.level.fixture&&(game.s.free||game.level.waves.length>11))late.add('keel').add('keelMax');
+    Promise.all([...late].map(k=>loadLate(k))).then(()=>{if(current())this.draw()})
+  }
  }
  sync(reset=false,dt=1/HZ){
   this.swim.sync(this.game.s.enemies.map(e=>({id:e.id,lane:e.lane,distance:e.d,radius:beasts[e.kind].size})),dt,reset);
@@ -390,7 +428,7 @@ export class Board {
   }
  }
  restoreFlights(){
-
+  // Rebuild in-flight shots at their current age without replaying audio or damage.
   const g=this.game;
   this.effects=this.effects.filter(e=>!e.airborne);
   for(const f of g.s.flights){
@@ -460,6 +498,14 @@ export class Board {
  };
  emit(e){
   const g=this.game;
+  if(e.kind==='crest'){
+   const tower=g.s.towers[e.index],foot=this.slots[e.index]?.foot;
+   if(tower&&foot){
+     const point=keelMuzzle(foot,tower.grade,e.outlet,latePicture(keelArt(tower.grade)));
+     enqueue(this.effects,{...e,...point,fresh:true});
+   }
+   return
+  }
   if(e.kind==='leak'){
     const port=this.ports.find(p=>Math.hypot(e.x-p.end.x,e.y-p.end.y)<1);
     if(port){
@@ -480,8 +526,8 @@ export class Board {
    const relay=e.relay!=null;
    const slot=this.slots[relay?e.relay:e.index],head=slot.head;
    if(!head||!relay&&head.uid!==e.uid){
-
-
+    // A projectile can land after the tower was sold. The replacement must
+    // never swivel or recoil on the previous tower's event.
     if(e.kind==='surge'){
      const pose=project(slot.foot,e.type,direction(slot.foot,e.type,e.meet||e.end),e.grade);
      this.fire({...e,pose,from:pose.tip})
@@ -492,11 +538,11 @@ export class Board {
      this.fire(e);return
    }
    const frozen=e.kind==='surge'?{...e,targets:[{...(e.meet||e.end)}]}:relay?{...e,socketGrade:g.s.towers[e.relay]?.grade||0}:e;
-
-
+   // These strikes resolve on this tick, before removals. Latch the real
+   // heading and drain the turn now, including any pending Buoy link.
    if(directShot(e.type)){
-
-
+     // One physical outlet can show only its latest pose after catch-up.
+     // Earlier releases keep their contacts, without a second shaft.
      for(const f of this.effects){
        if(f.kind==='shot'&&directShot(f.type)&&f.pose.foot===slot.foot)f.spent=true
      }
@@ -505,14 +551,14 @@ export class Board {
    }else head.aim(frozen,this.fire,!this.motion);
    if(e.kind==='surge'&&this.motion&&!g.level.reefTrial)this.turn(e.index);
   }else if(e.kind==='pop'){
-
-
+    // Direct hits and removals use the same sampled route point. Give
+    // only a matching pop the same first draw as the waiting strike.
     const fresh=this.effects.some(f=>f.fresh&&f.kind==='shot'&&f.targets.some(p=>samePoint(p,e)));
     enqueue(this.effects,{...e,fresh})
   }else enqueue(this.effects,e)
  }
  advance(dt){
-
+  // A long frame at 3× must still present a new contact once.
   for(const e of this.effects){
     if(e.fresh)e.fresh=false;else e.age+=dt
   }
@@ -523,19 +569,19 @@ export class Board {
  drawDirect(e,active){
   const ctx=this.ctx,{oval}=brush(ctx);
   const away=t=>!active.some(([fish,p])=>fish.id===t.id&&distance(p,t)<=beasts[fish.kind].size);
-
-
+  // Latch a stationary fallback on first paint. If another salvo already
+  // owns this outlet, show just the earlier points of contact.
   if(!e.marks){
     e.localOnly=e.spent;
     e.marks=e.localOnly?e.targets:e.targets.filter(away)
   }else if(!e.spent){
-
-
+    // A swimmer can move or die between paints. Retire just its trail
+    // without shifting a sibling onto a different rail or reviving a body.
     for(const t of e.targets)if(!e.marks.includes(t)&&away(t))(e.retired??=new Set()).add(t)
   }
   if(!e.spent&&e.retired?.size!==e.targets.length)gesture(ctx,e,this.game.level,this.motion,this.contrast);
   for(const t of e.marks){
-
+    // No animated pop under Reduced Motion. The queue can also evict one.
     if(this.motion&&this.effects.some(f=>f.kind==='pop'&&samePoint(f,t)))continue;
     ctx.save();ctx.globalAlpha*=Math.min(1,(1-e.age/e.ttl)*2.8);
     if(e.localOnly)sparkle(ctx,t.x,t.y,4.2,cream);
@@ -589,7 +635,7 @@ export class Board {
   drawingTethers(ctx,g,info?.type==='loom'?info.i:null);
   const east=g.gates&&s.mode==='plan'&&!info;
   if(east){
-
+    // Trace only the short channel, using the same samples as swimmers.
     const q=l.routes[1].samples;
     ctx.save();ctx.setLineDash([4,7]);ctx.lineWidth=2.4;ctx.strokeStyle='#fff1a8';
     ctx.beginPath();for(let j=14;j<q.length-33;j+=3)ctx.lineTo(q[j].x,q[j].y);
@@ -602,8 +648,8 @@ export class Board {
     const slot=this.slots[i],p=slot.foot,t=s.towers[i],chosen=i===sel.index;
     const bonus=g.gold.includes(i),r=50*p.u;
     if(l.reefTrial&&bonus&&!chosen&&!this.contrast){
-
-
+     // Let the gold trace live on the stone itself. The star still
+     // distinguishes the fast bearing at low saturation.
      for(const sign of [0,Math.PI]){
       ctx.beginPath();ctx.ellipse(p.x,p.y,r*.99,r*.74,0,sign+.23,sign+Math.PI-.23);
       ctx.strokeStyle='#5e321fce';ctx.lineWidth=3.9;ctx.stroke();
@@ -625,7 +671,7 @@ export class Board {
       if(l.reefTrial&&!this.contrast&&!info&&s.mode==='sail'&&!bonus)ctx.globalAlpha=.60;
       oval(p.x,p.y,radius,radius,bonus?'#623920ed':'#042739d8',bonus?gold:'#ffecb5',1.44);
       at(p.x,p.y,1,()=>line('M-5.6 0H5.6M0 -5.5V5.5',cream,2.46));ctx.globalAlpha=1;
-    }else if(t||info){
+    }else if(t||info&&(info.type!=='keel'||info.legal)){
       ctx.save();
       const what=t||info.t,head=t?slot.head:new Head(p,info.type,direction(p,info.type,info.aim?.end||slot.target));
       if(!t)ctx.globalAlpha=.83;
@@ -646,7 +692,7 @@ export class Board {
       ctx.restore()
     }
   }
-
+  // Selected labels sit above their towers, but never above swimmers.
   if(info?.type==='loom')for(const m of loomContacts(l,info.aim,stats(info.t).strands)){
     const follow=m.kind==='follow';
     if(m.x!==m.bx||m.y!==m.by){
@@ -657,20 +703,50 @@ export class Board {
     mark(ctx,m.label,m.bx,m.by,m.r,!follow);
     ctx.setLineDash([])
   }
+  for(const [i,t]of s.towers.entries())if(t?.crest){
+   const paths=keelOutlets(g,i,t),foot=this.slots[i].foot;
+   t.crest.forEach(({cursor,next},j)=>{
+    const q=paths[j],r=l.routes[q.lane],d=keelDelay(g,t);
+    const art=latePicture(keelArt(t.grade));
+    const remaining=Math.min(1,Math.max(0,(next-s.tick)/d)),{x,y}=keelMuzzle(foot,t.grade,j,art);
+    if(!art)oval(x,y,4.5,3.7,remaining?'#223c4a':'#c3fff3','#162e3c',1.15);
+    else if(!remaining&&cursor===null)at(x,y,1,()=>line('M-3 -3Q0 -1 2 -2','#c7fff1',1.2));
+    if(cursor!==null)keelWake(ctx,r,Math.max(q.start,cursor-40),cursor,true);
+   })
+  }
   const active=[];
   for(const e of s.enemies){
    const p=this.swim.sample(e.id,alpha);if(!p)continue;
-   body(ctx,e,p,this.age,this.motion,this.side[e.lane],this.contrast,this.zoom*this.dpr,l.reefTrial);
    active.push([e,p])
   }
+  // Keep normal swimmers in their existing order. Regional bosses sit
+  // over overlapping bodies and ordinary status markers, but behind the
+  // bell mask and underneath the health/readout layer.
+  const bosses=active.filter(([e])=>isLateBoss(e.kind)).map(([e,p])=>{
+   const cues=signals(g,e),hit=this.effects.find(f=>f.sourceId===e.id&&['skiffSlap','mantisPulse'].includes(f.kind));
+   if(hit)cues[hit.kind==='skiffSlap'?'slap':'pulse']=hit.age/hit.ttl;
+   return {e,p,cues}
+  });
+  const paint=(e,p,cues=null)=>body(ctx,e,p,this.age,this.motion,this.side[e.lane],this.contrast,this.zoom*this.dpr,l.reefTrial,cues);
+  for(const [e,p]of active)if(!isLateBoss(e.kind))paint(e,p);
+  const quiet=bosses.length?this.effects.filter(f=>['heal','pop'].includes(f.kind)&&
+      bosses.some(q=>Math.abs(q.p.x-f.x)<34&&Math.abs(q.p.y-f.y)<29)):[];
+  for(const e of quiet)gesture(ctx,e,l,this.motion,this.contrast);
+  for(const {e,p,cues}of bosses)paint(e,p,cues);
+  for(const {e,p,cues}of bosses)if(latePicture(e.kind))drawWeakNodes(ctx,e,p,cues,this.contrast);
   foreground(ctx,this.ports,g,active);
   for(const e of this.effects){
+   if(quiet.includes(e))continue;
    if(e.kind==='leak'&&e.port)contact(ctx,e,this.motion,this.contrast);
    else if(e.kind==='shot'&&directShot(e.type))this.drawDirect(e,active);
    else gesture(ctx,e,l,this.motion,this.contrast)
   }
-
+  // The last layer always belongs to enemy health and the occupied lane.
   for(const {e,p} of healthLayout(active,l,this.contrast))bar(ctx,e,p,this.contrast);
+  // Late-wave escorts can overlap either entry. Paint a fixed opaque
+  // gate label above bodies, particles and bars without moving the entry.
+  if(bosses.length||this.effects.some(e=>e.kind==='skiffSlap'))
+   for(const lane of g.wave.lanes)gateLetter(ctx,l,lane,true,true)
   if(this.debug)this.debug(ctx,l,active,this.slots)
  }
 }

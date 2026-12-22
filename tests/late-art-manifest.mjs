@@ -1,0 +1,40 @@
+// Approved strong encodes [width, height, SHA-256]; audio is exact #10 provenance.
+export const strongArt={
+  "assets/guide/crownB.webp": [486, 324, "06ac1d570d19e9e5b778ad3440396c67b62772b52e211d263390e9d36c86d7b2"],
+  "assets/guide/keel.webp": [486, 324, "6cb35affbbca977978fdc87fa3c5b6d89bba805ca17aaa4dccd1402cfc27c40d"],
+  "assets/guide/mantisB.webp": [486, 324, "7c6825aaaec266dce3ca6175f7543b2843dcb5c7af91646368ee667584e1160f"],
+  "assets/guide/skiffB.webp": [486, 324, "eef1cc47126ee01def2c3f0186b67d150a8a5b66cd19d1c7b6e5162b26ac07c3"],
+  "assets/guide/unmooredB.webp": [486, 324, "ef002143838538da20aa98f47df1ae1ff4ec66407983e678b71c121b819f2bcd"],
+  "assets/late/crownB.webp": [252, 200, "a66f839587ba8cfa1cd333ba5b7b7b978770ece10825268affcfabe9e751f1b1"],
+  "assets/late/keel.webp": [188, 206, "e10460cf180036e740c6253e166f4d3cdf124559da0a68cae89f57c0f9fd5bd8"],
+  "assets/late/keelMax.webp": [188, 198, "e8617669d6c5669cbe26fd81ea75decb458f16879eac0e4c05fe27a281ee994d"],
+  "assets/late/mantisB.webp": [252, 187, "4bd8f4c476023595540357f72d889de7b9eb12bb060af9490acdc115c0bfd84e"],
+  "assets/late/skiffB.webp": [252, 204, "4e7a7a6ff9f129b863fb4bfb631437d8f8f9abf7dfa7205ffe8225a3eaf55fd4"],
+  "assets/late/unmooredB.webp": [252, 159, "2ea0a3037d7b2235a6e8fbcd40e2cbaee2bd41f7ff3d4c66d6db956bbcfbac34"]
+};
+export const originalTracks={
+  "assets/music0.mp3": "19d98525e3c0ce32bfab8258a72139bf5d6db8610c6334e5ecb7460661d94a10",
+  "assets/music1.mp3": "131ec9135b7dadc3661eaa82199923a6a77433ffde9f0f66337005ac5305946a",
+  "assets/music2.mp3": "f700ca692f901b4c92049fbd55a2865898e1afcafb8adeb1eb036fc32598bf98",
+  "assets/music3.mp3": "8691e6678ac1ee65fc6459f64ea6091b531455800f52d1ea743c152b97b170d5",
+  "assets/scores/breakwater-mouth.mp3": "e69c9ce67660d0a6808923b0de594adc73351e4ac714f896248bd5cce2f28005",
+  "assets/scores/convoy-wake.mp3": "1a386c58f9ee8a466ecfef43f53290b5dbdf8a1a12b10a99cdf0ad75d4c4bfd0",
+  "assets/scores/countercurrent-arch.mp3": "ebc24a11e9d8c5bc0a94f0ebecd3eef22f7f9acf21b743db48fec13641667063",
+  "assets/scores/drift-fleet.mp3": "ff8a5e020d633202fc9e8d88e4a296f0f8055e208a739a552f52066d43551c85",
+  "assets/scores/drydock.mp3": "8fcc4819df288f7443c2c279bce09b4cb7f167683a730c49a17c210b3e4c5cce",
+  "assets/scores/echo-strait.mp3": "8e610b8a8709eb034a85e9e8b6b26bd0c3dc0068a81df19766192ab786789b9a",
+  "assets/scores/far-moorings.mp3": "c22c6c681bf80ac6dee2fc62651711ed2f0ef504a3ace3912379a2e067530098",
+  "assets/scores/glass-bell.mp3": "e303545e2894928995cf9f8a45054100ec58c6c783156b1b8278604aa0474608",
+  "assets/scores/gullhook.mp3": "7f4d075af4f9f0f6c8bc41b956c7c1bba10bb83817a924851321db89e76a28f8",
+  "assets/scores/iron-narrows.mp3": "e272dd2755ebe36a8eae34347fe1d552fbb30c2cad50ba06b30b6c13230542d9",
+  "assets/scores/lantern-nursery.mp3": "ea780ff2f1f874adb684298cdbfdd457390c150d02c7df57dcf14c9cf553de4c",
+  "assets/scores/last-peal.mp3": "b76bc40c0793a33295233b5b7bcccdd125ba551e7e0a277180748d30dabaa6ce",
+  "assets/scores/pearl-beds.mp3": "7f9d5aab6b1474ddf14dc52fdc9f2a0378fbcf4be31b416127272bc028a70890",
+  "assets/scores/slackwater-steps.mp3": "6a35a6a14876cd5608d5870d72286ef932c08abae95016bf4799397f8823ecff",
+  "assets/scores/spiral-watch.mp3": "8741e89e152d66138c182e3e70dd7666bd890c7dfb1233d747ea06e245409e6c",
+  "assets/scores/stormwall.mp3": "2445977166b53d3f53e04f71e22c6c9595b12e36c825cceb351f14a356e28ccc",
+  "assets/scores/three-sisters.mp3": "30b8e8bed05661a6950d6dba320ef5f1b93b98b5d6713f2eba5fee4389760d25",
+  "assets/scores/tide-moorings.mp3": "7d00e7fe6b1d772403b2de27b4c9261bb415bcdc876e091889902eb1013393f0",
+  "assets/scores/tollwater.mp3": "f835fd4d4588184836ffc9b56f5a54caf9bb1d0b3c952ad095006e2281d7984e",
+  "assets/scores/twin-inlets.mp3": "78fc5a14159a80a756192502eb948100b7febb3a2b9437355af61cd8506bae7e"
+};

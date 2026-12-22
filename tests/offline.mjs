@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {chromium,webkit} from 'playwright';
 import {serve} from '../tools/serve.mjs';
 import {recordedAssets} from '../docs/media.js';
+import {beasts,gear} from '../docs/catalog.js';
 import {phone,iphone,launchOptions,launch,options,contextFor,watchPage} from './ui.mjs';
 
 const temp=await mkdtemp(join(tmpdir(),'kelpchime-pwa-'));
@@ -84,11 +85,11 @@ async function cold(url,coldServer,engine='chromium') {
     console.log('Offline cold origin stopped. Browser online hint',await t.p.evaluate(()=>navigator.onLine));
     await verifyWatch(t,saved);
     await t.act('guide');await t.act('chapter','[data-id="2"]');
-    assert.equal(await t.panel('guide').locator('article').count(),10);
+    assert.equal(await t.panel('guide').locator('article').count(),Object.keys(beasts).length);
     await t.panel('guide').locator('article img').first().evaluate(img=>img.decode());
     await t.screenshot('offline-guide');
     await t.act('chapter','[data-id="1"]');
-    assert.equal(await t.panel('guide').locator('article').count(),15);
+    assert.equal(await t.panel('guide').locator('article').count(),Object.keys(gear).length);
     const proof=await t.p.evaluate(async(files)=>{
       const images=Array.from(document.querySelectorAll('dialog article img'));
       for(const img of images){img.loading='eager';await img.decode()}
@@ -99,7 +100,7 @@ async function cold(url,coldServer,engine='chromium') {
       }
       return [images.filter(i=>i.naturalWidth).length,...tracks]
     },recordedAssets);
-    assert.deepEqual(proof,[15,...recordedAssets.map(()=>true)]);
+    assert.deepEqual(proof,[Object.keys(gear).length,...recordedAssets.map(()=>true)]);
     await t.p.reload();await t.ready();await t.offlineReady();
     await t.p.goto(url+'?from=bookmark');await t.ready();await t.offlineReady();
     t.noErrors();
@@ -276,7 +277,7 @@ try {
   if(!run){
     await cp(shipped,dir,{recursive:true});
     await mkdir(join(temp,'tools'));
-    for(const file of ['seal.mjs','worker.js'])await cp(join(root,'tools',file),join(temp,'tools',file));
+    for(const file of ['seal.mjs','offline-budget.mjs','worker.js'])await cp(join(root,'tools',file),join(temp,'tools',file));
     local=await serve(0,dir,'/another/path/kelpchime/');
   }
   const url=run||local.url;

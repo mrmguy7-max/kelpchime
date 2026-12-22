@@ -15,8 +15,8 @@ const prices={
  kiln:[85,60,95,130],ram:[75,50,80,105],well:[80,65,85,120]
 };
 const sales={classic:[100,80],surge:[70,70],tempest:[50,50]};
-test('all 30 masteries are affordable, immutable after selection and sold at the agreed rates in each mode',()=>{
- assert.deepEqual(new Set(types),new Set(Object.keys(prices)));
+test('all 30 ordinary masteries are affordable, immutable after selection and sold at the agreed rates in each mode',()=>{
+ assert.deepEqual(new Set(types.filter(k=>k!=='keel')),new Set(Object.keys(prices)));
  for(const [mode,[planning,deployed]]of Object.entries(sales))for(const [key,list]of Object.entries(prices))for(const side of [0,1]){
    const g=new Game(17,undefined,mode);assert.equal(g.s.money,432);
    let total=0;assert.ok(g.build(0,key));const t=g.s.towers[0];

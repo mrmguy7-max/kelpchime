@@ -1,7 +1,11 @@
-import {freeWaves,levels} from './levels.js';
+import {levelFor,levels} from './levels.js';
+import {LONG_SCORE,scoreAllowed} from './scores.js';
+import {bossTick,bossMotion,bossResolve,validBossState} from './bosses.js';
 import {at} from './routes.js';
 import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove} from './tactics.js';
 import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
+
+import {keelOffered,keelBuy,validKeelPhase} from './keel.js';
 
 export const aims = ['First','Strong','Hunt'];
 const sq = n=>n*n;
@@ -56,11 +60,10 @@ function changeCourse(game,level){
 }
 
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false}={}) {
-    this.level=levels[id];
-    if(!this.level) throw new RangeError('Unknown island');
-    if(!safeKey(difficulties,difficulty)) throw new RangeError('Unknown difficulty');
-    if(free)this.level={...this.level,waves:freeWaves(id,seed),lights:this.level.lights?.slice(0,6)};
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1}={}) {
+    if(!safeKey(difficulties,difficulty))throw new RangeError('Unknown difficulty');
+    this.level=levelFor(id,difficulty,revision,free,seed);
+    if(!this.level)throw new RangeError('Unknown course');
     this.rules=difficulties[difficulty];
     this.emit=emit;
     this.s={
@@ -68,12 +71,14 @@ export class Game {
       tick:0, next:0, serial:0, bell:0, kills:0, uses:0, leaks:[],
       towers:this.level.pads.map(()=>null), enemies:[], checkpoint:null, rewound:false, bounty:0, receipt:null
     };
+    if(revision===LONG_SCORE)this.s.scoreRevision=revision;
     if(this.level.reefTrial)this.s.reefCourse=1;
     if(this.level.fixture)this.s.fixture=this.level.fixture;
     if(this.level.layout)this.s.layout=this.level.layout;
     this.paused=false;
   }
   get wave() {return this.level.waves[this.s.wave]}
+  get open() {return keelOffered(this)?[...this.level.open,'keel']:this.level.open}
   get maxLife() {return this.level.hearts||LIFE}
   get gold() {return this.level.lights?.[this.s.wave]||this.level.gold}
   get peals() {return this.level.peals||1}
@@ -91,7 +96,7 @@ export class Game {
   build(index,type,preference) {
     const s=this.s;
     if(!this.active||!Number.isInteger(index)||s.towers[index]!==null||
-        !this.level.open.includes(type)||s.money<gear[type].cost) return false;
+        !this.open.includes(type)||s.money<gear[type].cost||type==='keel'&&!keelBuy(this,index)) return false;
     const t={type,grade:0,cooldown:0,aim:['lens','ember','well'].includes(type)?'Strong':'First',
       credit:this.rules.planCredit&&s.mode==='plan'?gear[type].cost:0};
     if(!mount(this,index,t,preference))return false;
@@ -101,7 +106,7 @@ export class Game {
   }
   upgrade(index,branch) {
     const s=this.s,t=s.towers[index];
-    if(!this.active||!t||!Number.isInteger(index)||rank(t)>=4)return false;
+    if(!this.active||!t||!Number.isInteger(index)||rank(t)>=4||t.type==='keel'&&s.mode!=='plan')return false;
     if(branch===undefined)branch=rank(t)===3?branchOf(t):0;
     if(![0,1].includes(branch)||(!t.grade&&branch)||(rank(t)===3&&branch!==branchOf(t)))return false;
     const price=gear[t.type].price[rank(t)-1];
@@ -122,7 +127,7 @@ export class Game {
     return credit+Math.floor((total-credit)*this.rules.refund/100);
   }
   sell(index) {
-    if(!this.active||!Number.isInteger(index)||!this.s.towers[index]) return false;
+    if(!this.active||!Number.isInteger(index)||!this.s.towers[index]||this.s.towers[index].type==='keel'&&this.s.mode!=='plan') return false;
     this.s.money+=this.refund(index);
     this.s.towers[index]=null;updateLinks(this);
     this.emit({kind:'sell',index});
@@ -208,14 +213,15 @@ export class Game {
       if(healed) this.emit({kind:'heal',...p});
     }
     const factor=1-e.slow*(info.boss?.48:1);
-    e.d+=info.speed*factor*(e.dash?2.25:1)/HZ;
+    const push=this.s.scoreRevision===LONG_SCORE?bossMotion(this,e):1;
+    e.d+=info.speed*factor*(e.dash?2.25:1)*push/HZ;
     if(e.dash) e.dash--;
     accrue(e);
   }
   fire(t,index,units) {return fire.call(this,t,index,units)}
   resolve(e) {
     const s=this.s,b=beasts[e.kind],p=this.point(e);
-    if(b.boss) {
+    if(b.boss&&!(s.scoreRevision===LONG_SCORE&&bossResolve(this,e))) {
       while(e.phase<2&&e.hp<=e.max*(2-e.phase)/3) {
         ++e.phase;
         if(e.kind==='h') {
@@ -252,6 +258,7 @@ export class Game {
       const q=queue[s.next++];
       this.spawn(q.kind,q.lane);
     }
+    if(s.scoreRevision===LONG_SCORE)bossTick(this);
     s.tick++;
     const units=s.enemies;
     for(const e of units) this.move(e);
@@ -292,8 +299,10 @@ export class Game {
     try{s=copy(value)}catch{return null}
     if(!s||!validInt(s.id,0,levels.length-1)||!['plan','sail','lost','won'].includes(s.mode))return null;
     if(!safeKey(difficulties,s.difficulty)||expected!==s.difficulty||typeof s.free!=='boolean'||!validInt(s.seed,0,4294967295))return null;
-    const game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free}),current=game.level;
-    const retired=current.retiredRoutes&&s.layout===undefined;
+    const revision=s.scoreRevision??1;
+    if(!scoreAllowed(expected,revision))return null;
+    const game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision}),current=game.level;
+    const retired=revision===1&&current.retiredRoutes&&s.layout===undefined;
     if(!retired&&s.layout!==current.layout)return null;
     if(s.recharted!==undefined&&(!s.layout||s.recharted!==true||s.mode!=='plan'))return null;
     if(retired)game.level={...current,routes:current.retiredRoutes,waves:s.free?current.waves:current.retiredWaves};
@@ -313,7 +322,7 @@ export class Game {
     const oldLevel=incoming?{...l,routes:l.previousRoutes}:null;
     const tower=(t,i,owner=s)=>{
       if(t===null)return true;
-      if(!t||!l.open.includes(t.type)||!validInt(t.grade,0,5)||!validInt(t.cooldown,0,220)||
+      if(!t||!game.open.includes(t.type)||!validInt(t.grade,0,5)||!validInt(t.cooldown,0,220)||
         !validInt(t.uid,1,owner.uid)||!aims.includes(t.aim)||!validInt(t.credit,0,game.rules.planCredit?invested(t):0)||
         !validInt(t.window,0,128)||!validInt(t.charge,0,150))return false;
       if(t.link!==null&&!validInt(t.link,0,40000))return false;
@@ -342,6 +351,8 @@ export class Game {
       if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
         !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
         !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;
+      if(t.crest!==undefined&&(t.type!=='keel'||owner!==s||!['sail','lost'].includes(s.mode)))return false;
+      if(t.type==='keel'&&(t.link!==null||t.patrol!==null||t.aim!=='First'||t.cooldown||t.window||t.charge))return false;
       const p=t.patrol;
       if(p&&(t.type!=='shoal'||!pos(p.base)||!pos(p.pos)||!validInt(p.wait,0,12)||!validInt(p.left,0,6)||
         !Array.isArray(p.seen)||p.seen.length>6||!p.seen.every(n=>validInt(n,1,owner.serial))))return false;
@@ -349,6 +360,7 @@ export class Game {
     };
     const economy=v=>v&&validInt(v.life,0,game.maxLife)&&validInt(v.money,0,50000)&&validInt(v.kills)&&
       validInt(v.serial)&&validInt(v.uid)&&validInt(v.uses)&&Array.isArray(v.towers)&&v.towers.length===N&&v.towers.every((t,i)=>tower(t,i,v))&&
+      v.towers.filter(t=>t?.type==='keel').length<=1&&
       new Set(v.towers.filter(Boolean).map(t=>t.uid)).size===v.towers.filter(Boolean).length&&
       v.towers.every((t,i)=>!t||!linked.includes(t.type)||t.link===null||
         index(t.link)&&t.link!==i&&partners.includes(v.towers[t.link]?.type));
@@ -360,7 +372,7 @@ export class Game {
       Array.isArray(e.traces)&&e.traces.length<=N*2&&e.traces.every(m=>m&&validInt(m.by,1,s.uid)&&(m.site===undefined||index(m.site))&&validNum(m.end,0,e.high+.0001)&&
         validNum(m.rate,0,200)&&validInt(m.left,1,300)&&validNum(m.debt,0,1))&&
       validInt(e.phase,0,beasts[e.kind].boss?2:0)&&validInt(e.age,0,s.tick)&&
-      ['chill','stun','mark','dash','recovery'].every(k=>validInt(e[k],0,300));
+      ['chill','stun','mark','dash','recovery'].every(k=>validInt(e[k],0,300))&&validBossState(e,s,l,l.waves[s.wave]);
     const flight=f=>f&&['bomb','hook','ram'].includes(f.type)&&index(f.index)&&validInt(f.uid,1,s.uid)&&validInt(f.grade,0,5)&&
       validInt(f.due,s.tick+1,s.tick+50)&&pos(f.start)&&pos(f.end)&&(f.type==='ram'||validInt(f.power,1,1100))&&
       (f.relay==null||index(f.relay))&&
@@ -382,6 +394,12 @@ export class Game {
     }else if(!economy(s.checkpoint)||!s.checkpoint.life||!receipt(s.checkpoint.receipt,s.wave)||s.receipt!==null||
       s.life>s.checkpoint.life||s.uid<s.checkpoint.uid||s.serial<s.checkpoint.serial||
       s.kills<s.checkpoint.kills||s.uses<s.checkpoint.uses||s.towers.some(t=>t?.credit))return null;
+    if(['sail','lost'].includes(s.mode))for(const [i,t]of s.towers.entries())if(t?.type==='keel'){
+      const before=s.checkpoint.towers[i];
+      if(before?.uid!==t.uid||before.grade!==t.grade||s.tick>0&&t.crest===undefined||
+        t.crest!==undefined&&!validKeelPhase(game,t,i))return null
+    }
+    if(s.checkpoint?.towers.some((t,i)=>t?.type==='keel'&&s.towers[i]?.uid!==t.uid))return null;
     if(retired)return changeCourse(game,current);
     if(incoming)s.reefCourse=1;
     game.paused=s.mode==='sail';

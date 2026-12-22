@@ -82,4 +82,4 @@ export function orders(id,difficulty='classic',details=certificate(id,difficulty
  const [sequence,n,variant=0]=details;
  return plan(id,sequence,n,variant===0?2:variant===1?6:.7,variant*3)
 }
-export const trial=(id,difficulty='classic',details)=>run(id,difficulty,orders(id,difficulty,details),{trace:true});
+export const trial=(id,difficulty='classic',details,options={})=>run(id,difficulty,orders(id,difficulty,details),{trace:true,...options});

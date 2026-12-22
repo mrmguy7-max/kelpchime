@@ -91,10 +91,17 @@ export async function controls(t,scan=false) {
   assert.match(setup,/Add to Home Screen/);assert.match(setup,/Chrome/);
   await t.act('dismiss');await t.act('dismiss');
   await t.act('guide');await check('rules');
-  for(const [id,count] of [[1,15],[2,10],[0,0]]){
+  for(const [id,count] of [[1,16],[2,14],[0,0]]){
     await t.act('chapter',`[data-id="${id}"]`);
-    assert.equal(await t.panel('guide').locator('article').count(),count);
-    if(id===2)await check('swimmers');if(id===1)await check('towers');
+    const guide=t.panel('guide');
+    assert.equal(await guide.locator('article').count(),count);
+    if(id===2){
+      for(const name of ['Breakwater Crown','Skiff','Choir Mantis','The Unmoored']){
+        assert.equal(await guide.getByRole('heading',{name,exact:true}).count(),1)
+      }
+      await check('swimmers');
+    }
+    if(id===1){assert.equal(await guide.getByRole('heading',{name:/^Leviathan Keel/}).count(),1);await check('towers')}
   }
   await t.act('dismiss');
   await p.reload();await t.ready();

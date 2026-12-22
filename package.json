@@ -10,10 +10,10 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",
-    "seal": "node tools/seal.mjs",
-    "check": "node tools/seal.mjs --check && npm test && npm run test:legacy",
+    "seal": "node tools/pack-runtime.mjs && node tools/seal.mjs",
+    "check": "node tools/pack-runtime.mjs --check && node tools/seal.mjs --check && npm test && npm run test:legacy",
     "test:exercises": "node tests/exercises.mjs",
-    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs && node tests/trophy-guide.mjs && node tests/trophy-hold.mjs && node tests/bonus-watches-name.mjs",
+    "test:browser": "npm run test:exercises && node tests/play.mjs && node tests/render-recovery.mjs compact && node tests/trophy-reward.mjs && node tests/trophy-offline.mjs && node tests/trophy-touch.mjs && node tests/trophy-guide.mjs && node tests/trophy-hold.mjs && node tests/bonus-watches-name.mjs && node tests/long-score-browser.mjs && node tests/score-keel-browser.mjs && node tests/late-art-offline.mjs",
     "test:drydock": "node tests/drydock.mjs",
     "test:expansion": "node tests/expansion.mjs",
     "test:migration": "node tests/migration.mjs",
@@ -32,10 +32,21 @@
     "test:watch": "node tests/watch.mjs",
     "test:forks": "node tools/compare.mjs",
     "test:all-states": "node tools/encores.mjs",
-    "test:conflicts": "node tests/conflicts.mjs"
+    "test:conflicts": "node tests/conflicts.mjs",
+    "pack:runtime": "node tools/pack-runtime.mjs",
+    "test:hard-score": "node tools/hard-score-audit.mjs",
+    "test:hard-browser": "node tests/long-score-browser.mjs && node tests/long-score-browser.mjs desktop",
+    "test:hard-rollback": "node tests/long-score-rollback.mjs",
+    "test:combined": "node --test tests/score-keel.test.mjs && node tests/score-keel-browser.mjs",
+    "test:keel": "node tests/keel-ui.mjs",
+    "test:late-art": "node tests/late-art-browser.mjs",
+    "test:late-offline": "node tests/late-art-offline.mjs",
+    "test:trophy-keel-rollback": "node --test tests/trophy-keel-custody.test.mjs && node tests/trophy-keel-rollback.mjs",
+    "test:trophy-keel-quota": "node tests/trophy-keel-quota.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "terser": "5.31.0"
   }
 }

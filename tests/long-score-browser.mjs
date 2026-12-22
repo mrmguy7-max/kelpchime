@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import {serve} from '../tools/serve.mjs';
+import {launch,contextFor,watchPage,compact,desktop} from './ui.mjs';
+import {trial,orders} from './plans.mjs';
+import {Game} from '../docs/game.js';
+import {levels} from '../docs/levels.js';
+import {KEY,LogBook,runKey} from '../docs/storage.js';
+
+const id=7,mode='surge';
+const m=new Map();
+const mem={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+const original=trial(id,mode).game;
+assert.equal(original.s.mode,'won');
+original.s.runId='browser-old-skiff-fixture';
+const prior={id,runId:original.s.runId,...original.s.receipt};
+mem.setItem(KEY,JSON.stringify({schema:3,selected:mode,charts:{
+  [mode]:{stars:levels.map(l=>l.id===id?3:0),wins:{[id]:original.s},receipt:prior,
+  last:id,passage:{version:1,through:null},probes:{}}
+},prefs:{muted:true,speed:3,autoNext:false}}));
+const log=new LogBook(mem);
+const oldEncore=log.freeWatch(id,()=>{});assert(oldEncore?.start());for(let i=0;i<95;i++)oldEncore.step();
+assert(log.checkpoint(oldEncore));
+const legacy=mem.getItem(runKey(id,mode,true));
+assert(log.select(mode,true,2));
+const fresh=new Game(id,()=>{},mode,{revision:2});
+const q=orders(id,mode);
+while(fresh.s.wave<fresh.level.waves.length-1){
+ assert.equal(fresh.s.mode,'plan');
+ while(q.length){const [f,i,k]=q[0];if(!fresh[f](i,k))break;q.shift()}
+ assert(fresh.start());
+ while(fresh.s.mode==='sail'){fresh.step();assert(fresh.s.tick<7500)}
+}
+assert(log.checkpoint(fresh));
+assert(log.select(mode,true,1));
+const seed=[...m];
+const read=(p,key)=>p.evaluate(k=>localStorage.getItem(k),key);
+async function chart(t){
+ await t.act('chart');await t.act('sea','[data-id="1"]');await t.act('island','[data-id="7"]');
+}
+const {server,url}=await serve(0,process.env.KELP_DOCS);
+const browser=await launch();
+try{
+ for(const [name,profile] of process.argv.includes('desktop')?[['desktop',desktop]]:[['compact',compact]]){
+  const ctx=await contextFor(browser,profile);
+  const t=await watchPage(ctx,url,'long-score-'+name);
+  await t.offlineReady();
+  await t.p.evaluate(entries=>{localStorage.clear();for(const [key,value] of entries)localStorage.setItem(key,value)},seed);
+  await t.p.reload();await t.ready();await t.offlineReady();
+  // The already installed browser can choose either course even offline.
+  await ctx.setOffline(true);
+  assert.match(await t.p.locator('#utility').innerText(),/Surge · Original/);
+  await chart(t);
+  assert.match(await t.p.locator('#destination .trip').textContent(),/12 waves/);
+  await t.act('free','[data-id="7"]');await t.panel('pause').waitFor();
+  assert.match(await t.panel('pause').innerText(),/Wave 1 of 6 · Freeplay/);
+  assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
+  await t.act('home');await t.act('difficulty');
+  await t.act('selectMode','[data-key="surge"]:not([data-revision])');
+  await chart(t);
+  assert.match(await t.p.locator('#destination .trip').textContent(),/18 waves/);
+  await t.act('sail');
+  await t.p.locator('#seabed').waitFor({state:'hidden'});
+  await t.act('start');
+  await t.p.locator('#banner:visible,.inlineTip:visible').filter({hasText:'Skiff approaches'}).first().waitFor();
+  await t.p.locator('.forecast .waveName').filter({hasText:/^Skiff \d+%$/}).waitFor({timeout:12000});
+  await t.screenshot('skiff');
+  await t.p.locator('#banner:visible,.inlineTip:visible').filter({hasText:'Skiff signals Gate B'}).first().waitFor({timeout:12000});
+  await t.finishWave(true);
+  const updated=JSON.parse(await read(t.p,KEY));
+  assert.equal(updated.charts[mode].receipt.wave,12);
+  assert.equal(updated.charts[mode].extended.receipt.wave,18);
+  assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
+  await t.act('chart');await t.act('home');await t.act('difficulty');
+  await t.p.getByText('Original campaign saves',{exact:true})[profile===desktop?'click':'tap']();
+  await t.act('selectMode','[data-key="surge"][data-revision="1"]');
+  await chart(t);await t.act('free','[data-id="7"]');await t.panel('pause').waitFor();
+  assert.deepEqual(JSON.parse(await read(t.p,runKey(id,mode,true))).state,oldEncore.s);
+  assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
+  t.noErrors();
+  console.log(name,'offline exact earlier Freeplay tick 95 + longer Surge Skiff Gate B and paid wave 18, no page errors');
+  await ctx.close()
+ }
+}finally{await browser.close();server.close()}

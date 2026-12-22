@@ -215,6 +215,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 }
 #progress{position:absolute;bottom:-1px;left:0;width:100%;height:3px;border-radius:10px;background:var(--gold);transform-origin:left}
 .inspectRow .loomStats small{font-size:inherit;line-height:1.15;color:var(--foam)}
+.inspectRow .keelStats small{display:block;color:var(--foam);font-size:11px}
 .inspectRow .stats{font-weight:700;color:var(--soft);font-size:12px;text-align:right;line-height:1.2}
 .inspectRow .towerName{gap:4px;line-height:1.1}
 .towerName small{font-weight:700;color:var(--gold)}
@@ -596,6 +597,11 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 #sheet[data-panel="painting"]{width:610px}
 .fullPainting{margin:0;padding:12px 12px 0;background:#06222d}
 .fullPainting img{display:block;object-fit:contain;width:100%;height:calc(100vh - 220px);height:calc(100dvh - 220px - var(--t) - var(--b));min-height:175px;max-height:790px}
+.fullPainting.scenic img{height:auto;min-height:0;max-height:min(54dvh,390px);border-radius:11px}
+.fullPainting figcaption{display:flex;align-items:center;gap:12px;padding:14px 6px 6px;color:var(--foam);line-height:1.5}
+.fullPainting figcaption .sprite{width:58px;height:58px;flex:none}
+.fullPainting figcaption strong{color:var(--gold)}
+.fullPainting figcaption p{margin:2px 0;font-size:.9rem}
 .artNav{display:flex;justify-content:space-between;padding:12px;gap:10px;background:#06222d;position:sticky;bottom:0}
 .artNav button{flex:1;padding-inline:4px}
 .guideFind{display:flex;align-items:center;gap:10px;margin:12px 18px 0;font-weight:700;font-size:14px;color:var(--gold)}

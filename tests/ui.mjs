@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit} from 'playwright';
 
-import {levels} from '../docs/levels.js';
+import {levels,levelFor} from '../docs/levels.js';
 import {trial} from './plans.mjs';
 import {runKey} from '../docs/storage.js';
 import {journey,finaleId} from '../docs/navigation.js';
@@ -87,14 +87,21 @@ export class Player {
   panel(name){return this.p.locator(`#sheet[open][data-panel="${name}"]`)}
   async money(){return Number(await this.p.locator('#wallet').innerText())}
   async life(){return Number(await this.p.locator('#life').innerText())}
-  async state(id=0,mode,free=false) {
-    const key=runKey(id,mode||(await this.log()).selected,free);
-    return this.p.evaluate(k=>JSON.parse(localStorage.getItem(k))?.state,key);
+  async state(id=0,mode,free=false,revision) {
+    const selected=await this.log();
+    const which=mode||selected.selected;
+    const current=revision??(which===selected.selected?selected.scoreRevision??1:which==='classic'?1:2);
+    const keys=[runKey(id,which,free,current)];
+    if(revision===undefined&&which!==selected.selected&&current===2)keys.push(runKey(id,which,free));
+    return this.p.evaluate(entries=>{
+      for(const k of entries){const s=JSON.parse(localStorage.getItem(k))?.state;if(s)return s}
+    },keys);
   }
   async log(){
     return this.p.evaluate(()=>{
       const book=JSON.parse(localStorage.getItem('kelpchime.v3.keeper'));
-      return {...book,...book.charts[book.selected]};
+      const root=book.charts[book.selected]||{},picked=book.scoreRevision===2?root.extended||{}:root;
+      return {...book,...picked};
     });
   }
   // Used by layout and focused late-map tests only. Never called from campaign.mjs.
@@ -156,8 +163,9 @@ export class Player {
   // Real taps or clicks only. No page clock override or access to the running
   // game object. Compare each launch, settlement and displayed final receipt.
   async island(id,script,settings={}) {
-    const {p}=this,l=levels[id];
-    const mode=(await this.log()).selected,expected=trial(id,mode,script);
+    const {p}=this,active=await this.log();
+    const mode=active.selected,revision=active.scoreRevision??1;
+    const l=levelFor(id,mode,revision),expected=trial(id,mode,script,{revision});
     assert(expected.win,l.name+' certificate fails on '+mode);
     assert.equal(await p.locator('#hud h2').innerText(),l.name);
     assert.equal(await this.life(),l.hearts||6);
@@ -183,20 +191,20 @@ export class Player {
       await this.act('start');
       await this.button('ring').waitFor();
       if(id===finaleId&&final&&settings.boss!==false){
-        const tick=l.waves.at(-1).queue.find(q=>q.kind==='w').tick;
-        const slot=(this.prefix||'kelpchime.v3.')+mode+'.watch.'+id;
-        await p.waitForFunction(key=>JSON.parse(localStorage.getItem(key))?.state?.enemies.some(e=>e.kind==='w'),slot,{timeout:20000+tick*1000/90});
+        const kind=revision===2?'unmooredB':'w',tick=l.waves.at(-1).queue.find(q=>q.kind===kind).tick;
+        const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision);
+        await p.waitForFunction(({slot,kind})=>JSON.parse(localStorage.getItem(slot))?.state?.enemies.some(e=>e.kind===kind),{slot,kind},{timeout:20000+tick*1000/90});
         await this.screenshot(title+'-boss');
         await this.act('pause');
         const before=await this.state(id);
-        const boss=before.enemies.find(e=>e.kind==='w');
-        const hp={classic:10800,surge:12960,tempest:15120}[mode];
+        const boss=before.enemies.find(e=>e.kind===kind);
+        const hp=expected.game.health(kind,l.waves.at(-1));
         assert.equal(boss.max,hp);
         await p.reload();await this.ready();await this.offlineReady();
         await this.act('go');await this.panel('pause').waitFor();
         assert.deepEqual(await this.state(id),before,'boss combat changed on reload');
         await this.act('resume');
-        console.log(this.label,'· The Soundless retained',boss.hp,'of',hp,'health through reload');
+        console.log(this.label,'·',kind,'retained',boss.hp,'of',hp,'health through reload');
       }else if((i===1||i===l.waves.length-2)&&this.capture){
         await p.waitForTimeout(1780);await this.screenshot(title+'-action-'+i);
       }

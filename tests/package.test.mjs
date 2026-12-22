@@ -1,5 +1,7 @@
 import test from 'node:test';
 import {recordedAssets,paintedAssets} from '../docs/media.js';
+import {nonAudioLimit,verifyNonAudioSize} from '../tools/offline-budget.mjs';
+import {strongArt,originalTracks} from './late-art-manifest.mjs';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -9,6 +11,7 @@ import {createHash} from 'node:crypto';
 const docs=fileURLToPath(new URL('../docs/',import.meta.url));
 const asset=name=>readFile(join(docs,name));
 const source=async name=>String(await asset(name));
+const digest=data=>createHash('sha256').update(data).digest('hex');
 const manifest=JSON.parse(await source('manifest.webmanifest'));
 test('project-relative identity and launch, explicit standalone display and local icons',async()=>{
   for(const key of ['id','scope','start_url']) {
@@ -29,6 +32,11 @@ test('project-relative identity and launch, explicit standalone display and loca
   assert.ok(html.includes('href="./manifest.webmanifest"'));
   assert.ok(html.includes('href="./assets/apple-touch.png"'));
   assert.ok(setup.includes("register('./sw.js',{scope:'./'"));
+});
+test('the offline non-audio limit accepts exactly 6.75 MiB and rejects the next byte',()=>{
+  assert.equal(nonAudioLimit,7077888);
+  assert.equal(verifyNonAudioSize(nonAudioLimit),nonAudioLimit);
+  assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/6.75 MiB limit/);
 });
 test('every local runtime file is integrity-pinned, routes are relative and no remote code loads',async()=>{
   const sw=await source('sw.js');
@@ -61,10 +69,14 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
   const songs=ls.filter(p=>p.endsWith('.mp3'));
   assert.deepEqual(songs,[...recordedAssets].sort());
   assert.equal(new Set(songs.map(song=>table[song])).size,songs.length);
-  assert.ok(size-audio<6*1024*1024,'game without audio exceeds 6 MiB');
+  verifyNonAudioSize(size-audio);
   assert.ok(size<13*1024*1024+(songs.length-4)*1664*1024,'offline budget exceeded');
   assert.equal(ls.filter(p=>/^assets\/music[0-3]\.mp3$/.test(p)).length,4);
-  assert.equal(ls.filter(p=>/^assets\/guide\//.test(p)).length,25);
+  assert.equal(ls.filter(p=>/^assets\/guide\//.test(p)).length,30);
+  assert.deepEqual(ls.filter(p=>/^assets\/late\//.test(p)),Object.keys(strongArt).filter(p=>p.includes('/late/')));
+  for(const [f,[,,hash]]of Object.entries(strongArt))assert.equal(digest(await asset(f)),hash,'approved art '+f);
+  assert.deepEqual(Object.keys(originalTracks),songs);
+  for(const [f,hash]of Object.entries(originalTracks))assert.equal(digest(await asset(f)),hash,'unchanged song '+f);
   const paintings=ls.filter(p=>/^assets\/boards\//.test(p)).sort();
   assert.deepEqual(paintings,[...paintedAssets].sort());
   assert.equal(paintings.length,24);

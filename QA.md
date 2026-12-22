@@ -23,7 +23,7 @@ Use Node 24 in CI. Install development dependencies with `npm ci --ignore-script
 | `npm run test:mutations` | Seeded defects must produce the intended diagnostic. Benign controls must stay green |
 | `KELP_LEVELS=3 npm run test:campaign` | Fresh phone and desktop journeys through Kitewater Reach, Gullhook and Slackwater Steps. Set KELP_LEVELS to 24 for all islands |
 
-The workflow step labelled “three campaigns” runs the three difficulty profiles. Each profile has four chapters of six islands. The stable island IDs differ from chart order. Tests follow `journey` and store watches, receipts and stars by stable ID. The finale remains ID 17. The 25-wave Abyss is the current tuning choice.
+The workflow step labelled “three campaigns” runs the three difficulty profiles. Each profile has four chapters of six islands. The stable island IDs differ from chart order. Tests follow `journey` and store watches, receipts and stars by stable ID. The finale remains ID 17. The Abyss starts with 25 waves per island in Classic, 31 in expanded Surge, and 37 in expanded Tempest.
 
 The migration suite uses a full checkout including `0e6257bc0dad6525f017e07d3ffeab29c2b2ac69`. It verifies the worker and every digest in that release. An isolated copy can also supply the exact earlier docs tree in `tests/released/static`. The manifest description changes to describe the new objective. All other manifest fields must match. The game keeps independent v2 and v3 storage keys. Never clear browser data to perform a rollback.
 
@@ -52,3 +52,11 @@ Pages is served from `main /docs` and runs independently of the tests. Review al
 ### Tide Ram placement data
 
 Edit the source table in `tools/ram-poses.json`, then run `node tools/pack-ram.mjs` and `npm run seal`. The packer removes repeated bounds and stores atlas positions in fixed-width fields. `npm run check` compares every decoded entry with the original source table. No image processing is required.
+
+### Expansion offline eligibility
+The non-audio shell limit is 6.75 MiB (7,077,888 bytes), enforced before generating a worker and by the package regression. The independent 600 KiB core gate, individual music limits and formula-based total limit stay unchanged. The worker must contain all six high-fidelity gameplay sprites, all five full-scene Guide additions, and the same 24 individually verified recordings. Verify assets decode after closing and reopening the app offline, not just after an online load.
+
+### Ranked saves across editions
+Run `npm run test:hard-score` for the authored scores on all 24 islands, `npm run test:hard-browser` for the new Surge score and access to Original saves, and `npm run test:combined` for an earned Keel on expanded Tempest.
+
+With the previous Trophy Chart release's exact `docs` tree available, set `KELP_TROPHY_BASELINE` to it and run `npm run test:trophy-keel-rollback`. The checks use disposable profiles, toggle between the two service workers on the same origin, and verify that at 18 of 18 Abyss Tempest stars the equipped Crown Bell stays equipped (17 of 18 stays locked). A won Keel watch and its Freeplay remain resumable without rewriting the earlier playable watch, its paid result, or its Freeplay. The original app can still resume its own state. A deliberately started newer replay is not hidden. Also run `npm run test:trophy-keel-quota` with the same prior release: it fills a disposable 390 px Chrome profile, plays the Tempest finale through actual touch controls offline, and checks that retrying the prior campaign and opening the newer Keel Freeplay still work after the cache changes. Never clear an existing profile to test an upgrade.
