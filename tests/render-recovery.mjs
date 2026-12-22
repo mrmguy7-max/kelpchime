@@ -165,7 +165,7 @@ async function returnToExercises(t){
  const snapshot=()=>p.evaluate(()=>Object.entries(localStorage).sort());
  const before=await snapshot();
  for(const [name,id,site] of [['practice',8,3],['rescue',19,8]]){
-   await t.act(name);
+   await t.act('activities');await t.act(name);
    if(name==='practice')await t.act('drill','[data-key="armor"]');
    else await t.act('takeWatch');
    await ready(p);
