@@ -20,23 +20,41 @@ const close=t=>t.act('cancel');
 const coverage=g=>keelOutlets(g,keelSite,outlets(g)).map(q=>q.lanes);
 async function geometry(el,button=false){
  const v=await el.evaluate(node=>{
-  function allowed(r){
-   let L=0,T=0,R=innerWidth,B=innerHeight;
-   for(let p=node.parentElement;p;p=p.parentElement){
-    const s=getComputedStyle(p),q=p.getBoundingClientRect();
-    if(/auto|scroll|hidden|clip/.test(s.overflowX)){L=Math.max(L,q.left);R=Math.min(R,q.right)}
-    if(/auto|scroll|hidden|clip/.test(s.overflowY)){T=Math.max(T,q.top);B=Math.min(B,q.bottom)}
-   }
-   return r.width>0&&r.height>0&&r.left>=L-1&&r.top>=T-1&&r.right<=R+1&&r.bottom<=B+1
+  let L=0,T=0,R=innerWidth,B=innerHeight;
+  const ancestors=[];
+  for(let p=node.parentElement;p;p=p.parentElement){
+   const s=getComputedStyle(p),q=p.getBoundingClientRect();
+   if(/auto|scroll|hidden|clip/.test(s.overflowX)){L=Math.max(L,q.left);R=Math.min(R,q.right)}
+   if(/auto|scroll|hidden|clip/.test(s.overflowY)){T=Math.max(T,q.top);B=Math.min(B,q.bottom)}
+   ancestors.push({id:p.id,className:p.className,rect:q.toJSON(),overflow:[s.overflowX,s.overflowY],
+    scroll:[p.scrollLeft,p.scrollTop],client:[p.clientWidth,p.clientHeight],size:[p.scrollWidth,p.scrollHeight],
+    display:s.display,rows:s.gridTemplateRows,maxHeight:s.maxHeight});
   }
+  const allowed=r=>r.width>0&&r.height>0&&r.left>=L-1&&r.top>=T-1&&r.right<=R+1&&r.bottom<=B+1;
   const r=node.getBoundingClientRect(),range=document.createRange();
   range.selectNodeContents(node);
   const boxes=[...range.getClientRects()].filter(r=>r.width>1&&r.height>1);
-  return {text:node.innerText,w:r.width,h:r.height,fully:allowed(r)&&boxes.length>0&&boxes.every(allowed)}
+  const fully=allowed(r)&&boxes.length>0&&boxes.every(allowed);
+  return {text:node.innerText,w:r.width,h:r.height,fully,...(fully?{}:{
+   box:r.toJSON(),clippedText:boxes.filter(v=>!allowed(v)).map(v=>v.toJSON()),
+   limit:{L,T,R,B},ancestors,focus:document.activeElement?.dataset.do,
+   viewport:{width:visualViewport.width,height:visualViewport.height,offsetTop:visualViewport.offsetTop}})}
  });
  assert(v.fully,JSON.stringify(v));
  if(button)assert(v.w>=43.9&&v.h>=43.9,JSON.stringify(v));
  return v
+}
+async function pressureGeometry(t,label){
+ try{
+  return [await geometry(cov(t)),await geometry(t.button('keepPressure'),true),
+   await geometry(t.button('confirmPressure'),true)]
+ }catch(e){
+  // Capture the original failure without scrolling the warning into view
+  // or waiting an extra frame before measuring its actual first layout.
+  await Promise.allSettled([shot(t,label+'-FAILED'),writeFile(resolve(dir,label+'-FAILED.json'),
+   JSON.stringify({reason:e.message,expected:e.expected,actual:e.actual},null,2)+'\n')]);
+  throw e
+ }
 }
 async function planning(t,size,keelBranch){
  const g=paidLace(14,keelBranch);
@@ -54,8 +72,7 @@ async function planning(t,size,keelBranch){
  assert.equal(await t.money(),133);
  assert.equal((await read(t)).towers[kilnSite].grade,1);
  assert.equal(await t.p.locator(':focus').getAttribute('data-do'),'keepPressure');
- const terms=[await geometry(cov(t)),await geometry(t.button('keepPressure'),true),
-  await geometry(t.button('confirmPressure'),true)];
+ const terms=await pressureGeometry(t,'quote-'+size.width+'-keel'+keelBranch);
  await shot(t,'quote-'+size.width+'-keel'+keelBranch);
  if(size.width===390)await t.p.keyboard.press('Escape');else await t.act('keepPressure');
  assert.equal(await cov(t).count(),0);
@@ -89,9 +106,11 @@ async function live(t){
  assert.match(await cov(t).innerText(),/This wave is unchanged/);
  assert.equal((await read(t)).towers[kilnSite].grade,1);
  assert.deepEqual(coverage(restore({s:await read(t)})),[[0],[1]]);
+ await pressureGeometry(t,'combat-next');
  await shot(t,'combat-next');
  await t.p.waitForFunction(()=>document.querySelector('#pressureTerms')?.innerText.includes('Auto-start cancelled'),null,{timeout:55000});
  assert.doesNotMatch(await cov(t).innerText(),/This wave is unchanged/);
+ await pressureGeometry(t,'combat-settled');
  assert.equal((await read(t)).wave,13);
  assert.equal((await read(t)).mode,'plan');
  const purse=await t.money();

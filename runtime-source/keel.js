@@ -6,7 +6,7 @@ export const KEEL_WAVE=11;
 const gap={classic:30,surge:64,tempest:108};
 const memo=new WeakMap(), forecast=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
-export const keelOffered=(g,wave=g.s.wave)=>!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
+export const keelOffered=(g,wave=g.s.wave)=>g.side?.sandbox||!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
 export const keelDelay=(g,t)=>t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
 // The same restriction guards actual purchases and explains a blocked pick.
 export const keelRestriction=g=>g.s.towers.some(t=>t?.type==='keel')?'cap':g.s.mode!=='plan'?'wave':'';
@@ -111,7 +111,7 @@ export function pressureQuote(g,i,branch){
  const before=labels(a),after=labels(b),covered=new Set(b.flatMap(q=>q.lanes));
  const loss=b.length<a.length||a.some(q=>q.lanes.some(n=>!covered.has(n)));
  const quote=loss?{stamp,branch,wave:wave+1,before,after,zero:!b.length,live:s.mode==='sail',
-  price:gear.kiln.price[t.grade===1?1:2],
+  price:g.upgradeCost(t),
   safe:t.grade===1&&a.map(gates).join()===solve(l,p,g0,open,base).map(gates).join(),
   name:t.grade===1?'Reservoir':'High tide'}:undefined;
  forecast.set(g,{l,stamp,quote});

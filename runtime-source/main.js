@@ -2,7 +2,7 @@ import {levels,levelFor} from './levels.js';
 import {normalScore} from './scores.js';
 import {newBosses} from './bosses.js';
 import {gear,beasts,regions} from './catalog.js';
-import {Game,rank,aims,titleOf,invested} from './game.js';
+import {Game,rank,aimCycle,priorityOf,titleOf,invested} from './game.js';
 import {WaveClock,NextWave,sailing,editing,quote,confirm} from './clock.js';
 import {raster,resetRasters} from './ink.js';
 import {resetArt} from './artwork.js';
@@ -14,7 +14,7 @@ import {portrait} from './moorings.js';
 import {icon,number,ratingStars} from './icons.js';
 import {Sound} from './sound.js';
 import {KEY,openBook,progressResetKey,runKey} from './storage.js';
-import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} from './practice.js';
+import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport,sandboxPractice,clampSandbox,sandboxWaveChoices} from './practice.js';
 import {playerTrophies,unlockedThisWin} from './trophy-projection.private.js';
 import {awardTrophyTrial} from './trophy-challenge.private.js';
 import {masterMap,masterWatch} from './master-watch.js';
@@ -26,7 +26,7 @@ import {readDrawer,saveDrawer,stageScenery,acknowledgeKeel} from './tower-drawer
 import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report,progressIssue,watchConflict,reloadProgress,saveBlockedView} from './panels.js';
 
 const $=id=>document.getElementById(id);
-let campaign=openBook(),book=campaign,prefs=book.prefs,resetting=null;
+let campaign=openBook(),book=campaign,prefs=book.prefs,resetting=null,sandboxDraft=clampSandbox();
 const audio=new Sound(campaign.prefs);
 function useBook(next){
   book=next;
@@ -51,7 +51,11 @@ function turnPoint(degrees){
  if(!sel.aiming||!Number.isFinite(degrees))return;
  const i=sel.index,t=game.s.towers[i];
  if(t){
-  if(game.turn(i,{degrees})){if(!writeWatch())return;board.turn(i,prefs.pauseEdit&&game.s.mode==='sail')}
+  if(game.turn(i,{degrees})){
+    if(!writeWatch())return;
+    board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');
+    if($('ramAimHint'))$('ramAimHint').textContent='Fixed · applies live. 0° is up.'
+  }
  }else sel.azimuth=degrees%360;
  const a=$('azimuth');if(a&&+a.value!==degrees)a.value=degrees;
  if($('degrees'))$('degrees').textContent=degrees%360+'°';
@@ -65,7 +69,11 @@ function adjustAt(e){
 function turn(){
  const i=sel.index,t=game.s.towers[i];
  if(t){
-  if(game.turn(i)){if(!writeWatch())return;board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');renderWatch();announce('Target '+game.bearing(i).label)}
+  if(game.turn(i)){
+   if(!writeWatch())return;
+   board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');renderWatch();
+   announce('Targeting: '+($('towerWorkshop').querySelector('[data-target-value]')?.textContent||game.bearing(i).label))
+  }
   return;
  }
  const z=preview(game,sel);if(!z?.options.length)return;
@@ -353,10 +361,10 @@ function renderCommands(){
   const view=editing(sel)?controls(game,sel,prefs,nextWave.countdown):{},kit=$('towerKit'),area=$('towerTray');
   const work=$('towerWorkshop'),launch=$('towerLauncher'),peek=$('watchForecast'),bar=$('waveBar');
   const available=game.open,keel=available.includes('keel'),limit=keel?keelRestriction(game):'';
-  const newKeel=keel&&!tray.seen&&limit!=='cap',editor=!!view.panel,placement=sel.index!=null&&!editor&&!sel.reselect;
+  const newKeel=keel&&!game.side?.sandbox&&!tray.seen&&limit!=='cap',editor=!!view.panel,placement=sel.index!=null&&!editor&&!sel.reselect;
   if(!picker||picker.count!==available.length){
     rememberTray();picker?.root.remove();
-    picker=towerPicker(available,tray.anchor);kit.replaceChildren(picker.root);decorate(picker.root)
+    picker=towerPicker(available,tray.anchor,!!game.side?.sandbox);kit.replaceChildren(picker.root);decorate(picker.root)
   }
   const activeType=sel.type||(available.includes(tray.type)?tray.type:null),item=gear[activeType];
   const showing=tray.show&&!editor,wasVisible=!kit.hidden&&!area.hidden;
@@ -376,12 +384,20 @@ function renderCommands(){
   work.innerHTML=editor?view.panel:'';
   if(editor){
    work.dataset.site=sel.index;
-   const body=document.createElement('div');body.className='workshopBody';
-   while(work.children.length>1)body.append(work.firstElementChild);
-   work.prepend(body);body.scrollTop=prev;decorate(work);
+   // The compact purchase warning is not scrolled tower details.
+   if(!sel.pressure){
+    let body=work.querySelector('.targetTrades');
+    if(!body){
+     body=document.createElement('div');body.className='workshopBody';
+     while(work.children.length>1)body.append(work.firstElementChild);
+     work.prepend(body)
+    }
+    body.scrollTop=prev
+   }
+   decorate(work);
   }
   if(!area.hidden){
-    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${item.cost} shells</small>`}</div>`:
+    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
        '<div><b>Pick a tower</b><p>Swipe for more. Tap a card to see what it does.</p></div>'}
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
@@ -412,7 +428,7 @@ function renderWatch() {
   }
   const held=s.mode==='sail'&&editing(sel)&&prefs.pauseEdit;
   if(game.side){
-    const phase=game.side.reward||game.side.master?game.side.label:game.gates?'Rescue':game.side.key==='opening'?'Drill':'Experiment';
+    const phase=game.side.reward||game.side.master?game.side.label:game.gates?'Rescue':game.side.sandbox?(game.s.free?'Sandbox Freeplay':'Sandbox'):game.side.key==='opening'?'Drill':'Experiment';
     const kicker=$('hud').querySelector('.kicker');
     kicker.textContent=phase+' · W'+(game.gates?s.wave+1:game.side.master?Math.min(s.wave+1,game.side.wave):game.side.wave);
     if(held)kicker.insertAdjacentHTML('beforeend','<span class="watchHoldWords" aria-hidden="true"> · Hold</span>'+icon('pause','watchHoldGlyph')+'<span class="sr"> · Wave on hold</span>');
@@ -499,10 +515,11 @@ const enterExercise=key=>{
   return enterSide(exercise(key,onEvent))
 };
 const enterMaster=config=>campaign.progressCurrent()&&enterSide(masterWatch(config,onEvent));
+const enterSandbox=config=>campaign.progressCurrent()&&enterSide(sandboxPractice(config,onEvent));
 function enterSide(trial){
   if(!trial)return;
   switchScreen('battle',true);
-  if(!book.side||trial.side.master)useBook(practiceBook(campaign.prefs,!!trial.gates,trial.side.master?trial:null));
+  if(!book.side||trial.side.master||trial.side.sandbox)useBook(practiceBook(campaign.prefs,!!trial.gates,trial.side.master||trial.side.sandbox?trial:null));
   game=trial;picker=null;acknowledged=false;
   mount();
   return true
@@ -529,7 +546,7 @@ function mount(state){
   board.selection=sel;
   board.bind(game);audio.bellSkin=board.bellSkin;renderWatch();
   if(game.side){
-    const message=game.noBell?'Bell disabled. Use tower placement and upgrades.':game.gates?game.side.advice[0]:game.side.name+' · '+game.s.money+' shells';
+    const message=game.noBell?'Bell disabled. Use tower placement and upgrades.':game.gates?game.side.advice[0]:game.side.sandbox?game.side.hint:game.side.name+' · '+game.s.money+' shells';
     banner(message,2800);
     announce(game.side.label+'. '+message+'. No campaign progress.');
     return
@@ -692,7 +709,7 @@ function panelBody(keepScroll=false) {
   const before=sheet.contains(document.activeElement)?document.activeElement.dataset:{};
   const html={
     activities:activitiesView,
-    practice:practiceMenu,
+    practice:()=>practiceMenu(sandboxDraft),
     rescue:rescueBrief,
     masters:()=>master.render('masters'),
     masterSites:()=>master.render('masterSites'),
@@ -786,13 +803,14 @@ function handle(key,data) {
   switch(key) {
     case 'activities':if(screen==='home')openPanel(key);break;
     case 'practice':case 'rescue':if(screen==='home'&&playerTrophies().unlocks[key])openPanel(key);break;
+    case 'sandboxStart':if(stack.at(-1)==='practice')enterSandbox(sandboxDraft);break;
     case 'drill':if(stack.at(-1)==='practice')enterExercise(data.key);break;
     case 'takeWatch':if(stack.at(-1)==='rescue')enterExercise('rescue');break;
     case 'takeMaster':case 'masterSites':case 'masterSlots':case 'masterSite':case 'masterBackMap':
     case 'masterEffect':case 'masterAll':case 'masterDefaults':case 'masterDone':case 'masterSelect':
     case 'masterSave':case 'masterLoad':case 'masterReplace':case 'masterDelete':case 'masterCommit':
       master?.act(key,data);break;
-    case 'reset':if(game?.side){if(game.side.master)enterMaster(game.side.config);else enterExercise(game.side.key)}break;
+    case 'reset':if(game?.side){if(game.side.master)enterMaster(game.side.config);else if(game.side.sandbox)enterSandbox(game.side.config);else enterExercise(game.side.key)}break;
     case 'exercises':switchScreen('home');openPanel(playerTrophies().unlocks.practice?'practice':'activities');break;
     case 'retryBadge':if(game?.badgeResult==='unsaved'){game.badgeResult=settleTrophyBadge();panelBody(true)}break;
     case 'home':{
@@ -880,13 +898,16 @@ function handle(key,data) {
     case 'trayClose':if(sel.reselect)reselectTower(false);else toggleTray(false);break;
     case 'changeTower':reselectTower(true);break;
     case 'browse':picker.browse(id);rememberTray();break;
-    case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim)choose({...sel,aiming:true});break;
-    case 'trackRam':if(sel.aiming&&i!=null){
+    case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim){
+      choose({...sel,aiming:true});$('azimuth')?.focus({preventScroll:true})
+    }break;
+    case 'trackRam':if(i!=null&&(sel.aiming||s.towers[i]?.type==='ram')){
       if(s.towers[i]&&game.turn(i,{tracking:true})&&!writeWatch())break;
       choose({...sel,aiming:false,link:undefined,azimuth:undefined});
-      announce('Tide Ram follows swimmers');
+      if(s.towers[i])$('towerWorkshop').querySelector('[data-do="point"]')?.focus({preventScroll:true});
+      announce('Tide Ram auto intercepts swimmers');
     }break;
-    case 'aimDone':choose({...sel,aiming:false});break;
+    case 'aimDone':choose({...sel,aiming:false});$('towerWorkshop').querySelector('[data-do="point"]')?.focus({preventScroll:true});break;
     case 'turn':turn();break;
     case 'start':if(s.towers.some(Boolean))start();else if(!holdWatch(true))openPanel('empty');break;
     case 'launch':closePanels();start();break;
@@ -940,17 +961,18 @@ function handle(key,data) {
       renderWatch();
       const work=$('towerWorkshop'),next=work.querySelector('[data-do="upgrade"]:enabled')||work.querySelector('[data-do="cancel"]');
       next?.focus({preventScroll:true});
-      announce(titleOf(tower)+' upgraded to rank '+rank(tower)+'. '+s.money+' shells left.');
+      announce(titleOf(tower)+' upgraded to rank '+rank(tower)+(game.side?.sandbox?'.':'. '+s.money+' shells left.'));
       break
     }
     case 'aim': {
-      const aim=aims[(aims.indexOf(s.towers[i].aim)+1)%aims.length];
+      const tower=s.towers[i];if(!tower)break;
+      const aim=aimCycle[(aimCycle.indexOf(priorityOf(tower))+1)%aimCycle.length];
       if(game.aim(i,aim)&&writeWatch()) {renderWatch();announce('Aiming at '+aim)}
       break;
     }
     case 'sell':
-      if(game.refund(i)===invested(s.towers[i])) {
-        if(game.sell(i))changedTower('Full refund');
+      if(game.side?.sandbox||game.refund(i)===invested(s.towers[i])) {
+        if(game.sell(i))changedTower(game.side?.sandbox?'Tower removed':'Full refund');
       } else choose({index:i,sell:quote(game,i)});
       break;
     case 'unsell':choose({index:i});break;
@@ -998,6 +1020,13 @@ function jumpToPainting(key,onlyIfHidden=false){
  plate.focus({preventScroll:true});
 }
 document.addEventListener('change',e=>{
+ if(stack.at(-1)==='practice'&&e.target.matches('#sandboxIsland,#sandboxDifficulty,#sandboxWave')){
+  const select=$('sandboxWave'),value=select.value,free=value.startsWith('f');
+  sandboxDraft=clampSandbox({id:Number($('sandboxIsland').value),difficulty:$('sandboxDifficulty').value,
+    wave:Number(value.slice(free?1:0)),free});
+  if(e.target!==select)select.innerHTML=sandboxWaveChoices(sandboxDraft);
+  return
+ }
  if(e.target.matches('select[data-key="autoNext"]')){
    handle('pace',{value:e.target.value});
    restoreFocus({key:'autoNext'});return
@@ -1207,7 +1236,7 @@ function animate(now) {
     for(const b of old)b.disabled=Number(b.dataset.price)>game.s.money;
     const label=$('commands').querySelector('[data-build]');
     if(label&&sel.type){
-       const cost=gear[sel.type].cost;
+       const cost=game.buildCost(sel.type);
        label.textContent=cost>game.s.money?'Need '+(cost-game.s.money)+' more':'Build '+gear[sel.type].name
     }
     lastCash=game.s.money

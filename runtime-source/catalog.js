@@ -201,7 +201,7 @@ const additions={
 Object.assign(gear,additions);
 const dual=[175,755,30,{span:270,cap:14}];
 gear.keel=family('Leviathan Keel','Crest','#9bf3f4',235,[85,120,385],
- 'Build between late waves. One Keel at a time. Sends a crest down a highlighted stretch, not across dry ground.',
+ 'Build between waves. Follow the campaign unlock, or try it right away in Freeplay and Practice Sandbox. One Keel at a time; it sends a crest down a marked stretch of water.',
  ['Long wake','Heavy bow'],['A longer, faster crest catches a seventh swimmer.','A harder blow on a shorter stretch.'],
  ['Dual Breakwater','Dual Breakwater'],['Up to two outlets. Each crest can hit up to 14 different swimmers.','Up to two outlets. Each crest can hit up to 14 different swimmers.'],
  [[175,145,141,{span:155,cap:6}],[175,156,137,{span:160,cap:6}],

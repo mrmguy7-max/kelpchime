@@ -140,8 +140,8 @@ export async function controls(t,scan=false) {
   await t.act('pick','[data-type="dart"]');await t.act('build');
   assert.equal(await t.money(),95);
   await hit(t,0,2,-11);await check('workshop');
-  for(const name of ['Strong','Hunt','First']){
-    await t.act('aim');assert.equal(await t.button('aim').innerText(),name);
+  for(const name of ['Strong','Hunt','Last','Weak','First']){
+    await t.act('aim');assert.equal(await t.button('aim').locator('[data-target-value]').innerText(),name);
   }
   await t.act('upgrade');assert.equal(await t.money(),45);
   await check('branches');

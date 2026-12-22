@@ -45,7 +45,11 @@ async function profile(size,kind,options={}){
   return {context,tab}
 }
 async function play(t,free=false){
-  if(free){await t.act('chart');await t.act('free','[data-id="0"]')}
+  if(free){
+    await t.act('chart');await t.act('sea','[data-id="0"]');await t.act('island','[data-id="0"]');
+    assert.match(await t.p.locator('#destination h2').innerText(),/Kitewater Reach/);
+    await t.act('free','[data-id="0"]')
+  }
   else await t.act('go');
   await board(t)
 }

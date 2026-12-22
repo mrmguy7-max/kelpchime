@@ -12,7 +12,7 @@ export const control=(what,glyph,label,cls='round')=>
   `<button type="button" class="${cls}" data-do="${what}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
 export const soundControl=prefs=>control('audio',prefs.muted?'mute':'audio',prefs.muted?'Turn sound on':'Mute sound');
 export const minor=(what,glyph,label)=>`<button type="button" class="minor" data-do="${what}">${icon(glyph)}${label}</button>`;
-export const price=(what,label,value,cash,cls='',extra='')=>`<button class="${cls}" data-do="${what}" data-price="${value}" ${extra} ${value>cash?'disabled':''}>${label} ${coin(value)}</button>`;
+export const price=(what,label,value,cash,cls='',extra='')=>`<button class="${cls}" data-do="${what}" data-price="${value}" ${extra} ${value>cash?'disabled':''}>${label} ${value===0?'<span class="coins">Free</span>':coin(value)}</button>`;
 export function topOfSheet(title,kicker,close='dismiss'){
   return `<header class="sheethead"><div><span class="kicker">${kicker}</span><h2 id="modalHeading">${title}</h2></div>${close?control(close,'close','Close'):''}</header>`;
 }
@@ -166,10 +166,10 @@ export function forecastView(g) {
         const lineup=l.waves[n+1].queue.filter(v=>v.lane===lane).map(v=>v.kind);
         return '<p><b>Gate '+letter(lane)+'</b> · '+[...new Set(lineup)].map(k=>lineup.filter(a=>a===k).length+' '+beasts[k].name).join(', ')+'</p>'
       }).join('')}</details>`:''}
-    <p class="logline"><b>${n===l.waves.length-1?'Final wave · ':''}Clear pay +${g.clearPay()} shells.</b>
+    <p class="logline">${g.side?.sandbox?'<b>Practice builds and upgrades are free.</b>':`<b>${n===l.waves.length-1?'Final wave · ':''}Clear pay +${g.clearPay()} shells.</b>
       ${l.contract?'No kill bounties.':'You also keep each bounty.'}
       ${l.interest?'Interest +'+interest+' at this launch balance.':''}
-      ${g.freeRefit?'Full refunds until launch.':''}
+      ${g.freeRefit?'Full refunds until launch.':''}`}
       ${g.gold.length?(g.side?.master?'Fast sites this wave · ':'Fast sites · ')+g.gold.map(i=>i+1).join(' and ')+'. Reload time −20%.':''}
       ${g.peals>1?'Two Ring Bell charges.':''}</p>
     ${Object.entries(counts).map(([key,lanes])=>`<article class="entry">${sprite(key)}<div>

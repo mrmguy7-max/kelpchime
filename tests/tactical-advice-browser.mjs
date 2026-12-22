@@ -58,7 +58,7 @@ async function fullTip(t,g){
  }
  await sheet.locator('[data-wave-tip]').waitFor();
  if(g.s.id===12){
-  assert.doesNotMatch(await sheet.locator('.entry').allTextContents().then(x=>x.join(' ')),/Try a Kelp|Kelp clear/);
+  assert.match(await sheet.locator('.entry').allTextContents().then(x=>x.join(' ')),/Try a Kelp tower/);
   assert.match(await sheet.locator('[data-island-tip]').innerText(),/gold/i)
  }
  await t.act('dismiss');

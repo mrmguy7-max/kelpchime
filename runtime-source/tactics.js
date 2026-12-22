@@ -457,11 +457,17 @@ function flight(g,t,i,delay,start,end,extra={}){
     start:xy(start),end:xy(end),...extra,...socket});
   return true
 }
+export function priorityOf(t){
+  return t.aim==='First'&&partners.includes(t.type)&&(t.aimExtra==='Last'||t.aimExtra==='Weak')?t.aimExtra:t.aim
+}
 function priorities(g,t,inRange){
+  const priority=priorityOf(t);
   return inRange.sort((e,f)=>{
-    if(t.aim==='Hunt'&&(e.kind==='m')!==(f.kind==='m'))return e.kind==='m'?-1:1;
-    if(t.aim==='Strong'&&e.max!==f.max)return f.max-e.max;
-    return g.left(e)-g.left(f)||e.id-f.id
+    if(priority==='Hunt'&&(e.kind==='m')!==(f.kind==='m'))return e.kind==='m'?-1:1;
+    if(priority==='Strong'&&e.max!==f.max)return f.max-e.max;
+    if(priority==='Weak'&&e.hp!==f.hp)return e.hp-f.hp;
+    const distance=g.left(e)-g.left(f);
+    return (priority==='Last'?-distance:distance)||e.id-f.id
   });
 }
 export function fire(t,index,units) {

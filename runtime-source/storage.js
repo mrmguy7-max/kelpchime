@@ -56,16 +56,42 @@ const layoutsInLedger=['cove','tall','coast'];
 // watch envelope alone gets a newer version so an earlier private copy
 // protects the slot rather than running it against the discarded channels.
 const slotVersion=id=>levels[id]?.layout?4:schema;
+// An older edition cannot restore towers that its island did not offer.
+// Protect only those actual watches (including a dormant Rewind formation)
+// with the next envelope version. The existing key and victory receipt stay.
+const rosterVersion=6;
+function rosterWatch(s){
+  const local=levels[s?.id]?.open;
+  return !!(Array.isArray(local)&&s.scoreRevision===COAST_SCORE&&s.layout===newLayout(s.id)&&
+    [s.towers,s.checkpoint?.towers].some(ts=>Array.isArray(ts)&&
+      ts.some(t=>t&&t.type!=='keel'&&!local.includes(t.type))));
+}
 const legacyKeel=v=>v?.schema===5&&v.keelSchema===1;
 const later=v=>v?.schema>schema&&!legacyKeel(v);
 function incompatible(slot,id,revision,layout=null){
   if(!slot)return false;
   if(hasLayout(id)&&(slot.state?.layout??null)!==layout)return true;
   const permitted=hasLayout(id)&&layout===null?schema:slotVersion(id);
-  return (slot.state?.scoreRevision??1)!==revision||slot.schema>(keelSave(slot.state)?5:permitted)||
+  return (slot.state?.scoreRevision??1)!==revision||slot.schema>(rosterWatch(slot.state)?rosterVersion:keelSave(slot.state)?5:permitted)||
     !hasLayout(id)&&(slot.schema===4||slot.state?.layout!==undefined)&&slot.state?.layout!==levels[id]?.layout
 }
 const copy=value=>JSON.parse(JSON.stringify(value));
+// This marker is outside the active state. Old readers ignore it, and an
+// old writer builds a new envelope without it, invalidating both aim copies
+// even if its three-step cycle comes back to the same First fallback.
+const aimed=(s,stamp)=>typeof stamp==='string'&&!!stamp&&stamp===s?.runId;
+const aimBits=ts=>Array.isArray(ts)&&ts.some(t=>t?.aimExtra);
+const extraAim=s=>aimBits(s?.towers)||aimBits(s?.checkpoint?.towers);
+const withoutAim=(k,v)=>k==='aimExtra'?undefined:v;
+const watchText=row=>JSON.stringify(row?.state,extraAim(row?.state)&&!aimed(row.state,row.aimV1)?withoutAim:undefined);
+function restoreAim(s,stamp,mode){
+ const g=Game.restore(s,undefined,mode);
+ if(!g)return null;
+ if(!aimed(s,stamp))for(const line of [g.s.towers,g.s.checkpoint?.towers??[]])for(const t of line)if(t)delete t.aimExtra;
+ delete g.s.aimV1;
+ return g
+}
+const restoreWin=(s,mode)=>restoreAim(s,s?.aimV1,mode);
 const bool=(v,alt=false)=>typeof v==='boolean'?v:alt;
 const volume=(v,alt)=>Number.isInteger(v)&&v>=0&&v<=100?v:alt;
 const rating=v=>Number.isInteger(v)&&v>=0&&v<=3?v:0;
@@ -247,7 +273,7 @@ export class LogBook {
     if(!this.storage||s.difficulty!==this.difficulty||(s.scoreRevision??1)!==this.revision||this.pending.has(key)||this.protected(s.id,s.free,layout))return false;
     // A paused view may be revisited via Settings. Prove that the last
     // verified slot still holds the exact paused state, including its tick.
-    return JSON.stringify(this.read(key)?.state)===JSON.stringify(s)
+    return watchText(this.read(key))===JSON.stringify(s)
   }
   hasLegacy(mode){
     if(mode==='classic')return false;
@@ -275,7 +301,7 @@ export class LogBook {
         for(const layout of layouts(id)){
           const win=storedWin(data,id,layout);
           if(!win?.runId||win.id!==id||win.free||win.mode!=='won')continue;
-          const paid=Game.restore(win,undefined,mode);
+          const paid=restoreWin(win,mode);
           // Never transfer a paid tower layout or seed to another course.
           if(paid&&(paid.s.scoreRevision??1)===revision)
             storeRun(chart,'wins',id,layout,paid.s,lastWinAt(data,id,layout));
@@ -285,7 +311,8 @@ export class LogBook {
           if(!this.readFailure){this.observed.set(key,JSON.stringify(raw));this.conflicts.delete(key)}
           if(!raw)continue;
           if(incompatible(raw,id,revision,layout)){chart.bad.add(key);continue}
-          const g=(raw.schema===schema||raw.schema===slotVersion(id)||raw.schema===5&&keelSave(raw.state))&&Game.restore(raw.state,undefined,mode);
+          const g=(raw.schema===schema||raw.schema===slotVersion(id)||raw.schema===5&&keelSave(raw.state)||
+            raw.schema===rosterVersion&&rosterWatch(raw.state))&&restoreAim(raw.state,raw.aimV1,mode);
           if(!g||g.s.id!==id||g.s.free!==free)continue;
           const won=runner(chart,'wins',id,layout);
           if(!free&&(won?.runId===g.s.runId||
@@ -408,15 +435,17 @@ export class LogBook {
       const at=Date.now(),payout={id:win.id,runId:win.runId,...win.receipt};
       if(win.fixture)payout.fixture=win.fixture;
       const variant=trackFor(win.id,layout);
+      const paid=copy(win); // Settled wins are immutable; older explicit replays get a new run ID.
+      if(extraAim(paid))paid.aimV1=paid.runId;else delete paid.aimV1;
       if(variant){
         const winsKey=variant+'Wins',timesKey=variant+'WinAt';
-        chart[winsKey]={...prior[winsKey],[win.id]:copy(win)};
+        chart[winsKey]={...prior[winsKey],[win.id]:paid};
         chart[timesKey]={...prior[timesKey],[win.id]:at};
         chart[variant+'Receipt']=payout;
         chart[variant+'ReceiptAt']=at;
         chart[variant+'BaseRun']=prior.receipt?.runId??null
       }else{
-        target.wins={...target.wins,[win.id]:copy(win)};
+        target.wins={...target.wins,[win.id]:paid};
         chart.receipt=payout;
         chart.receiptClock={runId:win.runId,at};
         if(hasLayout(win.id))chart.oldWinAt={...prior.oldWinAt,[win.id]:at}
@@ -442,7 +471,7 @@ export class LogBook {
         storeRun(this.chart,'freeRuns',win.id,layout);
         this.pending.delete(runKey(win.id,selected,true,revision,layout));
       }
-      storeRun(this.chart,'wins',win.id,layout,storedWin(chart,win.id,layout),
+      storeRun(this.chart,'wins',win.id,layout,restoreWin(storedWin(chart,win.id,layout),selected)?.s??win,
         lastWinAt(chart,win.id,layout))
     }
     return true;
@@ -478,7 +507,8 @@ export class LogBook {
   slot(s){
     const version=hasLayout(s.id)&&!s.layout?schema:slotVersion(s.id);
     const layout=hasLayout(s.id)?s.layout??null:null;
-    const value={schema:keelSave(s)?5:version,state:s};
+    const value={schema:rosterWatch(s)?rosterVersion:keelSave(s)?5:version,state:s};
+    if(extraAim(s))value.aimV1=s.runId;
     if(hasLayout(s.id)){
       const current=this.chart.order[s.free?'freeRuns':'runs'];
       value.savedAt=Math.max(Date.now(),...layouts(s.id).map(v=>(current.get(stateKey(s.id,v))??0)+1));
@@ -525,7 +555,8 @@ export class LogBook {
     const kind=s.free?'freeRuns':'runs';
     // Just opening an unchanged watch is not a newer save. Leave its
     // original checkpoint byte-for-byte intact, including pre-cove slots.
-    if(hasLayout(s.id)&&!replace&&existing&&JSON.stringify(existing)===JSON.stringify(s)){
+    if(hasLayout(s.id)&&!replace&&existing&&(!rosterWatch(s)||slot.schema===rosterVersion)&&
+      watchText(slot)===JSON.stringify(s)){
       storeRun(this.chart,kind,s.id,layout,s,slot.savedAt);
       this.pending.delete(key);return true
     }
@@ -572,7 +603,7 @@ export class LogBook {
     if(this.readFailure)return false;
     const paid=storedWin(old,s.id,layout);
     if(paid?.runId===s.runId){
-      storeRun(this.chart,'wins',s.id,layout,Game.restore(paid,undefined,this.difficulty)?.s||s,
+      storeRun(this.chart,'wins',s.id,layout,restoreWin(paid,this.difficulty)?.s||s,
         lastWinAt(old,s.id,layout));
       this.stars[s.id]=Math.max(this.stars[s.id],credit(old,s.id));
       this.chart.receipt=receipt(latestReceipt(old),this.difficulty,this.revision);

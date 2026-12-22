@@ -235,7 +235,7 @@ async function run(size,extended){
   await t.act('dismiss');await t.ready();
   const beforeReset=await state();
   await t.act('settings');await t.act('resetProgress');
-  assert.match(await t.panel('resetProgress').innerText(),/saved Master’s Watch setups/);
+  assert.match(await t.panel('resetProgress').innerText(),/saved Master['’]s Watch setups/);
   await t.act('cancelProgressReset');assert.deepEqual(await state(),beforeReset);
   await t.act('resetProgress');
   if(draft){

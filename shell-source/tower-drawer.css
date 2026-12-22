@@ -365,11 +365,46 @@
 
 #towerWorkshop .pressureHint,#towerWorkshop .pressureQuote b{color:#ffdb91}
 .contrast #towerWorkshop :is(.pressureHint,.pressureQuote b){color:#fff5ce}
-#towerWorkshop .pressureQuote{display:grid;gap:2px;font-size:13px;line-height:1.2}
+#towerWorkshop .pressureQuote{display:grid;gap:2px;min-width:0;font-size:13px;line-height:1.2;overflow-wrap:anywhere}
 #towerWorkshop .pressureActions{display:flex;justify-content:space-between;gap:5px}
 #towerWorkshop .pressureActions>button{min-width:44px;min-height:44px}
 @media(orientation:portrait){
  #battle:has(#stage.portraitBoard) #towerWorkshop:has(.pressureQuote){
   max-height:max(119px,var(--workshop-room,136px))
  }
+}
+
+/* A placed tower has a persistent targeting row. The buy preview and
+   the board's fixed footprint are independent of this workshop. */
+#towerWorkshop .targetTitle{gap:4px}
+#towerWorkshop .targetTitle .towerName{flex:1 1 auto;white-space:normal}
+#towerWorkshop .targetTitle .stats{flex:0 1 auto;max-width:44%;text-align:right}
+#towerWorkshop .targeting{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;
+ width:100%;min-height:44px;min-width:0;padding:3px 6px;text-align:left;justify-content:stretch;
+ border:1px solid #7cbfb5;border-radius:8px;background:#17463f;color:#fff5d7;box-shadow:none
+}
+.contrast #towerWorkshop .targeting{border-color:#d2ece7;background:#092b32}
+#towerWorkshop .targetCopy{display:grid;gap:1px;line-height:1.12;min-width:0;white-space:normal}
+#towerWorkshop .targetCopy small{font-size:9.5px;letter-spacing:.035em;text-transform:uppercase;color:#acf0d3}
+#towerWorkshop .targetCopy b{font-size:13px;color:#fff5d7}
+#towerWorkshop #targetNote{font-size:10px;font-weight:400;color:#d5eee5}
+#towerWorkshop .targetAction{font-size:11px;font-weight:700;white-space:nowrap}
+#towerWorkshop .targetRam>span:last-child{display:flex;align-items:center;gap:3px}
+#towerWorkshop .targetRam button,#towerWorkshop .targetTrades .orders button{
+ min-height:44px;min-width:44px;font-size:11px;line-height:1.12;padding:2px 4px
+}
+#towerWorkshop .targetRam .icon{display:none}
+#towerWorkshop .targetTrades{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;min-width:0}
+#towerWorkshop .targetTrades .orders{gap:3px;margin:0}
+#towerWorkshop .targetTrades .orders .icon{display:none}
+#towerWorkshop .targetTrades .orders .coins .icon{display:inline}
+@media(orientation:portrait){
+ #stage.portraitBoard~#dock #towerWorkshop:has(.targeting){grid-template-rows:auto auto minmax(0,1fr)}
+ #stage.portraitBoard~#dock #towerWorkshop .targetTrades{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+ #stage.portraitBoard~#dock #towerWorkshop .targetTrades .branch{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #towerWorkshop .targetTrades:has(.branch){grid-template-columns:minmax(0,1fr)}
+ #towerWorkshop .targetTrades:has(.branch) .orders{justify-content:flex-end}
 }

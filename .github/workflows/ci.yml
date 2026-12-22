@@ -238,6 +238,124 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
 
+  repair-interactions:
+    name: Practice, roster and targeting (${{ matrix.browser }})
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the exact browser
+        id: repair_browser
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Verify the exact published predecessor and candidate workers
+        id: repair_origins
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/kelp-3390-interaction-baseline"
+          mkdir -p "$prior"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs package.json | tar -x -C "$prior"
+          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$prior/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_TARGETING_OLD_DOCS=$prior/docs" "KELP_ROSTER_OLD_DOCS=$prior/docs" >> "$GITHUB_ENV"
+          worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
+          signature=$(sha256sum docs/sw.js)
+          printf '%s\n' "KELP_TARGETING_RELEASE=$worker" "KELP_ROSTER_CANDIDATE_SHA256=${signature%% *}" >> "$GITHUB_ENV"
+      - name: Record actual mobile targeting controls in use
+        id: record_targeting
+        if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/placed-targeting-browser.mjs chromium record
+      - name: Encode the native targeting chapters for phone playback
+        if: ${{ !cancelled() && steps.record_targeting.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          command -v ffmpeg
+          command -v ffprobe
+          shopt -s nullglob
+          input="test-results/targeting/$KELP_TARGETING_RELEASE/chromium"
+          output="test-results/targeting-phone-preview"
+          clips=("$input"/*.webm)
+          stills=("$input"/*.png)
+          test "${#clips[@]}" -eq 5
+          test "${#stills[@]}" -ge 5
+          mkdir -p "$output"
+          cp -- "$input/clips.json" "${stills[@]}" "$output/"
+          for clip in "${clips[@]}"; do
+            file=$(basename "$clip" .webm)
+            ffmpeg -nostdin -hide_banner -loglevel error -i "$clip" -map 0:v:0 -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart "$output/$file.mp4"
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height:format=duration -of json "$output/$file.mp4" > "$output/$file-video.json"
+          done
+      - name: Retain phone-ready actual targeting clips and frames
+        if: ${{ always() && !cancelled() && matrix.browser == 'chromium' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-targeting-phone-preview
+          path: test-results/targeting-phone-preview/
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Retain native targeting chapter sources and exact actions
+        if: ${{ always() && !cancelled() && matrix.browser == 'chromium' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-targeting-native-frames
+          path: |
+            test-results/targeting/*/chromium/clips.json
+            test-results/targeting/*/chromium/*.webm
+            test-results/targeting/*/chromium/*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Practice with all 16 towers and free refits without ranked writes
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/practice-sandbox-browser.mjs "${{ matrix.browser }}"
+      - name: Carry cumulative campaign unlocks into earned Freeplay
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_ROSTER_OUT: test-results/campaign-roster-${{ matrix.browser }}
+        run: node tests/campaign-roster-browser.mjs
+      - name: Test every placed targeting control, keyboard and live offline autoplay
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Prove both save formats against the pinned older model
+        if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node --test tests/campaign-roster-custody.test.mjs tests/targeting-custody.test.mjs
+      - name: Exercise cumulative roster protection through the actual predecessor
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+        run: node tests/campaign-roster-rollback-browser.mjs "${{ matrix.browser }}"
+      - name: Exercise targeting storage through the actual predecessor worker
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/targeting-rollback-browser.mjs "${{ matrix.browser }}"
+      - name: Retain focused native interaction reports and screenshots
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-focused-interactions-${{ matrix.browser }}
+          path: |
+            test-results/practice-sandbox-${{ matrix.browser }}/
+            test-results/campaign-roster-${{ matrix.browser }}/witness.json
+            test-results/campaign-roster-${{ matrix.browser }}/*-keel-w12-visible.png
+            test-results/campaign-roster-${{ matrix.browser }}/*-earned-freeplay.png
+            test-results/targeting/*/${{ matrix.browser }}/checks.json
+            test-results/*targeting-failure*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+
   release-hygiene:
     name: Release hygiene
     runs-on: ubuntu-24.04
@@ -262,7 +380,7 @@ jobs:
   # Keep the previous stable check name. No lane can be ignored merely
   # because the expensive suites now run concurrently.
   verify:
-    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses, coast-visibility]
+    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses, coast-visibility, repair-interactions]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -274,7 +392,8 @@ jobs:
           CAMPAIGN: ${{ needs.campaign-ui.result }}
           PORTRAIT: ${{ needs.portrait-courses.result }}
           VISIBILITY: ${{ needs.coast-visibility.result }}
+          INTERACTIONS: ${{ needs.repair-interactions.result }}
         run: |
-          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT" "$VISIBILITY"; do
+          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT" "$VISIBILITY" "$INTERACTIONS"; do
             test "$result" = success || exit 1
           done

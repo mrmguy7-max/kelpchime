@@ -82,5 +82,5 @@ test('practice identifies the standard roster without implying Keel can be built
   const game=makePracticeGame(presets[0]);
   assert.equal(game.level.open.length,15);
   assert.ok(!game.level.open.includes('keel'));
-  assert.match(practiceMenu(),/15 standard towers/);
+  assert.match(practiceMenu(),/Guided Lace Reef drills[\s\S]*standard towers and set budgets/);
 });

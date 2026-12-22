@@ -14,7 +14,7 @@ import {trophyTrial} from '../docs/trophy-challenge.private.js';
 
 const direct=[...partners,'kelp','kiln'];
 const modes=['classic','surge','tempest'];
-const witnesses=[[19,10,'kelp','II'],[3,1,'kelp','III'],[8,3,'kelp','II'],[8,3,'kiln','II'],[22,2,'kelp','II'],[17,5,'kelp','II'],[17,5,'kiln','II']];
+const witnesses=[[19,10,'kelp','II'],[3,1,'kelp','III'],[8,3,'kelp','II'],[8,3,'kiln','II'],[22,2,'kelp','II'],[22,2,'kiln','II'],[17,5,'kelp','II'],[17,5,'kiln','II']];
 const releaseGame=(id,mode='classic',free=false,seed=1)=>new Game(id,undefined,mode,{revision:normalScore(mode),free,seed});
 function geometricRoutes(level,i){
  const p=level.pads[i];
@@ -68,7 +68,7 @@ test('all 24 ranked and Freeplay sites/grades use actual geometry and scheduled 
   assert.deepEqual(lists(misses),expected,mode+' '+free+' '+seed)
  }
 });
-test('seven genuine zero-at-I sites still offer the normal purchase and earned upgrade',()=>{
+test('eight genuine zero-at-I choices still offer the normal purchase and earned upgrade',()=>{
  for(const [id,i,type,first] of witnesses){
   const g=releaseGame(id),sel={index:i,type},snapshot=JSON.stringify(g.s);
   const old=controls(g,sel,{});
@@ -110,7 +110,7 @@ test('actual side workouts, rescue, bonus and Mastery use their own scheduled ga
   assertDirect(g,[wave]);assertDirected(g,[wave]);assert(!g.open.includes('keel'))
  }
 });
-test('Keel coverage is pre-buy and remains a non-interactive workshop footer mirroring actual outlets',()=>{
+test('Keel coverage is pre-buy and remains a non-interactive fixed targeting row mirroring actual outlets',()=>{
  const g=releaseGame(levels.find(l=>l.name==='Stormwall').id),i=4;
  g.s.wave=g.level.waves.length-1;
  g.s.money=1000;
@@ -122,10 +122,10 @@ test('Keel coverage is pre-buy and remains a non-interactive workshop footer mir
   if(grade)assert(g.upgrade(i,0));
   const groups=keelOutlets(g,i,g.s.towers[i]).map(q=>q.lanes.map(k=>'ABC'[k]).join('+'));
   const panel=controls(g,{index:i},{}).panel;
-  const footer=panel.split('<div class="orders tools">')[1];assert(footer);
-  assert.match(footer,/class="passive keelDuty"><b>1 outlet<\/b>/);
-  assert.ok(footer.includes('Gates '+groups.join(' / ')));
-  assert.doesNotMatch(footer,/data-do="(?:aim|turn|point)"/);
+  const [fixed,trades]=panel.split('<div class="workshopBody targetTrades">');assert(trades);
+  assert.match(fixed,/class="targeting targetRead keelDuty"[\s\S]+data-target-value>1 outlet<\/b>/);
+  assert.ok(fixed.includes('Gates '+groups.join(' / ')));assert.doesNotMatch(trades,/keelDuty/);
+  assert.doesNotMatch(panel,/data-do="(?:aim|turn|point)"/);
   if(grade===4)assert.deepEqual(groups,['B+A+C']);
  }
 });

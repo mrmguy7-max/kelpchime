@@ -7,7 +7,7 @@ import {gear,beasts} from '../docs/catalog.js';
 import {forecastView,guideView} from '../docs/panels.js';
 import {waveForecast,hud} from '../docs/controls.js';
 const modes=['classic','surge','tempest'];
-const session=(id,mode='classic',free=false)=>new Game(id,undefined,mode,{revision:normalScore(mode),free,seed:7});
+const session=(id,mode='classic',free=false,localRoster=false)=>new Game(id,undefined,mode,{revision:normalScore(mode),free,seed:7,localRoster});
 const visible=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 const tactics=html=>[
  ...html.matchAll(/<article class="entry">([\s\S]*?)<\/article>/g),
@@ -18,18 +18,18 @@ const tactics=html=>[
 const rx=name=>new RegExp('\\b'+name+'s?\\b','i');
 const cards=html=>[...html.matchAll(/<article class="entry">[\s\S]*?<h3>([^<]*)<\/h3>[\s\S]*?<p>([^<]*)<\/p>/g)].map(x=>x.slice(1));
 const originalKeys=['b','f','s','c','r','o','unmooredB'];
-const localRoster=g=>new Set(g.open);
+const availableTypes=g=>new Set(g.open);
 const adviceByName=Object.fromEntries(Object.entries(beasts).map(([k,b])=>[b.name,k]));
-test('no unavailable named tower remains in tactical notes, cues or next-wave Scouts on 2,232 current ranked forecasts',()=>{
+function audit(localRoster){
  let counted=0,removed=0,retained=0;const perTier={};
  for(const mode of modes){
   perTier[mode]=0;
   for(const l of levels){
    if(l.fixture)continue;
-   const game=session(l.id,mode);
+   const game=session(l.id,mode,false,localRoster);
    for(const [wave,w] of game.level.waves.entries()){
     game.s.wave=wave;
-    const before=JSON.stringify(game.s),available=localRoster(game);
+    const before=JSON.stringify(game.s),available=availableTypes(game);
     const html=forecastView(game),texts=tactics(html),view=cards(html);
     assert.ok(texts.length&&view.length,l.name+' forecast empty');
     assert.equal(view.length,new Set(w.queue.map(q=>q.kind)).size);
@@ -49,19 +49,28 @@ test('no unavailable named tower remains in tactical notes, cues or next-wave Sc
    }
   }
  }
- assert.equal(counted,2232);assert(removed>=800);assert(retained>removed);
- console.log('A8 forecast roster audit',JSON.stringify({counted,perTier,removed,retained}));
+ assert.equal(counted,2232);assert(retained>removed);
+ return {counted,perTier,removed,retained}
+}
+test('ranked and local-roster forecasts both name only tools actually available over 2,232 waves',()=>{
+ const reviewedLocal=audit(true),ranked=audit(false);
+ assert.equal(reviewedLocal.removed,840,'retain the original restricted-roster negative-control coverage');
+ assert(ranked.removed<reviewedLocal.removed&&ranked.retained>reviewedLocal.retained);
+ console.log('ranked and reviewed local advice',JSON.stringify({ranked,reviewedLocal}))
 });
-test('Sunken Kiln first wave is truthful; purposeful Kelp tips and noncombat Guide information survive',()=>{
+test('Sunken Kiln now offers Kelp in ranked play, but not in its explicitly local-roster side watch',()=>{
  const g=session(12),f=forecastView(g),a=cards(f);
  assert.equal(g.s.money,318);
- assert.equal(a.find(x=>x[0]==='Flick')[1],'Sprints through short lanes. Cover the longest stretch you can before the Bell.');
- assert.match(a.find(x=>x[0]==='Sprat')[1],/Mortar blast/);
- assert(!g.build(0,'kelp'));assert(g.build(0,'dart'));
+ assert.equal(a.find(x=>x[0]==='Flick')[1],beasts.f.info);
+ assert.equal(a.find(x=>x[0]==='Sprat')[1],beasts.s.info);
+ assert(g.build(0,'kelp'));
+ const local=session(12,'classic',false,true),localText=cards(forecastView(local));
+ assert.equal(localText.find(x=>x[0]==='Flick')[1],'Sprints through short lanes. Cover the longest stretch you can before the Bell.');
+ assert(!local.build(0,'kelp'));assert(local.build(0,'dart'));
  assert.match(beasts.f.info,/Try a Kelp/);
  const thaw=session(1);
  assert.match(cards(forecastView(thaw)).find(x=>x[0]==='Flick')[1],/Try a Kelp/);
- assert.doesNotMatch(f,/Kelp tower|Kelp clear/);
+ assert.match(f,/Kelp tower/);
 });
 test('A4 copy mentions the tactical pressure without stale timer/unlock language and gold effects name reload time',()=>{
  const echo=session(15);echo.s.wave=2;const f=forecastView(echo);

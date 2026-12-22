@@ -144,6 +144,13 @@ export const levels=catalogue.map((def,id)=>{
 // archive of coordinates. New watches use the cove; restored watches ask for
 // their own layout. Score length, economy, music and star identity do not move.
 const stock=levels.slice(),oldTwin=stock[twinId];
+// Portable tower access comes from the first authored offer in chart order.
+// Keep original local lists for archive scores and deliberate side watches.
+const coastRoster=[],introduced=new Set();
+for(const id of journey){
+ for(const type of stock[id].open)introduced.add(type);
+ coastRoster[id]=Object.freeze([...introduced])
+}
 for(const l of stock)if(l.id!==twinId)levels[l.id]=reshape(l);
 levels[twinId]={...oldTwin,layout:twinCove,height:coveHeight,
   scene:{...oldTwin.scene,painting:covePainting},pads:points(covePads),routes:coveRoutes.map(channel),
@@ -171,7 +178,7 @@ export function freeWaves(id,seed=1,l=stock[id]) {
 }
 
 const longCourses=new Map();
-export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?.layout){
+export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?.layout,localRoster=false){
  const newest=levels[id],prior=reviewedMaps[id];
  const base=layout===null?(hasLayout(id)?stock[id]:newest):
    layout===newest?.layout?newest:layout===prior?.layout?prior:null;
@@ -180,9 +187,9 @@ export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?
  // arrival times through real distance, not silently write a new score.
  const score=stock[id];
  if(revision===1)return free?{...base,waves:freeWaves(id,seed,score),lights:base.lights?.slice(0,6)}:base;
- const key=revision+':'+mode+':'+id+':'+(base.layout??1);
+ const coast=revision===COAST_SCORE,cumulative=coast&&!localRoster&&!base.fixture;
+ const key=revision+':'+mode+':'+id+':'+(base.layout??1)+(coast&&localRoster?':local':'');
  if(!free&&longCourses.has(key))return longCourses.get(key);
- const coast=revision===COAST_SCORE;
  if(coast&&base!==newest)return null;
  const waves=coast?coastWaves(base,score,mode,free,seed,movement):longerScore(score,mode,seed,s=>freeWaves(id,s,score),free);
  if(!waves)return null;
@@ -200,7 +207,7 @@ export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?
    17:mode==='classic'?{intro:'Three currents converge at the last bell. Hold the shared lower bend.',tip:'Cover the lower turns and leave room for splash beyond the first hit.',shortTip:'Watch all three gates.'}:null,
    18:{tip:'The upper steps reward interception. The lower turns reward overlapping fire.'}
  }[id]:null;
- const course={...base,...counterpoint,...fresh,waves,lights:base.lights&&waves.map((_,i)=>base.lights[i%base.lights.length])};
+ const course={...base,...counterpoint,...fresh,open:cumulative?coastRoster[id]:base.open,waves,lights:base.lights&&waves.map((_,i)=>base.lights[i%base.lights.length])};
  if(!free)longCourses.set(key,course);
  return course
 }

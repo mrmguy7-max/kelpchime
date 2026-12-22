@@ -59,9 +59,8 @@ async function inspectBoard(p,spec){
   };
  },{tick:spec.tick,site})
 }
-async function bearing(t,angle){
+async function bearing(t,angle,source){
  await t.site(site+1);
- const attr=angle===null?/auto-aim/i:new RegExp('^'+angle+'\\D');
  if(angle!==null){
   await t.act('point');const dial=t.p.locator('#azimuth');
   await dial.focus();let n=Number(await dial.inputValue());
@@ -69,13 +68,31 @@ async function bearing(t,angle){
   if(Math.min(home,end)<Math.abs(angle-n)){
    await dial.press(home<=end?'Home':'End');n=Number(await dial.inputValue())
   }
+  if(n===angle){
+   // A tracking dial can already show the wanted bearing. A real move
+   // and return, not just Done, is required to select Fixed mode.
+   await dial.press(n===360?'ArrowLeft':'ArrowRight');
+   n=Number(await dial.inputValue());assert.notEqual(n,angle)
+  }
   const key=angle<n?'ArrowLeft':'ArrowRight';
-  // Browser key events drive the range; no input value or game setter.
   for(let i=0;i<Math.abs(angle-n);i++)await t.p.keyboard.press(key);
   assert.equal(Number(await dial.inputValue()),angle);
   await t.act('aimDone')
  }
- assert.match(await t.button('point').getAttribute('aria-label'),attr);
+ const placed=(await t.state(16,'classic',false,3)).towers[site];
+ if(angle===null){
+  assert.equal(placed.tracking,placed.link);
+  assert(placed.tracking!=null&&placed.azimuth===undefined);
+ }else{
+  assert.equal(placed.azimuth,angle);assert.equal(placed.tracking,undefined);
+ }
+ if(source==='before'){
+  const attr=angle===null?/auto-aim/i:new RegExp('^'+angle+'\\D');
+  assert.match(await t.button('point').getAttribute('aria-label'),attr);
+ }else{
+  assert.equal(await t.p.locator('#towerWorkshop [data-target-value]').innerText(),
+   angle===null?'Auto · Intercept':'Fixed · '+angle+'°');
+ }
 }
 async function run(browser,engine,source,spec) {
  const label=engine+'-'+source.name+'-'+spec.name,{size,reduced,contrast}=spec;
@@ -99,7 +116,7 @@ async function run(browser,engine,source,spec) {
   await t.p.locator('#seabed').waitFor({state:'hidden'});
   assert.match(await t.p.locator('#hud h2').innerText(),/Stormwall/);
   assert.match(await t.button('start').innerText(),/wave 30/i);
-  await bearing(t,spec.angle);
+  await bearing(t,spec.angle,source.name);
   await t.p.screenshot({path:join(output,label+'-heading.png')});
   // Deselect any tower inspector before the native launch button.
   await t.site(site+1);
