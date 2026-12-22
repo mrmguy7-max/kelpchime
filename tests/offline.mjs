@@ -145,7 +145,7 @@ async function prompts(url) {
     }});
     await t.offlineReady();
     const p=t.p;
-    await t.act('install');
+    await t.act('settings');await t.act('install');
     const heading=async()=>t.panel('install').innerText();
     assert.ok((await heading()).indexOf('Android')<(await heading()).indexOf('iPhone'));
     if(!(await status(p)).canPrompt) {
@@ -168,7 +168,7 @@ async function prompts(url) {
     t.noErrors();
     const apple=await browser.newContext({...options(iphone),userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
     const ios=await watchPage(apple,url,'pwa-apple');
-    await ios.offlineReady();await ios.act('install');
+    await ios.offlineReady();await ios.act('settings');await ios.act('install');
     const text=await ios.panel('install').innerText();
     assert.match(text,/Safari.+Share.+Add to Home Screen.+Open as Web App/);
     assert.ok(text.indexOf('iPhone')<text.indexOf('Android'));
@@ -193,7 +193,7 @@ async function delayedInstall() {
   const b=await launch();
   try{
     const t=await open(b,url,'delayed'),p=t.p;
-    await t.act('install');
+    await t.act('settings');await t.act('install');
     await p.waitForFunction(()=>!window.harbor.status().busy,null,{timeout:25000});
     assert.equal((await status(p)).cached,false);
     assert.match(await t.panel('install').locator('.tip[role="status"]').innerText(),/incomplete/);
@@ -220,7 +220,7 @@ async function repair(url) {
     await p.reload();await t.ready();
     await p.waitForFunction(()=>!window.harbor.status().busy);
     assert.equal((await status(p)).cached,false);
-    await t.act('install');
+    await t.act('settings');await t.act('install');
     assert.match(await t.panel('install').innerText(),/incomplete/);
     await t.act('retryCache');await t.offlineReady();
     assert.equal(await t.button('retryCache').count(),0);

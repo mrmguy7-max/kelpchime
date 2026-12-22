@@ -54,7 +54,7 @@ export function situation(g,sel,prefs) {
         back===total?'Sell before launch for a full refund.':'Sell now to recover '+back+' shells.');
     }
   }
-  if(sel.type==='keel'&&g.s.towers.some(t=>t?.type==='keel'))text='Only one Leviathan Keel per watch.';
+  if(sel.type==='keel'&&g.s.towers.some(t=>t?.type==='keel'))text='Only one Leviathan Keel at a time.';
   if(sel.type==='keel'&&s.mode==='sail')text='Build or upgrade the Keel between waves.';
   return `<div class="kicker">${label}</div><p>${text}</p>`;
 }
@@ -80,7 +80,7 @@ export function summary(t,g,i,note=false){
  if(t.type==='keel'){
   if(note)return a.power+' damage · '+a.cap+' per crest';
   const paths=keelOutlets(g,i,t),d=keelDelay(g,t)/HZ,detail=paths.map((q,j)=>(j+1)+' · Gate '+q.lanes.map(letter).join('+')).join(' / ');
-  return `<span class="stats keelStats" id="keelCoverage">${i==null?'One per watch':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small></span>`;
+  return `<span class="stats keelStats" id="keelCoverage">${i==null?'One at a time':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small></span>`;
  }
  let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
  if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
@@ -163,7 +163,7 @@ export function controls(g,sel,prefs,seconds=null) {
   let action;
   if(i!=null) {
     const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
-    if(!can)return {title,action:`${minor('cancel','close','Cancel')}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel per watch':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
+    if(!can)return {title,action:`${minor('cancel','close','Cancel')}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel at a time':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
     action=`${control('cancel','close','Cancel placement','minor closePick')}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;

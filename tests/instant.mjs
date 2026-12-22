@@ -117,7 +117,7 @@ async function run(name){
  try{
    t=await watchPage(c,url,'instant-'+name);await t.offlineReady();await c.setOffline(true);
    await t.pace('instant');await t.p.reload();await t.ready();await t.offlineReady();
-   assert.equal(await t.autoChoice().inputValue(),'instant');await t.act('go');await t.issue(['build',1,'dart']);
+   await t.act('settings');assert.equal(await t.autoChoice().inputValue(),'instant');await t.act('dismiss');await t.act('go');await t.issue(['build',1,'dart']);
    await t.p.waitForTimeout(500);assert.equal((await t.state()).mode,'plan');
    await t.act('pause');assert.equal(await t.autoChoice().inputValue(),'instant');
    await t.act('settings');assert.equal(await t.autoChoice().inputValue(),'instant');

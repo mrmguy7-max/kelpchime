@@ -74,7 +74,9 @@ async function check(size){
   assert.equal(changed.focus,'pauseEdit');assert.equal(changed.checked,'false');
   await snap('changed');await back('changed');
   await open();await back('unchanged');
-  await open();await until('musicVolume');await press('ArrowLeft');await back('range');
+  await open();
+  if(!prior&&await p.locator('.volumes').count()){await until('SUMMARY');await press('Enter');}
+  await until('musicVolume');await press('ArrowLeft');await back('range');
   if(!prior){
    await open();await until('contrast');await press('Space');await view('contrast');await back('contrast');
    await open();await until('muted');await press('Space');await view('sound');await back('sound');

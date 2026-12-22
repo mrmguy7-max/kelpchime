@@ -34,5 +34,6 @@ export const icon=(name,cls='')=>`<svg aria-hidden="true" focusable="false" clas
 export const number=n=>String(n).padStart(2,'0');
 export const ratingStars=n=>`<span class="stars" role="img" aria-label="${n} of 3 stars">${[0,1,2].map(i=>icon('star',i<n?'lit':'')).join('')}</span>`;
 export const coin=n=>`<span class="coins">${icon('shell')}${n}</span>`;
+export const statusAmount=(glyph,value,unit)=>`<span role="img" aria-label="${value} ${unit}">${icon(glyph)}${value}</span>`;
 export const sprite=(key,grade=0)=>`<canvas class="sprite" width="160" height="160" data-sprite="${key}" data-grade="${grade}" aria-hidden="true"></canvas>`;
 export const emblem=()=>`<div class="emblem" aria-hidden="true"><i></i>${icon('bell')}<i></i></div>`;

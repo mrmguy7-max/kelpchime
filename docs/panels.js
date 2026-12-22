@@ -5,7 +5,7 @@ import {newBosses} from './bosses.js';
 import {normalScore} from './scores.js';
 import {following,finaleId} from './navigation.js';
 import {letter,stars} from './game.js';
-import {icon,coin,number,sprite,ratingStars} from './icons.js';
+import {icon,coin,number,sprite,ratingStars,statusAmount} from './icons.js';
 
 export const control=(what,glyph,label,cls='round')=>
   `<button type="button" class="${cls}" data-do="${what}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
@@ -22,7 +22,7 @@ export function toggle(key,label,on,detail) {
 export function autoChoice(prefs,details=false){
   const value=!prefs.autoNext?'off':prefs.autoDelay===0?'instant':'delay';
   const label={off:'Off',delay:'3 sec',instant:'Instant'};
-  const title=details?'<span><strong>Auto-start next wave</strong><small id="paceHelp">Choose a countdown you can cancel or start instantly. Start wave 1 yourself in campaign and Freeplay. Retries and restored waves wait for you.</small></span>':'Auto-start';
+  const title=details?'<span><strong>Auto-start next wave</strong><small id="paceHelp">Choose instant or a cancelable countdown. First waves, retries and resumed games start manually.</small></span>':'Auto-start';
   return `<label class="autoChoice ${details?'toggle':'minor pace'}" data-on="${prefs.autoNext}">${title}
     <b aria-hidden="true">${label[value]}${icon('next')}</b>
     <select data-key="autoNext" aria-label="Auto-start next wave" ${details?'aria-describedby="paceHelp"':''}>
@@ -33,15 +33,19 @@ export const paceControls=prefs=>`<div class="paces">
   <button type="button" class="minor pace" data-do="toggle" data-key="pauseEdit" role="switch" aria-checked="${prefs.pauseEdit}" aria-label="Pause while editing">Pause while editing<b>${prefs.pauseEdit?'On':'Off'}</b></button>
   ${autoChoice(prefs)}</div>`;
 const fullRefunds='All difficulties give 100% back while preparing a retry or planning any wave at Ferry Switch. Partial refunds round down.';
+export function courseName(book) {
+  const key=book.difficulty;
+  return difficulties[key].name+(key==='classic'?'':book.revision===1?' · Original':book.hasLegacy(key)?' · Expanded':'');
+}
 export function difficultyView(book) {
   const older=['surge','tempest'].filter(mode=>book.hasLegacy(mode));
   const selected=key=>book.difficulty===key&&book.revision===normalScore(key);
-  return topOfSheet('Difficulty','Choose your waters')+`<section class="inset stack">
+  return topOfSheet('Difficulty','Current: '+courseName(book))+`<section class="inset stack">
     <p>Classic stays the same. Expanded Surge adds six campaign waves per island; Tempest adds twelve. Each still has six optional Freeplay waves after a win.</p>
     ${Object.entries(difficulties).map(([key,d])=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" aria-pressed="${selected(key)}">
-       <span><b>${d.name}</b><strong>${d.hp}% enemy health</strong><small>Usual refund · ${saleRule(key)}</small></span>
+       <span><b>${d.name}${older.includes(key)?' · Expanded':''}</b><strong>${d.hp}% enemy health</strong><small>Usual refund · ${saleRule(key)}</small></span>
        ${icon(selected(key)?'check':'next')}</button>`).join('')}
-    ${older.length?`<details class="legacyScores"><summary>Original campaign saves</summary><p>Your earlier watch and Freeplay are saved separately from the longer campaign.</p>${older.map(key=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" data-revision="1" aria-pressed="${book.difficulty===key&&book.revision===1}"><span><b>${difficulties[key].name} · Original</b><small>Continue the shorter campaign</small></span>${icon('next')}</button>`).join('')}</details>`:''}
+    ${older.length?`<details class="legacyScores"${older.includes(book.difficulty)&&book.revision===1?' open':''}><summary>Original campaign saves</summary><p>Your earlier watch and Freeplay are saved separately from the longer campaign.</p>${older.map(key=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" data-revision="1" aria-pressed="${book.difficulty===key&&book.revision===1}"><span><b>${difficulties[key].name} · Original</b><small>Continue the shorter campaign</small></span>${icon('next')}</button>`).join('')}</details>`:''}
     <small class="note">${fullRefunds}</small>
   </section>`;
 }
@@ -59,6 +63,10 @@ function receipt(r,title='Final wave') {
 function levelInput(key,caption,p){
   return `<label class="levelControl"><span>${caption}</span><input type="range" min="0" max="100" step="1" value="${p[key]}" data-volume="${key}" aria-label="${caption}"><output>${p[key]}%</output></label>`;
 }
+export const activitiesView=()=>topOfSheet('Activities','Play outside the campaign')+`<section class="inset stack">
+    ${minor('practice','flag','Practice')}${minor('rescue','bell','Rescue Watch')}
+    <small class="note">Try towers or take on a rescue without changing campaign progress.</small>
+  </section>`;
 export function optionsView(book,g) {
   const p=book.prefs,r=book.chart.receipt;
   const track=(g?.level||levels[book.current]).track;
@@ -69,11 +77,12 @@ export function optionsView(book,g) {
     g&&book.watchPending(g.s.id,g.s.free)?'Recent changes to this game are in this session only. Resume and pause again to retry.':
     book.unsavedWatches?'Some changes are in this session only. Keep this tab open.':
     book.settingsPending||!book.writable?'Settings are in this session only.':'Progress and settings are saved on this device.';
-  return topOfSheet('Settings',book.side?g.side.label:difficulties[book.difficulty].name+' · Captain’s log')+`<section class="inset">
+  return topOfSheet('Settings',book.side?g.side.label:courseName(book))+`<section class="inset">
     ${toggle('muted','Sound',!p.muted,'All game audio')}
     ${toggle('music','Music',p.music,song)}
-    ${levelInput('musicVolume','Music level',p)}${levelInput('sfxVolume','Effects level',p)}
-    ${toggle('pauseEdit','Pause while editing',p.pauseEdit,'Pause waves and countdowns while you build or upgrade. Turn off to keep playing as you edit.')}
+    <details class="volumes"><summary>Volume levels</summary>
+      ${levelInput('musicVolume','Music level',p)}${levelInput('sfxVolume','Effects level',p)}</details>
+    ${toggle('pauseEdit','Pause while editing',p.pauseEdit,'Pause combat and countdowns while building or upgrading.')}
     ${book.side?'':autoChoice(p,true)}
     ${toggle('still','Still scenery',p.still,'Calm the water and keep the attack animations.')}
     ${toggle('reduced','Reduce motion',p.reduced,'Fewer flashes, still water and static menus')}
@@ -87,7 +96,7 @@ export function optionsView(book,g) {
 export function pauseView(game,book) {
   const l=game.level,s=game.s;
   return topOfSheet('Paused',game.rules.name+' · '+number(l.ordinal)+' · '+l.name)+`<section class="inset stack">
-    <div class="statusline"><span>Wave ${s.wave+1} of ${l.waves.length}${s.free?' · Freeplay':''}</span><span>${icon('heart')} ${s.life}</span>${coin(s.money)}</div>
+    <div class="statusline"><span>Wave ${s.wave+1} of ${l.waves.length}${s.free?' · Freeplay':''}</span>${statusAmount('heart',s.life,'hearts')}${statusAmount('shell',s.money,'shells')}</div>
     <button data-do="resume" class="primary">${icon('play')}Resume</button>
     ${paceControls(book.prefs)}
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
@@ -242,7 +251,7 @@ export function report(g,book,acknowledged=false) {
     ${won&&!s.free?ratingStars(stars(s.life,g.maxLife)):fatal?sprite(fatal):''}
     <h2 id="modalHeading">${name}</h2>
     <p>${summary}</p>
-    <div class="statusline"><span>${icon('heart')}${s.life}/${g.maxLife}</span><span>${s.kills} stopped</span><span>${icon('bell')}Ring Bell ×${s.uses}</span></div>
+    <div class="statusline">${statusAmount('heart',s.life+'/'+g.maxLife,'hearts')}<span>${s.kills} stopped</span><span>${icon('bell')}Ring Bell ×${s.uses}</span></div>
     ${won?receipt(s.receipt):''}
     ${more}${extra}
     ${won&&!ok?minor('home','home','Return to menu'):`<div class="twocol">${minor('replay','restart',won?'Replay':'Start over')}${won&&(final||s.free)?minor('home','home','Main menu'):minor('chart','chart','Sea chart')}</div>`}

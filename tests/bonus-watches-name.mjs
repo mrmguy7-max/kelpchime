@@ -27,8 +27,8 @@ try{
   const t=await watchPage(c,url,width+'×'+height),p=t.p;
   await t.offlineReady();await c.setOffline(true);await p.reload();await t.ready();
   const home=p.locator('#home:not([hidden])');
-  assert.equal(await home.getByRole('button',{name:'Practice',exact:true}).count(),1);
-  assert.equal(await home.getByRole('button',{name:'Rescue Watch',exact:true}).count(),1);
+  assert.equal(await home.getByRole('button',{name:'Activities',exact:true}).count(),1);
+  assert.equal(await home.locator('[data-key=autoNext],[data-key=pauseEdit]').count(),0);
   const entry=home.getByRole('button',{name:'Trophies',exact:true});
   const dialog=p.getByRole('dialog',{name:'Trophy Chart'});
   const bonus=dialog.getByRole('region',{name:'Bonus Watches',exact:true});
