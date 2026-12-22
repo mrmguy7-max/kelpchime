@@ -40,7 +40,7 @@ export function courseName(book) {
 export function difficultyView(book) {
   const older=['surge','tempest'].filter(mode=>book.hasLegacy(mode));
   const selected=key=>book.difficulty===key&&book.revision===normalScore(key);
-  return topOfSheet('Difficulty','Choose your waters')+`<section class="inset stack">
+  return topOfSheet('Difficulty','Current: '+courseName(book))+`<section class="inset stack">
     <p>Classic stays the same. Expanded Surge adds six campaign waves per island; Tempest adds twelve. Each still has six optional Freeplay waves after a win.</p>
     ${Object.entries(difficulties).map(([key,d])=>`<button type="button" class="choice" data-do="selectMode" data-key="${key}" aria-pressed="${selected(key)}">
        <span><b>${d.name}${older.includes(key)?' · Expanded':''}</b><strong>${d.hp}% enemy health</strong><small>Usual refund · ${saleRule(key)}</small></span>

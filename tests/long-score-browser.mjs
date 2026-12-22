@@ -57,6 +57,7 @@ try{
   assert.equal(await read(t.p,runKey(id,mode,true)),legacy);
   await t.act('home');await t.act('difficulty');
   assert.equal(await t.p.locator('#sheet [data-do=selectMode][aria-pressed=true]:visible').count(),1);
+  assert.match(await t.panel('difficulty').locator('.sheethead').innerText(),/Current: Surge · Original/i);
   await t.act('selectMode','[data-key="surge"]:not([data-revision])');
   await chart(t);
   assert.match(await t.p.locator('#destination .trip').textContent(),/18 waves/);
