@@ -12,7 +12,9 @@ import {runKey} from '../docs/storage.js';
 const {server,url}=await serve();
 const profiles={compact,android:{width:360,height:740},phone,landscape:{width:568,height:320},desktop,webkit:iphone};
 const arrows=(t,d)=>t.button('browse','[data-id="'+d+'"]');
-const browse=(t,d)=>t.act('browse','[data-id="'+d+'"]');
+// A tall side panel lists the full roster in a grid and has no arrows.
+const inGrid=t=>t.p.locator('.kit.grid').count();
+const browse=async(t,d)=>{if(!await inGrid(t))await t.act('browse','[data-id="'+d+'"]')};
 const card=(t,type)=>t.button('pick','[data-type="'+type+'"]');
 const pressed=t=>t.p.locator('.pick[aria-pressed="true"]').evaluateAll(list=>list.map(e=>e.dataset.type));
 const row=t=>t.p.locator('.towerStrip');
@@ -22,10 +24,11 @@ const visible=t=>row(t).evaluate(strip=>{
  const box=strip.getBoundingClientRect();
  return [...strip.children].filter(e=>{
   const r=e.getBoundingClientRect();
-  return r.left>=box.left-.51&&r.right<=box.right+.51
+  return r.left>=box.left-.51&&r.right<=box.right+.51&&r.top>=box.top-.51&&r.bottom<=box.bottom+.51
  }).map(e=>e.dataset.type)
 });
 async function walk(t,open,d){
+ if(await inGrid(t)){assert.deepEqual(await visible(t),open);return}
  const seen=new Set();
  for(let i=0;i<=open.length;i++){
   const shown=await visible(t);
@@ -63,6 +66,18 @@ async function keyboard(t,open){
  }
  await press('Escape');assert.deepEqual(await pressed(t),[])
 }
+async function grid(t,open){
+ const {p}=t;assert.equal(await inGrid(t),1,'desktop shows the whole roster');
+ const focused=()=>p.evaluate(()=>document.activeElement.dataset.type),press=key=>p.keyboard.press(key);
+ assert.deepEqual(await row(t).locator('.pick b').evaluateAll(list=>list.filter(b=>b.scrollWidth>b.closest('.pick').clientWidth).map(b=>b.textContent)),[],'names fit');
+ const launchY=async()=>(await t.button('start').boundingBox()).y,before=await launchY();
+ await card(t,open[0]).focus();await press('ArrowDown');assert.equal(await focused(),open[4]);
+ await press('ArrowRight');assert.equal(await focused(),open[5]??open[4]);
+ await press('Home');await press('ArrowUp');assert.equal(await focused(),open[0]);
+ await press('End');assert.equal(await focused(),open.at(-1));
+ for(const i of open.keys()){await press('1234567890QWERT'[i]);assert.deepEqual(await pressed(t),[open[i]])}
+ await press('Escape');assert.deepEqual(await pressed(t),[]);assert.equal(await launchY(),before)
+}
 async function roster(t,id){
  const {p}=t,{open}=levels[id];
  await t.unlock(id);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
@@ -81,6 +96,7 @@ async function roster(t,id){
   await walk(t,open,1);await walk(t,open,-1);await browse(t,1);
   if(!t.touch)await keyboard(t,open)
  }else assert.deepEqual(await visible(t),open);
+ if(t.label==='picker-desktop'&&open.length>4)await grid(t,open);
  await t.site(1);
  assert.deepEqual(await pressed(t),[open[0]]);
  assert.match(await t.button('build').innerText(),new RegExp(gear[open[0]].name));

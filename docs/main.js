@@ -16,7 +16,7 @@ import {Sound} from './sound.js';
 import {openBook} from './storage.js';
 import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} from './practice.js';
 import {hud,controls,situation,quickUpdate} from './controls.js';
-import {hotkeys,towerPicker} from './picker.js';
+import {columns,hotkeys,towerPicker} from './picker.js';
 import {keelBuy} from './keel.js';
 import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report} from './panels.js';
 
@@ -228,7 +228,7 @@ function showTrip(id) {
   const badge=l.fixture?'Layout test':!l.scene.painting?'Survey art':sea.name;
   set('destination',`<div class="waypoint">
      ${jump('previous','Previous island',prior,'left')}
-     <div class="trip"><span class="kicker">${badge} · ${l.waves.length} waves</span><h2>${number(l.ordinal)} · ${l.name}</h2></div>
+     <div class="trip"><span class="kicker">${badge} · ${l.waves.length} waves</span><h2>${number(l.ordinal)}\u00a0·\u00a0${l.name}</h2></div>
      ${jump('forward','Next island',next,'next')}
     </div>
     <div class="seaProgress"><span>${sea.name} · ${progress}/${sea.ids.length} clear</span>${ratingStars(book.stars[id])}</div>
@@ -258,8 +258,10 @@ function choose(next={},message='') {
 // Keep the touched strip mounted across bounties and wave transitions.
 function renderCommands(){
   const host=$('commands'),view=controls(game,sel,prefs,nextWave.countdown);
-  if(view.panel){set('commands',view.panel);return}
   const available=game.open;
+  // Keep one height for the shop and the workshop so the buttons stay put.
+  if(available.length>columns)host.dataset.rows=Math.ceil(available.length/columns);else delete host.dataset.rows;
+  if(view.panel){set('commands',view.panel);return}
   if(!picker||picker.count!==available.length){
     picker?.root.remove();picker=towerPicker(available);
     decorate(picker.root)

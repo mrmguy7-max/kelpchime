@@ -14,6 +14,16 @@ const cross=(a,b)=>a.x*b.y-a.y*b.x;
 const along=(p,q,r)=>{const len=Math.max(.01,distance(p,q));return {x:p.x+(q.x-p.x)*r/len,y:p.y+(q.y-p.y)*r/len}};
 const normal=(p,q)=>{let d=diff(p,q),n=Math.hypot(d.x,d.y)||1;return {x:d.x/n,y:d.y/n}};
 export const reach=(level,a)=>a.range*(level.id===8?1.21:1);
+// First rank (0-3) whose ring touches a channel from this site, -1 when none
+// does. Only for towers that act inside their own ring.
+export function firstReach(level,i,{type,grade}){
+  const p=level.pads[i],ranks=grade<2?[[0],[1],[2,3],[4,5]].slice(grade):[[grade],...(grade<4?[[grade+2]]:[])];
+  let near=1/0;
+  for(const r of level.routes)for(const q of r.samples)near=Math.min(near,(q.x-p.x)**2+(q.y-p.y)**2);
+  const n=ranks.findIndex(g=>g.some(k=>near<=reach(level,gear[type].levels[k])**2));
+  return n<0?-1:n+(grade<2?grade:grade<4?2:3);
+}
+export const ownRing=type=>type!=='keel'&&!directed.includes(type)&&!linked.includes(type);
 export const maxShove=kind=>beasts[kind].boss?46:96;
 
 export const loomFollowDistance=(route,d)=>d+28<route.length?d+28:null;

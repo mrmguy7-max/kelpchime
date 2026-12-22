@@ -2,6 +2,9 @@ import {gear} from './catalog.js';
 import {coin,icon,sprite} from './icons.js';
 
 export const hotkeys='1234567890QWERTY';
+// Side by side with a tall board there is room for the whole roster at once.
+export const columns=4;
+const roomy=()=>matchMedia('(min-aspect-ratio:11/10) and (min-width:600px) and (min-height:640px)').matches;
 const brief={buoy:'Buoy',urchin:'Urchin',shoal:'Shoal',loom:'Loom',kiln:'Kiln',ram:'Ram',keel:'Keel'};
 
 // Browsing and focus never select a tower or hold a wave.
@@ -20,9 +23,9 @@ export function towerPicker(open){
   }).join('');
   root.innerHTML=arrow(-1,'previous')+`<div class="towerStrip" role="group" aria-label="Available towers">${choices}</div>`+arrow(1,'next');
   const [back,strip,next]=root.children,cards=[...strip.children];
-  let anchor=0,step,visible,width;
+  let anchor=0,step,visible,width,grid;
   function position(){
-    if(root.clientWidth!==width)return;
+    if(grid||root.clientWidth!==width)return;
     const total=strip.scrollWidth,w=strip.clientWidth;
     if(total<=w)return;
     const x=Math.max(0,Math.min(total-w,strip.scrollLeft)),end=x+w>=total-1;
@@ -35,8 +38,12 @@ export function towerPicker(open){
     root.style.setProperty('--to',(x+w)/total*100+'%')
   }
   function layout(mount=false){
-    if(!root.isConnected||!mount&&width===root.clientWidth)return;
-    width=root.clientWidth;
+    if(!root.isConnected)return;
+    const all=open.length>columns&&roomy();
+    if(!mount&&width===root.clientWidth&&grid===all)return;
+    width=root.clientWidth;grid=all;
+    root.classList.toggle('grid',grid);
+    if(grid){root.classList.remove('narrow','scrollable');return}
     root.classList.toggle('narrow',width<280);
     if(!root.classList.toggle('scrollable',open.length>4&&width<open.length*77-5))return;
     // Allow a sliver of the next card, or fit two whole cards in landscape.
@@ -67,7 +74,7 @@ export function towerPicker(open){
   strip.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     const i=cards.indexOf(e.target);
-    const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:cards.length-1}[e.key];
+    const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:cards.length-1,...grid&&{ArrowUp:i-columns,ArrowDown:i+columns}}[e.key];
     if(index===undefined)return;
     e.preventDefault();
     cards[index]?.focus({preventScroll:true})
