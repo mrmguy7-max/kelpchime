@@ -2,7 +2,7 @@ import {gear,beasts,HZ,linked,directed,partners} from './catalog.js';
 import {newBosses} from './bosses.js';
 import {rank,branchOf,letter,stats,titleOf,invested,priorityOf} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
-import {reach,autoRam} from './tactics.js';
+import {reach,autoRam,ramTrailMask} from './tactics.js';
 import {preview} from './board.js';
 
 import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
@@ -35,6 +35,7 @@ export function placementNotice(g,{i,t,type,aim,legal}) {
  const scheduled=g.wave.lanes;
  if(type==='loom')return aim?.crossings.some(q=>scheduled.includes(q.lane))?'':'No scheduled crossing at this post.';
  if(type==='urchin')return aim&&scheduled.includes(aim.lane)?'':'Trap gate not in this wave forecast.';
+ if(type==='ram')return ramWarning(g,t,i);
  const relay=partners.includes(type);
  if(!relay&&type!=='kelp'&&type!=='kiln')return '';
  const d=routeDistances(g.level,i),limit=a=>reach(g.level,a)**2,r=limit(stats(t));
@@ -177,14 +178,27 @@ function ramDegrees(g,t,i){
  const p=g.bearing(i,t)?.end??g.level.pads[i],ctr=g.level.pads[i];
  return t.azimuth??Math.round((Math.atan2(p.y-ctr.y,p.x-ctr.x)*180/Math.PI+450)%360)%360
 }
+function ramWarning(g,t,i){
+ const mask=ramTrailMask(g,i,t);
+ if(mask===null||g.wave.lanes.some(lane=>mask&(1<<lane)))return '';
+ if(!mask)return 'No trail in this direction.';
+ const gates=g.level.routes.flatMap((_,i)=>mask&(1<<i)?[letter(i)]:[]);
+ return (gates.length===1?'Gate '+gates[0]+' is quiet this wave':'Quiet gates this wave: '+gates.join(' + '))+'.'
+}
+export function ramDialNote(g,t,i){
+ const warning=ramWarning(g,t,i);
+ return {warning:!!warning,text:warning||(!t?.uid?'Preview until Build.':autoRam(g,t)?'Auto until you choose.':'Fixed · applies live.')+' 0° is up.'}
+}
 function placedTarget(g,t,i){
  const type=t.type;
  if(type==='ram'){
   const hint='Tracks swimmers to valid intercepts.';
   if(g.level.reefTrial||!g.bearing(i,t))return targetRow('Aiming mode','Auto · Intercept',hint);
   if(autoRam(g,t))return targetRow('Aiming mode','Auto · Intercept',hint,'point','Set fixed','Targeting, Tide Ram auto intercept. Set fixed direction');
-  return '<div class="targeting targetRam">'+targetCopy('Aiming mode','Fixed · '+ramDegrees(g,t,i)+'°','Holds its direction.')+
-   '<span>'+minor('trackRam','aim','Auto')+'<button class="minor" data-do="point">Adjust direction</button></span></div>'
+  const warning=ramWarning(g,t,i);
+  return '<div class="targeting targetRam">'+targetCopy('Aiming mode','Fixed · '+ramDegrees(g,t,i)+'°',warning?'':'Holds its direction.')+
+   '<span>'+minor('trackRam','aim','Auto')+'<button class="minor" data-do="point">Adjust direction</button></span>'+
+   (warning?'<span id="targetNote" class="ramTrailWarn">'+warning+'</span>':'')+'</div>'
  }
  if(type==='keel'){
   const {count,gates}=outletStatus(g,i,t);
@@ -220,9 +234,9 @@ function placedTarget(g,t,i){
  return targetRow('Automatic',aim,aimNotes[aim],'aim','Next','Targeting, '+aim+'. Next priority')
 }
 function compassView(g,t,i){
- const d=ramDegrees(g,t,i),built=!!t.uid,automatic=autoRam(g,t);
+ const d=ramDegrees(g,t,i),note=ramDialNote(g,t,i);
  return `<div class="inspectRow"><b>Tide Ram · Direction</b><output for="azimuth" id="degrees">${d}°</output></div>
- <label class="dial"><span id="ramAimHint">${built?(automatic?'Auto until you choose.':'Fixed · applies live.'):'Preview until Build.'} 0° is up.</span><input type="range" min="0" max="360" step="1" value="${d}" id="azimuth" aria-label="Tap or drag to aim. 0° points up. Direction in degrees"></label>
+ <label class="dial"><span id="ramAimHint"${note.warning?' class="ramTrailWarn"':''} aria-live="polite">${note.text}</span><input type="range" min="0" max="360" step="1" value="${d}" id="azimuth" aria-label="Tap or drag to aim. 0° points up. Direction in degrees" aria-describedby="ramAimHint"></label>
  <div class="orders">${minor('trackRam','aim','Auto')}${minor('turn','aim','Gate')}<button class="primary" data-do="aimDone">Done</button></div>`
 }
 function pressureStory(q,name='Keel'){

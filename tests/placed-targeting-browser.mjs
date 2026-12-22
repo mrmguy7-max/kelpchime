@@ -9,6 +9,7 @@ import {serve} from '../tools/serve.mjs';
 import {gear,linked,partners} from '../docs/catalog.js';
 import {rank,priorityOf,titleOf,aimCycle} from '../docs/game.js';
 import {autoRam} from '../docs/tactics.js';
+import {ramDialNote} from '../docs/controls.js';
 import {KEY,runKey} from '../docs/storage.js';
 import {launch,options,watchPage,compact,phone,desktop} from './ui.mjs';
 import {hit} from './controls.mjs';
@@ -140,7 +141,8 @@ async function ram(t,g,i,sample,live=false){
  if(t.touch)await t.p.touchscreen.tap(x+width*wanted,y+height/2);
  else{await range.focus();await t.p.keyboard.press(old>185?'Home':'End');await t.p.keyboard.press(old>185?'ArrowRight':'ArrowLeft')}
  const actual=(await gameState(t,g.s)).towers[i],d=Number(await range.inputValue())%360;
- assert.equal(actual.azimuth,d);assert.notEqual(d,old);assert.match(await t.p.locator('#ramAimHint').textContent(),/Fixed.*applies live/);
+ assert.equal(actual.azimuth,d);assert.notEqual(d,old);assert(!autoRam(g,actual),'the paid tower is Fixed after actual input');
+ assert.equal(await t.p.locator('#ramAimHint').textContent(),ramDialNote(g,actual,i).text);
  await show(t,sample,'direction-dial');
  await action(t,'aimDone');await show(t,sample,'fixed',/Fixed.*\d/);
  assert.equal((await gameState(t,g.s)).towers[i].azimuth,d);
@@ -152,17 +154,21 @@ async function ram(t,g,i,sample,live=false){
   assert.doesNotMatch(await t.p.locator('#hud .kicker').innerText(),/on hold/i);
  }
 }
-async function priority(t,g,i,sample,all){
- assert.equal(await value(t),'First');
- await show(t,sample,'first',/^First$/);
- for(const name of all?[...aimCycle.slice(1),aimCycle[0]]:[aimCycle[1]]){
+async function priority(t,g,i,sample){
+ const tower=g.s.towers[i],initial=['lens','ember','well'].includes(tower.type)?'Strong':'First';
+ assert.equal(priorityOf(tower),initial,`${tower.type} paid placement initial priority`);
+ assert.equal(await value(t),initial,`${tower.type} initial rendered priority`);
+ await show(t,sample,initial.toLowerCase(),new RegExp('^'+initial+'$'));
+ const start=aimCycle.indexOf(initial);
+ assert.ok(start>=0);
+ for(const name of [...aimCycle.slice(start+1),...aimCycle.slice(0,start+1)]){
   await action(t,'aim');assert.equal(await value(t),name);
   const saved=(await gameState(t,g.s)).towers[i];assert.equal(priorityOf(saved),name);
   if(name==='Hunt')assert.match(await workshop(t).locator('#targetNote').textContent(),/Menders first.*then First/);
   if(['Last','Weak'].includes(name)){
    assert.equal(saved.aim,'First');assert.equal(JSON.parse(await raw(t,keyOf(g.s))).aimV1,g.s.runId);
   }
-  await show(t,sample,name==='First'?'wrapped-first':name.toLowerCase(),new RegExp('^'+name+'$'));
+  await show(t,sample,(name===initial?'wrapped-':'')+name.toLowerCase(),new RegExp('^'+name+'$'));
  }
 }
 async function review(t,type,sample){
@@ -172,7 +178,7 @@ async function review(t,type,sample){
  sample.map={id:g.s.id,name:g.level.name,pad:i+1,mode:g.s.difficulty,wave:g.s.wave+1};
  sample.start=Date.now();await openPlaced(t,g,i);sample.actions.push({step:'tap-built-site',ms:Date.now()-sample.start});
  assert.equal(await raw(t,keyOf(g.s)),world,'viewing a tower never writes its setup');
- if(partners.includes(type)){assert.equal(await row(t).locator('button').count(),0);await priority(t,g,i,sample,record||type==='dart')}
+ if(partners.includes(type)){assert.equal(await row(t).locator('button').count(),0);await priority(t,g,i,sample)}
  else if(linked.includes(type)||type==='loom'||type==='urchin')await cycle(t,g,i,sample);
  else if(type==='ram')await ram(t,g,i,sample);
  else{

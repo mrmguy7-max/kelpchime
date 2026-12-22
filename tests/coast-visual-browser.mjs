@@ -28,6 +28,7 @@ const maps=wanted?all.filter(l=>wanted.includes(l.ordinal)):all;
 const sizes={'320':[320,568],'360':[360,840],'390':[390,844],'412':[412,915],'568':[568,320],'1366':[1366,768]};
 const profiles=(process.env.KELP_VISUAL_SIZES||(mode==='atlas'?'320,390,412':'320,390')).split(',');
 const [a,b]=await Promise.all([serve(0,pinned),serve(0)]),browser=await launch(engine),rows=[],failures=[];
+const rawProfiles=new Set();
 const resultsBasename=label=>join(evidence,label+'.png');
 const shot=(p,label)=>p.screenshot({path:resultsBasename(label),animations:'disabled'});
 async function hook(p){
@@ -76,6 +77,7 @@ async function snap(t,pixels=true){
     .map(v=>v.toString(16).padStart(2,'0')).join('');
   const art=c.getImageData(0,0,canvas.width,h).data;
   base.artHash=await hash(art);
+  base.artBounds=[0,0,canvas.width,h];
   // All 24 atlas scenes use the direct authored painting draw. Refuse to
   // silently use a different source transform if future maps need one.
   if(!l.portrait||l.transform||!q.bg)throw Error('No exact bare-paint reference for '+l.name);
@@ -125,6 +127,17 @@ async function snap(t,pixels=true){
   return base;
  },pixels);
 }
+async function baseEvidence(t,label,previous=false){
+ const pair=await t.p.evaluate(()=>{
+  const q=globalThis.coastReview.board,c=q.base.getContext('2d'),mask=document.createElement('canvas');
+  mask.width=q.base.width;mask.height=q.base.height;
+  const brush=mask.getContext('2d');brush.setTransform(c.getTransform());
+  for(const gate of q.ports)for(const shape of gate.pieces)brush.fill(shape);
+  return {staticBoard:q.base.toDataURL('image/png'),bellUnion:mask.toDataURL('image/png')}
+ });
+ for(const [name,url] of Object.entries(pair))
+  await writeFile(join(evidence,label+(previous?'-previous-':'-')+name+'-FAILED.png'),Buffer.from(url.split(',')[1],'base64'));
+}
 async function timings(t){
  return t.p.evaluate(()=>{
   const r=globalThis.coastReview.board,c=r.base.getContext('2d'),warm=[],cold=[];
@@ -173,7 +186,11 @@ async function atlas(l,key,w,h){
   await shot(t.p,label+'-normal');
   assert.equal(normal.authoredHash,old.authoredHash,'unchanged authored painting inside art bounds');
   assert.equal(normal.bellScope,old.bellScope,'same exact Bell paint scope');
-  assert.equal(normal.outsideBellHash,old.outsideBellHash,'normal paint and route cues pixel-identical outside Bell solids');
+  const outsideEqual=normal.outsideBellHash===old.outsideBellHash;
+   if(!outsideEqual&&!rawProfiles.has(key)){
+    rawProfiles.add(key);
+    await Promise.all([baseEvidence(t,label),baseEvidence(prior,label,true)]);
+   }
   assert.deepEqual(parity(normal),parity(old),'no geometry changes from sealed baseline');
   if(w<h)assert(normal.ports.every(q=>q.visible));
   await t.act('trayOpen');const open=await snap(t,false);
@@ -195,12 +212,13 @@ async function atlas(l,key,w,h){
   const priorModes=paintMatch(oldHigh,old,title,'previous contrast vs normal');
   const protectedPixels=normal.faces.map(q=>q.face.length),releasedPixels=old.faces.map(q=>q.face.length);
   const score=rows=>rows.map(q=>q.survival);
-  const stencil={map:l.name,label,protectedPixels,releasedPixels,bellScope:normal.bellScope,
+  const stencil={map:l.name,label,protectedPixels,releasedPixels,bellScope:normal.bellScope,artBounds:normal.artBounds,
    normalSurvival:score(normalArt),survival:score(contrastArt),modeParity:score(modeParity),
    oldSurvival:score(priorModes),oldArt:score(priorArt),
    hashes:{normal:normal.artHash,previousNormal:old.artHash,authored:normal.authoredHash,outsideBell:normal.outsideBellHash}};
-  if(![normalArt,contrastArt,modeParity].flat().every(q=>q.survival>.985)){
-   await writeFile(join(evidence,label+'-FAILED-pixels.json'),JSON.stringify({stencil,normalArt,contrastArt,modeParity,priorArt},null,2));
+  if(!outsideEqual||![normalArt,contrastArt,modeParity].flat().every(q=>q.survival>.985)){
+   await writeFile(join(evidence,label+'-FAILED-pixels.json'),JSON.stringify({stencil,outsideEqual,priorOutside:old.outsideBellHash,normalArt,contrastArt,modeParity,priorArt},null,2));
+    assert.equal(normal.outsideBellHash,old.outsideBellHash,'normal paint and route cues pixel-identical outside Bell solids');
    assert.fail('route cues still change registered Bell architecture '+JSON.stringify(stencil))
   }
   // Positive control: the released Slackwater image in Chrome at this

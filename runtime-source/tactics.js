@@ -343,13 +343,48 @@ function echo(g,t,i,first,power){
     break;
   }
 }
+const stripeBack=-3,stripeTip=6;
 function lineHits(g,a,b,width) {
   const length=distance(a,b),u=normal(a,b);
   return g.s.enemies.filter(e=>{
     if(e.hp<=0)return false;
     const v=diff(a,g.point(e)),d=dot(v,u);
-    return d>=-3&&d<=length+6&&Math.abs(cross(v,u))<=width;
+    return d>=stripeBack&&d<=length+stripeTip&&Math.abs(cross(v,u))<=width;
   });
+}
+const ramGuide=new WeakMap();
+function crossesStripe(a,b,limit,w){
+  let lo=0,hi=1;
+  for(const [p,q,min,max] of [[a.x,b.x,stripeBack,limit],[a.y,b.y,-w,w]]){
+    if(p===q){if(p<min||p>max)return false;continue}
+    const d=(min-p)/(q-p),e=(max-p)/(q-p);
+    lo=Math.max(lo,Math.min(d,e));hi=Math.min(hi,Math.max(d,e));
+    if(lo>hi)return false;
+  }
+  return true
+}
+// Actual finite strike stripe, intersected with every authored path segment.
+// A forecast changes activity, not which gates are geometrically reachable.
+export function ramTrailMask(g,i,t=g.s.towers[i]){
+  if(t?.type!=='ram'||autoRam(g,t))return null;
+  const aim=bearing(g,i,t);if(!aim)return null;
+  const l=g.level,p=l.pads[i],a=stat(t),b=along(p,aim.end,reach(l,a));
+  const key=i+':'+t.grade+':'+b.x+':'+b.y,old=ramGuide.get(l);
+  if(old?.key===key)return old.mask;
+  const u=normal(p,b),max=distance(p,b)+stripeTip,w=a.width,seen=q=>{
+    const d=diff(p,q),x=dot(d,u),y=cross(d,u);
+    return {x,y,out:(x<stripeBack?1:x>max?2:0)|(y< -w?4:y>w?8:0)}
+  };
+  let mask=0;
+  for(const [i,r] of l.routes.entries()){
+    let prior;
+    for(const q of r.samples){
+      const at=seen(q);
+      if(!at.out||prior&&!(at.out&prior.out)&&crossesStripe(prior,at,max,w)){mask|=1<<i;break}
+      prior=at;
+    }
+  }
+  ramGuide.set(l,{key,mask});return mask
 }
 function fireTrap(g,t,i,a){
   if(t.stock<a.stock&&--t.reload<=0){t.stock++;t.reload=reload(g,i,a.delay)}

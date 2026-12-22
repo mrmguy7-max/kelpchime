@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coastApronPixels,coastContrast} from '../docs/board.js';
+import {coastApronPixels,coastContrast,coastBellTargets} from '../docs/board.js';
 import {levels,levelFor} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
 import {gatesFor} from '../docs/ports.js';
@@ -60,11 +60,6 @@ test('all 24 exact boards x 3 difficulty use one contrast stroke, independently 
   assert.deepEqual(calls[1].clip,calls[0].clip);
   assert.equal(calls[0].p.ops.length,l.routes.length);
   assert.equal(calls[1].p.ops.length,active.length);
-  const normal=[];
-  coastContrast(ctx,l,active,gates,()=>normal.push(...ctx.current),false);
-  assert.equal(frames.length,0);
-  assert.equal(calls.length,2,'normal mode must not gain contrast strokes');
-  assert.deepEqual(normal.map(p=>p.ops[1][1]),pieces,'ordinary chevrons use the identical Bell exclusions');
   for(const [i,op] of calls[0].p.ops.entries()){
    assert.equal(op[0],'subpath');
    const r=l.routes[i],last=r.samples.at(-1);
@@ -78,4 +73,24 @@ test('all 24 exact boards x 3 difficulty use one contrast stroke, independently 
   }
  }
  assert.deepEqual([seen.size,coverage.routes,coverage.bells,physicalBase.size],[24,46,30,30]);
+});
+test('ordinary accents select only nearby registered Bell crops, including the AA shoulder',()=>{
+ const route=(spot,length=600)=>({length,samples:Array.from({length},(_,i)=>i===52?spot:{x:-200,y:-200})});
+ const bell={x:80,y:100,sx:1.2,sy:1.1,pieces:[{unchanged:true}]};
+ const edge={x:196,y:100,sx:1,sy:1,pieces:[{unchanged:true}]};
+ const l={routes:[route({x:129,y:100}),route({x:196,y:100})]};
+ assert.deepEqual(coastBellTargets(l,[0],[bell,edge]),[bell]);
+ assert.deepEqual(coastBellTargets(l,[1],[bell,edge]),[edge]);
+ assert.deepEqual(coastBellTargets(l,[],[bell,edge]),[]);
+ let protectedSites=0,untouched=0;
+ for(const {id} of levels)for(const mode of ['classic','surge','tempest']){
+  const q=levelFor(id,mode,normalScore(mode)),gates=gatesFor(q);
+  for(const active of new Map(q.waves.map(w=>[w.lanes.join(),w.lanes])).values()){
+   const near=coastBellTargets(q,active,gates);
+   assert(near.every(g=>gates.includes(g)));
+   protectedSites+=near.length;untouched+=gates.length-near.length;
+  }
+ }
+ console.log('All registered active-lane masks:',{protectedSites,untouched});
+ assert(protectedSites>0&&untouched>0);
 });

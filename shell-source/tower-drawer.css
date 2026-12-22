@@ -327,6 +327,14 @@
 #hud .bossReadout b{font-size:11px}
 #hud .bossTell{font-size:clamp(10px,8.8cqi,13px);font-weight:700;color:#fff0cc;margin-bottom:2px}
 #hud .bossReadout{white-space:normal}
+/* The Forecast control makes the narrow phase rail wrap. Use its existing
+   44px of height, rather than the shorter island title's line boxes. */
+@media(orientation:portrait) and (max-width:359px){
+ #hud .bossReadout:has(.bossTell:not([hidden])){
+  inset-block:50% auto;height:44px;transform:translateY(-50%);justify-content:center;gap:1px
+ }
+ #hud .bossTell{margin-bottom:0}
+}
 #hud .hudForecast:not([hidden]){display:grid;place-content:center;justify-items:center;gap:2px;padding:0}
 #hud .hudForecast .icon{width:17px;height:17px}
 #hud .hudForecast small{font:bold 9px/1 var(--face)}
@@ -389,8 +397,10 @@
 #towerWorkshop .targetCopy small{font-size:9.5px;letter-spacing:.035em;text-transform:uppercase;color:#acf0d3}
 #towerWorkshop .targetCopy b{font-size:13px;color:#fff5d7}
 #towerWorkshop #targetNote{font-size:10px;font-weight:400;color:#d5eee5}
+#towerWorkshop :is(#ramAimHint,#targetNote).ramTrailWarn{color:#ffe2a3;font-weight:700}
 #towerWorkshop .targetAction{font-size:11px;font-weight:700;white-space:nowrap}
-#towerWorkshop .targetRam>span:last-child{display:flex;align-items:center;gap:3px}
+#towerWorkshop .targetRam>span:nth-child(2){display:flex;align-items:center;gap:3px}
+#towerWorkshop .targetRam>.ramTrailWarn{grid-column:1/-1}
 #towerWorkshop .targetRam button,#towerWorkshop .targetTrades .orders button{
  min-height:44px;min-width:44px;font-size:11px;line-height:1.12;padding:2px 4px
 }
@@ -425,6 +435,11 @@
  #stage.portraitBoard~#dock #towerWorkshop .targeting{grid-area:target}
  #stage.portraitBoard~#dock #towerWorkshop .targetTrades{grid-area:trades}
  #stage.portraitBoard~#dock #towerWorkshop .targetTrades .branch{overflow-wrap:anywhere}
+ /* Long Keel timing must not take the entire target band or squeeze
+    the hittable trades viewport below one full target. Keep the same dock cap. */
+ #stage.portraitBoard~#dock #towerWorkshop:has(.keelDuty){grid-template-rows:minmax(0,max-content) minmax(48px,1fr)}
+ #towerWorkshop .keelDuty{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #towerWorkshop:has(.keelDuty) .upgrades>button{min-width:0;overflow-wrap:anywhere}
 }
 @media(orientation:landscape) and (max-height:450px){
  #towerWorkshop .targetTrades:has(.branch){grid-template-columns:minmax(0,1fr)}

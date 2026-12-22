@@ -205,11 +205,20 @@ async function practiceClose(size){
     await settle();
     assert(await close.evaluate(e=>e===document.activeElement));
     const box=await close.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
-    for(let i=0;i<4;i++)await p.keyboard.press('Tab');
-    assert(await sheet.getByRole('button',{name:'Return to campaign'}).evaluate(e=>e===document.activeElement));
-    for(let i=0;i<3;i++)await p.keyboard.press('Shift+Tab');
+    const first=sheet.locator('[data-key="opening"]'),armor=sheet.locator('[data-key="armor"]'),swarm=sheet.locator('[data-key="swarm"]');
+    const forward=[sheet.getByLabel('Island',{exact:true}),sheet.getByLabel('Difficulty',{exact:true}),
+      sheet.getByLabel('Wave',{exact:true}),sheet.getByRole('button',{name:'Plan selected wave'}),
+      first,armor,swarm,sheet.getByRole('button',{name:'Return to campaign'})];
+    for(const target of forward){
+      await p.keyboard.press('Tab');
+      assert(await target.evaluate(e=>e===document.activeElement),
+        t.label+' Tab order: '+await target.evaluate(e=>e.id||e.dataset.key||e.textContent.trim()));
+    }
+    for(const target of [swarm,armor,first]){
+      await p.keyboard.press('Shift+Tab');
+      assert(await target.evaluate(e=>e===document.activeElement),t.label+' reverse Tab order');
+    }
     await settle();
-    const first=sheet.locator('[data-key="opening"]');
     assert(await first.evaluate(e=>e===document.activeElement));
     const target=await close.evaluate((e,[x,y])=>e.contains(document.elementFromPoint(x,y)),[x,y]);
     await t.screenshot('reverse-tab');

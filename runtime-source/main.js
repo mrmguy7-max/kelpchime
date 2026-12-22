@@ -19,7 +19,7 @@ import {playerTrophies,unlockedThisWin} from './trophy-projection.private.js';
 import {awardTrophyTrial} from './trophy-challenge.private.js';
 import {masterMap,masterWatch} from './master-watch.js';
 import {MasterEditor} from './master-editor.js';
-import {hud,controls,situation,quickUpdate,waveActions,waveForecast} from './controls.js';
+import {hud,controls,situation,quickUpdate,waveActions,waveForecast,ramDialNote} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
 import {keelOffered,keelRestriction,keelReason,pressureQuote} from './keel.js';
 import {readDrawer,saveDrawer,stageScenery,acknowledgeKeel} from './tower-drawer.js';
@@ -54,11 +54,16 @@ function turnPoint(degrees){
   if(game.turn(i,{degrees})){
     if(!writeWatch())return;
     board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');
-    if($('ramAimHint'))$('ramAimHint').textContent='Fixed · applies live. 0° is up.'
   }
  }else sel.azimuth=degrees%360;
  const a=$('azimuth');if(a&&+a.value!==degrees)a.value=degrees;
  if($('degrees'))$('degrees').textContent=degrees%360+'°';
+ const hint=$('ramAimHint');
+ if(hint){
+   const {text,warning}=ramDialNote(game,t||preview(game,sel)?.t,i);
+   if(hint.textContent!==text)hint.textContent=text;
+   hint.classList.toggle('ramTrailWarn',warning)
+ }
  board.draw(0)
 }
 function adjustAt(e){

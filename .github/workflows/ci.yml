@@ -24,8 +24,10 @@ jobs:
         with:
           node-version: '24'
       - name: Install pinned test dependencies
+        id: runtime_dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Reject high-severity dependency advisories
+        id: runtime_dependency_audit
         run: npm audit --audit-level=high
       - name: Check the game, snapshots and offline shell
         run: npm run check
@@ -34,18 +36,26 @@ jobs:
       - name: Exercise every current schedule, paid wave score, and the six-wave encore
         run: npm run test:score3-diversity && npm run test:score3-balance
       - name: Install Chromium and WebKit
+        id: runtime_browsers
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Shared controls and real win, loss and retry
-        run: npm run test:browser
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
+        run: node tools/host-browser-checks.mjs
       - name: Earn the final ranked star and exercise the Mastery reward
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:mastery
       - name: Migrate the original edition, roll back and upgrade again
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:migration
       - name: Offline restart and update rollback
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:offline
       - name: Touch registration and responsive layout
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:layout
       - name: Detection checks in disposable copies
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:mutations
   campaign-ui:
     name: Ranked and tower browser checks
@@ -62,12 +72,25 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium and WebKit
+        id: ranked_browsers
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Tower branches, keyboard commands and mode isolation
-        run: npm run test:expansion -- compact landscape keys modes ferry finale
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
+        run: |
+          failed=0
+          for group in compact landscape keys modes ferry finale; do
+            printf '\n--- Ranked expansion: %s ---\n' "$group"
+            if ! npm run test:expansion -- "$group"; then
+              printf 'FAILED ranked expansion: %s\n' "$group" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Drydock loss, retry, offline resume and final settlement
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
         run: npm run test:drydock
       - name: Real progression on a phone and desktop
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
         env:
           KELP_LEVELS: '3'
         run: npm run test:campaign
@@ -140,6 +163,10 @@ jobs:
             test-results/${{ matrix.browser }}-keel-*.png
             test-results/${{ matrix.browser }}-cache-*.png
             test-results/${{ matrix.browser }}-short-guide-*.png
+            test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png
+            test-results/boss-roster-${{ matrix.browser }}-320-*-open-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-568-*-open-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
           retention-days: 3
           if-no-files-found: warn
           compression-level: 0
@@ -250,6 +277,7 @@ jobs:
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-east-release-*.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-south-release-*.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/*-automatic-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-dial-drag-*.png
             test-results/ram-fixed-paint-${{ matrix.browser }}/clips/*-south.webm
           retention-days: 3
           if-no-files-found: warn
@@ -292,35 +320,9 @@ jobs:
         id: record_targeting
         if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node tests/placed-targeting-browser.mjs chromium record
-      - name: Encode the native targeting chapters for phone playback
+      - name: Verify the five native targeting clips and visible action receipts
         if: ${{ !cancelled() && steps.record_targeting.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          command -v ffmpeg
-          command -v ffprobe
-          shopt -s nullglob
-          input="test-results/targeting/$KELP_TARGETING_RELEASE/chromium"
-          output="test-results/targeting-phone-preview"
-          clips=("$input"/*.webm)
-          stills=("$input"/*.png)
-          test "${#clips[@]}" -eq 5
-          test "${#stills[@]}" -ge 5
-          mkdir -p "$output"
-          cp -- "$input/clips.json" "${stills[@]}" "$output/"
-          for clip in "${clips[@]}"; do
-            file=$(basename "$clip" .webm)
-            ffmpeg -nostdin -hide_banner -loglevel error -i "$clip" -map 0:v:0 -an -c:v libx264 -preset fast -crf 23 -pix_fmt yuv420p -movflags +faststart "$output/$file.mp4"
-            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height:format=duration -of json "$output/$file.mp4" > "$output/$file-video.json"
-          done
-      - name: Retain phone-ready actual targeting clips and frames
-        if: ${{ always() && !cancelled() && matrix.browser == 'chromium' }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: kelp-targeting-phone-preview
-          path: test-results/targeting-phone-preview/
-          retention-days: 3
-          if-no-files-found: warn
-          compression-level: 0
+        run: node tools/verify-native-targeting-capture.mjs
       - name: Retain native targeting chapter sources and exact actions
         if: ${{ always() && !cancelled() && matrix.browser == 'chromium' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -328,6 +330,7 @@ jobs:
           name: kelp-targeting-native-frames
           path: |
             test-results/targeting/*/chromium/clips.json
+            test-results/targeting/*/chromium/native-capture-verified.json
             test-results/targeting/*/chromium/*.webm
             test-results/targeting/*/chromium/*.png
           retention-days: 3
@@ -346,6 +349,11 @@ jobs:
       - name: Test every placed targeting control, keyboard and live offline autoplay
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Verify live Ram aim on active, quiet, and missed trails
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+        run: node tests/ram-trail-warning-browser.mjs "${{ matrix.browser }}"
       - name: Prove both save formats against the pinned older model
         if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node --test tests/campaign-roster-custody.test.mjs tests/targeting-custody.test.mjs
@@ -369,6 +377,9 @@ jobs:
             test-results/campaign-roster-${{ matrix.browser }}/*-earned-freeplay.png
             test-results/roster-rollback/${{ matrix.browser }}/*/*-compatible-play.png
             test-results/targeting/*/${{ matrix.browser }}/checks.json
+            test-results/ram-trail-warning/*/${{ matrix.browser }}/checks.json
+            test-results/ram-trail-warning/*/${{ matrix.browser }}/*.png
+            test-results/*ram-trail-failure.png
             test-results/*targeting-failure*.png
           retention-days: 3
           if-no-files-found: warn

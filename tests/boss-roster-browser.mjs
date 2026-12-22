@@ -1,6 +1,7 @@
 // Real paid checkpoints put all four bosses on the clock just before their
 // signature events. Only the player can Resume, open the roster, and close it.
 import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {Game} from '../docs/game.js';
 import {beasts} from '../docs/catalog.js';
 import {normalScore} from '../docs/scores.js';
@@ -47,28 +48,38 @@ function measure(){
  const title=launch.querySelector('span b'),chip=launch.querySelector('.newTower');
  const left=at(title),right=chip&&at(chip),button=at(launch);
  const separation=right&&left.right<=right.left+1&&right.right<=button.right+1;
- const pause=hud.querySelector('[data-do=pause]'),pb=at(pause);
- const pauseHit=pb.width>=44&&pb.height>=44&&pause.contains(document.elementFromPoint(pb.x+pb.width/2,pb.y+pb.height/2));
- const hitsMoney=e=>{
-   if(!at(e).height)return false;
-   const range=document.createRange();range.selectNodeContents(e);
-   const q=range.getBoundingClientRect(),cash=at(hud.querySelector('.assets'));
-   return Math.min(q.right,cash.right)-Math.max(q.left,cash.left)>1&&Math.min(q.bottom,cash.bottom)-Math.max(q.top,cash.top)>1
+ const pause=hud.querySelector('[data-do=pause]'),info=hud.querySelector('.hudForecast');
+ const hit=e=>{
+   const r=at(e);return r.width>=44&&r.height>=44&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
  };
+ const intersects=(q,r)=>Math.min(q.right,r.right)-Math.max(q.left,r.left)>1&&Math.min(q.bottom,r.bottom)-Math.max(q.top,r.top)>1;
+ const rects=e=>{
+   const range=document.createRange();range.selectNodeContents(e);
+   return [...range.getClientRects()].filter(r=>r.width>0&&r.height>0)
+ };
+ const clear=e=>![...rects(b),...rects(tip)].some(r=>intersects(r,at(e)));
+ const bounds=e=>({box:at(e).toJSON(),ink:rects(e).map(r=>r.toJSON()),scroll:e.scrollWidth,client:e.clientWidth});
+ const towerVisible=button.width>0&&button.height>0;
  return {
   name:b.textContent,cue:tip.hidden?'':tip.textContent,open:!!at(b).height,
-  nameFit:fit(b),tipFit:!tip.hidden&&fit(tip),peek:hud.classList.contains('bossPeek'),pauseHit,moneyClear:!hitsMoney(b)&&!hitsMoney(tip),
+  nameFit:fit(b),tipFit:!tip.hidden&&fit(tip),peek:hud.classList.contains('bossPeek'),
+  pauseHit:hit(pause),forecastHit:hit(info),moneyClear:clear(hud.querySelector('.assets')),buttonsClear:clear(pause)&&clear(info),
+  linesClear:!rects(b).some(r=>rects(tip).some(t=>intersects(r,t))),
+  cueSize:parseFloat(getComputedStyle(tip).fontSize),
   closedName:at(forecast.querySelector('.waveName')).height?forecast.querySelector('.waveName').textContent:'',
   count:forecast.querySelector('#count')?.textContent||'',boss:progress?.classList.contains('boss')||false,
   width:innerWidth,new:chip?.innerText||'',tower:title.textContent,
-  towerFit:title.scrollWidth<=title.clientWidth+1&&!!separation&&button.height>=44
+  towerFit:towerVisible&&title.scrollWidth<=title.clientWidth+1&&!!separation&&hit(launch),
+  bounds:{hud:at(hud).toJSON(),name:bounds(b),tip:bounds(tip),assets:at(hud.querySelector('.assets')).toJSON(),
+   pause:at(pause).toJSON(),forecast:at(info).toJSON(),tower:button.toJSON(),title:bounds(title),chip:right?.toJSON()}
  };
 }
 async function run(engine,b,id,width,height){
  const c=await b.newContext({...options({width,height},true),deviceScaleFactor:2});
  let t;
+ const label='boss-roster-'+engine+'-'+width+'-'+id,record={engine,id,width,height};
  try{
-  t=await watchPage(c,server.url,'boss-roster-'+engine+'-'+width+'-'+id);await t.offlineReady();await c.setOffline(true);
+  t=await watchPage(c,server.url,label);await t.offlineReady();await c.setOffline(true);
   const p=t.p,{state,defeat,name}=captures.get(id);
   await loadWatch(t,state,{speed:1,pauseEdit:false,contrast:width===375});await t.act('go');
   await p.locator('#seabed').waitFor({state:'hidden'});await t.panel('pause').waitFor();
@@ -76,7 +87,7 @@ async function run(engine,b,id,width,height){
   // The controls are still paused above; wait for actual operation before measuring.
   await t.act('resume');
   await t.button('trayOpen').waitFor();
-  const tag=await p.evaluate(measure);
+  const tag=record.launcher=await p.evaluate(measure);
   assert.equal(tag.tower,'Towers');assert.match(tag.new,/New/);
   assert(tag.towerFit,JSON.stringify(tag)+' New badge obscures launcher');
   await t.act('trayOpen');await t.button('trayClose').waitFor();
@@ -86,16 +97,16 @@ async function run(engine,b,id,width,height){
   assert.match(await sample.textContent(),new RegExp('^'+name+' [0-9]+%$'));
   const phase=modes[id][2];
   await p.locator('#hud .bossTell').filter({hasText:phase}).waitFor({timeout:10000});
-  const saw=await p.evaluate(measure);
-  assert(saw.open&&saw.peek&&saw.nameFit&&saw.tipFit&&saw.pauseHit&&saw.moneyClear,JSON.stringify(saw)+' clipped living boss status');
+  const saw=record.phase=await p.evaluate(measure);
   await t.screenshot('open-phase',true);
+  assert(saw.open&&saw.peek&&saw.nameFit&&saw.tipFit&&saw.pauseHit&&saw.forecastHit&&saw.moneyClear&&saw.buttonsClear&&saw.linesClear&&saw.cueSize>=10,JSON.stringify(saw)+' clipped living boss status');
   const now=await sample.textContent();
   await p.waitForFunction(now=>document.querySelector('#hud .bossReadout b')?.textContent!==now,now,{timeout:19000});
-  const later=await p.evaluate(measure);
+  const later=record.health=await p.evaluate(measure);
   assert(later.open&&later.nameFit&&later.name!==now,JSON.stringify(later)+' stale or obscured health');
   assert.equal(await t.panel('pause').count(),0);
   await t.act('trayClose');assert.deepEqual(await rect(),board);
-  const closed=await p.evaluate(measure);
+  const closed=record.closed=await p.evaluate(measure);
   assert(!closed.open&&closed.closedName.startsWith(name),JSON.stringify(closed));
   await t.screenshot('closed-after-phase',true);
   await t.act('pause');await t.act('home');
@@ -112,13 +123,25 @@ async function run(engine,b,id,width,height){
   if(!await t.panel('report').isVisible())assert(!gone.boss&&gone.count.includes('next'),JSON.stringify(gone));
   t.noErrors();
   console.log(engine,width,name,saw.name,saw.cue,'→',later.name,'normal forecast/report restored; camera unchanged and Towers New fully readable.');
- }catch(e){if(t)await t.screenshot('boss-roster-failure',true);throw e}
- finally{await c.close()}
+ }catch(e){
+  if(t)await t.screenshot('boss-roster-failure',true);
+  record.failure=e.message;throw e
+ }finally{
+  await c.close();
+  await mkdir('test-results',{recursive:true});
+  await writeFile('test-results/'+label+'-bounds.json',JSON.stringify(record,null,2));
+ }
 }
+const failures=[];
 try{
  for(const engine of engines){
   const b=await launch(engine);
-  try{for(const [w,h] of profiles)if(widths.includes(w))for(const id of ids)await run(engine,b,id,w,h)}
-  finally{await b.close()}
+  try{
+   for(const [w,h] of profiles)if(widths.includes(w))for(const id of ids){
+    try{await run(engine,b,id,w,h)}
+    catch(error){failures.push({engine,width:w,height:h,id,error:error.message});console.error(engine,w,h,id,error)}
+   }
+  }finally{await b.close()}
  }
+ assert.equal(failures.length,0,failures.map(x=>[x.engine,x.width,x.height,x.id].join('/')).join(', '));
 }finally{server.server.close()}

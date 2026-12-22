@@ -183,9 +183,8 @@ function bottom(ctx,img,l,dx,dy,below=dy){
  }
  ctx.restore()
 }
-// Draw each shared reach once. Keep normal chevrons and contrast ink
-// off the same registered architecture that sits in front of swimmers.
-export function coastContrast(ctx,l,lanes,gates,last,dark=true){
+// Draw each shared contrast reach once, outside the registered architecture.
+export function coastContrast(ctx,l,lanes,gates,last){
  const bounds=new Path2D();
  bounds.rect(-48,-48,WIDTH+96,(l.height||HEIGHT)+96);
  ctx.save();
@@ -196,8 +195,7 @@ export function coastContrast(ctx,l,lanes,gates,last,dark=true){
   open.addPath(bounds);open.addPath(piece);
   ctx.clip(open,'evenodd')
  }
- if(dark){
-  const all=new Path2D(),active=new Path2D();
+ const all=new Path2D(),active=new Path2D();
   for(const [i,r] of l.routes.entries()){
    // Flat cap ends at the real contact; the shared masks protect solid art.
    const path=laneCurve(r);all.addPath(path);
@@ -209,9 +207,20 @@ export function coastContrast(ctx,l,lanes,gates,last,dark=true){
    ctx.lineWidth=2;ctx.strokeStyle='#fbfce478';
    ctx.setLineDash([3,6]);ctx.stroke(active);ctx.setLineDash([])
   }
- }
  ctx.lineCap='round';last?.();
  ctx.restore()
+}
+
+// Keep the released ordinary stroke path. An 11-unit shoulder covers the
+// rotating chevron, shadow, and raster edge beyond every authored Bell piece.
+export function coastBellTargets(l,lanes,gates){
+ return gates.filter(g=>lanes.some(i=>{
+  const r=l.routes[i];
+  for(let u=52;u<r.length-18;u+=111){
+   const p=r.samples[u];
+   if(Math.abs(p.x-g.x)<32*g.sx+11&&Math.abs(p.y-g.y)<32*g.sy+11)return true
+  }
+ }))
 }
 function channel(ctx,l,lanes,contrast,gates){
  const {line,at}=brush(ctx);
@@ -236,7 +245,17 @@ function channel(ctx,l,lanes,contrast,gates){
     }
    }
  });
- if(protectedCoast)coastContrast(ctx,l,lanes,gates,accents,contrast);else accents();
+ if(protectedCoast&&contrast)coastContrast(ctx,l,lanes,gates,accents);
+ else{
+  const bare=protectedCoast&&coastBellTargets(l,lanes,gates);
+  if(bare?.length)liftPorts(ctx.canvas,bare);
+  accents();
+  if(bare?.length){
+   ctx.save();ctx.resetTransform();
+   for(const p of bare)if(p.face)ctx.drawImage(p.face,p.left,p.top);
+   ctx.restore()
+  }
+ }
  l.routes.forEach((_,i)=>gateLetter(ctx,l,i,lanes.includes(i)))
 }
 function gateLetter(ctx,l,i,active,front=false){

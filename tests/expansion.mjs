@@ -12,7 +12,7 @@ import {currentRecipe} from './scenario.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {runKey} from '../docs/storage.js';
-import {invested} from '../docs/game.js';
+import {aimCycle,invested,priorityOf} from '../docs/game.js';
 const {server,url}=await serve();
 const profiles={modes:phone,ferry:compact,finale:phone,keys:desktop,compact,desktop,iphone,phone,landscape:{width:568,height:320},'landscape-wide':{width:740,height:360},tablet:{width:768,height:1024}};
 const keys='1234567890QWERT';
@@ -162,12 +162,29 @@ async function familyWalk(t,name){
    if(key==='ram'&&branch===1)assert.equal((await tower()).azimuth,0);
    await check(t,tag+' I');
    if(await t.button('aim').count()){
-    const original=(await tower()).aim;
-    for(let j=0;j<3;j++){
-     const prior=(await tower()).aim;
-     await fire('aim');assert.notEqual((await tower()).aim,prior)
+    const sequence=['First','Strong','Hunt','Last','Weak'];
+    assert.deepEqual(aimCycle,sequence,tag+' targeting order');
+    const original=['lens','ember','well'].includes(key)?'Strong':'First';
+    const s=await t.state(id),slotKey=runKey(id,s.difficulty,false,s.scoreRevision,s.layout);
+    const label=p.locator('#towerWorkshop .targeting [data-target-value]');
+    const verify=async expected=>{
+     assert(await label.isVisible(),tag+' active targeting label');
+     assert.equal(await label.innerText(),expected,tag+' visible priority');
+     const row=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slotKey);
+     assert.equal(row.state.runId,s.runId,tag+' same paid watch');
+     const actual=row.state.towers[0],extra=expected==='Last'||expected==='Weak';
+     assert.equal(priorityOf(actual),expected,tag+' effective saved priority');
+     assert.equal(actual.aim,extra?'First':expected,tag+' backwards-safe fallback');
+     assert.equal(actual.aimExtra,extra?expected:undefined,tag+' explicit extension only when necessary');
+     if(extra)assert.equal(row.aimV1,s.runId,tag+' extended priority belongs to this run');
+     assert.equal(await t.money(),432-spent,tag+' aiming does not charge');
+    };
+    await verify(original);
+    for(let j=1;j<=sequence.length;j++){
+     const expected=sequence[(sequence.indexOf(original)+j)%sequence.length];
+     await fire('aim');await verify(expected);
     }
-    assert.equal((await tower()).aim,original);
+    assert.equal(priorityOf(await tower()),original,tag+' wraps to its starting rule');
    }
    if(await t.button('turn').count()&&await t.button('turn').isEnabled()){
     const before=(await tower()).link;await fire('turn');

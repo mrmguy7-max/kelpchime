@@ -18,11 +18,32 @@ const ledger=t=>t.p.evaluate(()=>Object.entries(localStorage).sort());
 const phase=t=>t.p.locator('#hud .kicker').innerText();
 async function touchTarget(loc){
  await loc.scrollIntoViewIfNeeded();
- const b=await loc.boundingBox();assert(b&&b.height>=43.9&&b.width>=43.9,JSON.stringify(b));
- assert(await loc.evaluate(node=>{
-  const q=node.getBoundingClientRect();
-  return node.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))
- }));
+ const b=await loc.boundingBox();
+ const report=await loc.evaluate(node=>{
+  const rect=r=>[r.x,r.y,r.width,r.height];
+  const who=n=>n?{tag:n.tagName,id:n.id||null,classes:n.getAttribute('class'),
+    action:n.dataset?.do||null}:null;
+  const q=node.getBoundingClientRect(),v=[0,0,innerWidth,innerHeight],chain=[];
+  for(let p=node.parentElement;p;p=p.parentElement){
+   const r=p.getBoundingClientRect(),css=getComputedStyle(p),clip=s=>/auto|scroll|hidden|clip/.test(s);
+   if(clip(css.overflowX)){v[0]=Math.max(v[0],r.left+p.clientLeft);v[2]=Math.min(v[2],r.left+p.clientLeft+p.clientWidth)}
+   if(clip(css.overflowY)){v[1]=Math.max(v[1],r.top+p.clientTop);v[3]=Math.min(v[3],r.top+p.clientTop+p.clientHeight)}
+   chain.push({...who(p),rect:rect(r),overflow:[css.overflowX,css.overflowY],
+    rows:css.gridTemplateRows,columns:css.gridTemplateColumns,
+    scroll:[p.scrollLeft,p.scrollTop,p.scrollWidth,p.scrollHeight,p.clientWidth,p.clientHeight]})
+  }
+  const x=q.x+q.width/2,y=q.y+q.height/2,hit=document.elementFromPoint(x,y);
+  return {target:who(node),label:node.innerText,dataset:{...node.dataset},q:rect(q),atCenter:who(hit),
+   hit:node.contains(hit),center:[x,y],availableRect:v,
+   visible:[Math.max(0,Math.min(v[2],q.right)-Math.max(v[0],q.left)),
+    Math.max(0,Math.min(v[3],q.bottom)-Math.max(v[1],q.top))],chain}
+ });
+ const usable=b&&b.height>=43.9&&b.width>=43.9&&report.visible.every(n=>n>=43.9)&&report.hit;
+ if(!usable){
+  await loc.page().screenshot({path:resolve(dest,'touch-target-failure.png'),animations:'disabled'}).catch(()=>{});
+  await writeFile(resolve(dest,'touch-target-failure.json'),JSON.stringify(report,null,2)+'\n');
+ }
+ assert(usable,'Practice 44px visible tap target '+JSON.stringify(report));
  return b
 }
 async function menu(t,size){
