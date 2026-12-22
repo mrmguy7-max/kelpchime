@@ -221,12 +221,44 @@ async function bossTell(){
  try{
   const t=await watchPage(c,url,'floating-tray-boss-tell'),p=t.p;
   const {state}=currentCheckpoint(17,40,'surge');
-  await loadWatch(t,state);await hook(t);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});await trayOpen(t);
-  await t.act('start');
-  await p.locator('#hud .kicker').filter({hasText:/Unmoored approaches/}).waitFor();
+  await loadWatch(t,state,{speed:1});await hook(t);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});await trayOpen(t);
+  const board=await p.locator('#board').boundingBox();
+  async function bossReadout(expected,timeout){
+   const result=await p.waitForFunction(cue=>{
+    const hud=document.querySelector('#hud'),name=hud.querySelector('.bossReadout b'),tip=hud.querySelector('.bossTell');
+    const enemy=window.trayProbe.game.s.enemies.find(s=>s.kind==='unmooredB');
+    if(!enemy||!hud.classList.contains('bossPeek')||tip.textContent!==cue)return false;
+    const limits=hud.getBoundingClientRect(),wallet=hud.querySelector('.assets').getBoundingClientRect();
+    const painted=e=>{
+     const style=getComputedStyle(e),r=e.getBoundingClientRect(),range=document.createRange();
+     range.selectNodeContents(e);const text=range.getBoundingClientRect();
+     return style.visibility==='visible'&&Number(style.opacity)>.9&&r.width>0&&r.height>0&&
+       text.width>0&&text.left>=r.left-1&&text.right<=r.right+1&&text.top>=limits.top&&text.bottom<=limits.bottom&&
+       (Math.min(text.right,wallet.right)-Math.max(text.left,wallet.left)<=1||
+        Math.min(text.bottom,wallet.bottom)-Math.max(text.top,wallet.top)<=1);
+    };
+    const label='The Unmoored '+Math.ceil(enemy.hp*100/enemy.max)+'%';
+    if(name.textContent!==label||!painted(name)||!painted(tip))return false;
+    return {hp:enemy.hp,max:enemy.max,label,signal:tip.textContent};
+   },expected,{timeout});
+   try{return await result.jsonValue()}finally{await result.dispose()}
+  }
+  // The initial warning lasts only 1.6 seconds. Begin observing before the
+  // actual tap; require real geometry, full name, live HP and a visible cue.
+  const [entry]=await Promise.all([bossReadout('Boss approaching',8000),t.act('start')]);
   assert.equal(await t.button('trayClose').count(),1);
-  await p.locator('#hud .kicker').filter({hasText:/Wave 40\/40/}).waitFor();
-  t.noErrors();console.log('A real Unmoored warning stayed visible while the phone drawer replaced the regular forecast.')
+  const phase=await bossReadout('Undertow incoming',27000);
+  assert.equal(phase.max,entry.max);assert(phase.hp<entry.hp,'Real health must fall between arrival and Undertow');
+  assert.equal(await t.button('trayClose').count(),1);
+  assert.deepEqual(await p.locator('#board').boundingBox(),board);
+  await t.screenshot('open-real-undertow',true);
+  await p.waitForFunction(()=>{
+   const hud=document.querySelector('#hud'),kicker=hud.querySelector('.kicker'),s=window.trayProbe.game.s;
+   return s.mode==='sail'&&!s.enemies.some(e=>e.kind==='unmooredB')&&
+     hud.querySelector('.bossReadout').hidden&&getComputedStyle(kicker).opacity==='1'&&/Wave 40\/40/.test(kicker.textContent);
+  },null,{timeout:27000});
+  assert.equal(await t.button('trayClose').count(),1);
+  t.noErrors();console.log('Real open-drawer Unmoored arrival and Undertow:',entry.label,'→',phase.label,'then ordinary Wave 40/40 returned.')
  }finally{await c.close()}
 }
 try{
