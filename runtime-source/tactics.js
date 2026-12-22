@@ -273,7 +273,7 @@ function resetTraps(g,i,t,full) {
   t.traps=Array.from({length:a.spots},(_,j)=>({
     d:Math.max(6,Math.min(route.length-8,q.d+21*(j-(a.spots-1)/2))),lane:q.lane,armed:full
   }));
-  t.stock=full?a.stock:0;t.reload=a.delay;t.deploy=0;
+  t.stock=full?a.stock:0;const r=g.reloadScale(i);t.reload=r>1?Math.round(a.delay*r):a.delay;t.deploy=0;
 }
 export function resetGear(g,t,i){
   if(t.type==='keel')delete t.crest;
@@ -310,7 +310,7 @@ export function strike(e,a,power=a.power,secondary=false,weak=1) {
     if(a.mark&&a.mark>=e.vulnerable){e.mark=43;e.vulnerable=a.mark}
   }
 }
-const reload=(g,i,n)=>Math.max(1,Math.round(n*(g.gold.includes(i)?.8:1)));
+const reload=(g,i,n)=>Math.max(1,Math.round(n*g.reloadScale(i)));
 
 export function prepare(g){
   g.relays=new Map();
@@ -551,7 +551,7 @@ export function fire(t,index,units) {
         targets.push(next);
       }
       const hits=key==='kelp'?inRange:a.radius?units.filter(e=>e.hp>0&&near(g.point(e),center)<=sq(a.radius)):targets;
-      for(const e of hits)strike(e,a,power,false,g.s.scoreRevision===2&&['dart','lens','ember'].includes(key)?bossHit(g,e,origin):1);
+      for(const e of hits)strike(e,a,power,false,g.s.scoreRevision>1&&['dart','lens','ember'].includes(key)?bossHit(g,e,origin):1);
       event(g,t,index,targets,info);
     }
   }

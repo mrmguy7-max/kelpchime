@@ -36,7 +36,7 @@ async function change(t,edition,ctx,url){
 }
 let local,b,t;
 try{
- const frozen=join(repo,'tests/released/static');
+ const frozen=process.env.KELP_V2_PINNED_DOCS||join(repo,'tests/released/static');
  if(existsSync(frozen)){
    await cp(frozen,baseline,{recursive:true});
  }else{

@@ -104,7 +104,7 @@ export function bossResolve(g,e) {
 const bounded=(v,lo,hi)=>Number.isInteger(v)&&lo<=v&&v<=hi;
 export function validBossState(e,s,l,w){
  const p=e.skiffPlan,m=e.unmooredMotion,d=e.mantisUntil;
- if(s.scoreRevision!==2)return !isNew(e.kind)&&p===undefined&&m===undefined&&d===undefined;
+ if(!(s.scoreRevision>1))return !isNew(e.kind)&&p===undefined&&m===undefined&&d===undefined;
  if(d!==undefined&&(isBoss(e.kind)||!bounded(d,s.tick,s.tick+PULSE)))return false;
  if(p!==undefined&&(!p||e.kind!=='skiffB'||!e.phase||!bounded(p.i,0,2)||
     !bounded(p.due,s.tick,s.tick+39)||p.gate===e.lane||!l.routes[p.gate]||!w.lanes.includes(p.gate)))return false;

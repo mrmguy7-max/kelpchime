@@ -35,6 +35,16 @@ export function stageScenery(stage,l){
  const fit=portrait.matches&&w&&h;
  const inset=parseFloat(getComputedStyle(stage).getPropertyValue('--b'))||0;
  const compact=w<=420&&document.documentElement.clientHeight<=680;
+ stage.classList.toggle('portraitBoard',!!(fit&&l.portrait));
+ if(fit&&l.portrait){
+   stage.classList.remove('mapFirst','coveWater');
+   stage.classList.add('lowObjectives');
+   stage.style.removeProperty('--map-end');
+   stage.style.setProperty('--coast-inset',inset+'px');
+   stage.dataset.region=l.region;
+   return
+ }
+ stage.style.removeProperty('--coast-inset');
  const clear=Math.min(h*.42,(compact?148:245)+inset);
  const height=l.height||450;
  let edge=fit?Math.min(h-clear,w*height/ceil):0;

@@ -4,6 +4,7 @@ import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {accessibility} from './controls.mjs';
 import {chapters} from '../docs/navigation.js';
+import {difficulties} from '../docs/catalog.js';
 import {KEY,runKey} from '../docs/storage.js';
 
 const before=await serve(0), {server,url}=before, browser=await launch();
@@ -13,6 +14,7 @@ function fixture(earned){
  const classic=Array(24).fill(0),surge=classic.slice(),tempest=classic.slice();
  for(const m of chapters[0].ids.slice(0,earned?6:5))surge[m]=tempest[m]=1;
  for(const m of chapters.at(-1).ids)tempest[m]=3;
+ if(earned)for(let i=0;i<tempest.length;i++)if(!tempest[i])tempest[i]=1;
  if(!earned)tempest[17]=2;
  const passage={version:1,through:null};
  return { [KEY]:JSON.stringify({schema:3,selected:'classic',prefs:{muted:true,reduced:true,still:true,speed:1,pauseEdit:true},charts:{
@@ -50,7 +52,7 @@ try {
  const p=ltd.p, prior=await snap(p);
  await opener(p).tap();const modal=trophy(p);
  await modal.locator('.trophy-watches').scrollIntoViewIfNeeded();
- assert.match(await modal.locator('.trophy-watches').innerText(),/Surge Trial: clear all six islands here on Surge\./i);
+ assert.match(await modal.locator('.trophy-watches').innerText(),/Surge Trial: clear all six islands here on Surge or Tempest\./i);
  assert.match(await modal.locator('.trophy-watches').innerText(),/Tempest No Bell: clear all six islands here on Tempest\./i);
  assert.equal(await modal.locator('[data-reward-run]').count(),0);
  assert.equal(await modal.locator('[data-crown]').getAttribute('data-crown'),'locked');
@@ -79,7 +81,12 @@ try {
    assert(await access.isVisible(),mode+' readable rules action');
    assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
    await t.act('forecast');assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),hint);
-   await t.act('dismiss');
+   await t.act('guide');
+   const {name,hp}=difficulties[noBell?'tempest':'surge'],basics=await t.panel('guide').innerText();
+   assert.match(basics,new RegExp(name+' · '+hp+'% enemy health'));
+   if(noBell){assert.match(basics,/Ring Bell is disabled in this Watch/);assert.doesNotMatch(basics,/Space starts a wave or uses Ring Bell/)}
+   else assert.match(basics,/Ring Bell pushes swimmers back/);
+   await t.act('dismiss');await t.act('dismiss');
    assert.doesNotMatch(await allText(p),/\bundefined\b/i,mode+' initial guidance');
    const label=await p.locator('#board').getAttribute('aria-label');
    if(noBell){

@@ -233,7 +233,9 @@ for(const [maps,layout] of [[stock,null],[levels,undefined]])test((layout===null
   }
  }
  t.diagnostic(JSON.stringify(m));
- assert.equal(m.maps,24);assert.equal(m.availableMaps,10);assert.equal(m.offeredPosts,81);
+ assert.equal(m.maps,24);assert.equal(m.availableMaps,10);
+ const authoredPosts=maps.filter(l=>l.open.includes('loom')).reduce((n,l)=>n+l.pads.length,0);
+ assert.equal(m.offeredPosts,layout===null?81:authoredPosts);
  if(layout===null){
   assert.equal(m.byGrade[5].geometric,444);assert.equal(m.byGrade[5].legal,437);
   assert.equal(m.legacy,95);assert.equal(m.fresh,2002);assert.equal(m.defaultChanges.length,5);

@@ -231,7 +231,7 @@ async function repair(url) {
 async function editions(url) {
   // Serve two distinct sealed editions from a temporary copy. Keep the page
   // open during installation, then close it normally to allow activation.
-  const browser=await launch();
+  const browser=await launch(process.env.KELP_ENGINE||'chromium');
   const ctx=await contextFor(browser,phone);
   const file=join(dir,'index.html');
   const original=await readFile(file,'utf8');
@@ -244,6 +244,8 @@ async function editions(url) {
   try {
     let current=await watchPage(ctx,url,'previous');
     const saved=await firstWatch(current);
+    const cue=t=>t.p.locator('#home button[data-do=install]').filter({hasText:'Update ready'});
+    assert.equal(await cue(current).count(),0,'no update clutter before a worker is waiting');
     // A different app on a shared origin must be left intact. Use only our own
     // disposable sentinel cache in this isolated profile.
     await current.p.evaluate(async()=>(await caches.open('isolated-qa-sentinel')).put('qa-keep',new Response('ok')));
@@ -255,12 +257,30 @@ async function editions(url) {
       assert.equal(await p.title(),prior);
       assert.equal(await p.evaluate(async()=>new DOMParser().parseFromString(await (await fetch('./')).text(),'text/html').title),prior);
       assert.deepEqual(await current.state(),saved.run);
-      await current.act('settings');await current.act('install');
+      assert.equal(await cue(current).isVisible(),false,'not a live-game control');
+      await current.act('home');await cue(current).waitFor();
+      for(const size of [{width:320,height:568},{width:568,height:320},phone]){
+        await p.setViewportSize(size);
+        await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        const stats=await cue(current).evaluate(button=>{
+          const q=button.getBoundingClientRect();
+          const neighbors=[...document.querySelectorAll('#home #menu button,#home .extras button,#home .utility button')]
+            .filter(b=>b!==button).map(b=>b.getBoundingClientRect());
+          const area=q.width>=44&&q.height>=44&&q.left>=0&&q.top>=0&&q.right<=innerWidth&&q.bottom<=innerHeight;
+          const collision=neighbors.some(r=>Math.min(r.right,q.right)-Math.max(r.left,q.left)>1&&Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top)>1);
+          return {area,collision,hit:button.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))};
+        });
+        assert.deepEqual(stats,{area:true,collision:false,hit:true},'waiting-only Home cue '+JSON.stringify(size));
+      }
+      await current.act('install');
       assert.match(await current.panel('install').innerText(),/new edition/);
+      assert.equal(await p.title(),prior,'the cue does not reload or activate a worker');
+      assert.deepEqual(await current.state(),saved.run,'reading the notice never changes the saved watch');
       current.noErrors();await p.close();
       current=await watchPage(ctx,url,'next-edition');
       await current.offlineReady();
       assert.equal(await current.p.title(),next);
+      assert.equal(await cue(current).count(),0,'no stale update notice after activation');
       assert.equal(await current.p.evaluate(async()=>await (await caches.match('qa-keep')).text()),'ok');
       assert.deepEqual((await current.log()).prefs,saved.prefs);
       await current.act('go');await current.panel('pause').waitFor();

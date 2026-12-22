@@ -1,5 +1,6 @@
 import {gear} from './catalog.js';
 import {coin,icon,sprite} from './icons.js';
+import {keelReason} from './keel.js';
 
 export const hotkeys='1234567890QWERTY';
 
@@ -13,13 +14,14 @@ export function towerPicker(open,startAt=0){
     const k=gear[type],hot=hotkeys[i];
     return `<button class="pick" type="button" style="--tone:${k.color}" data-do="pick" data-type="${type}"
       aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
-      ${type==='keel'?'<i class="newTower" hidden>New</i>':''}${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${coin(k.cost)}</span>
+      ${type==='keel'?'<i class="newTower" hidden>New</i>':''}${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${coin(k.cost)}${type==='keel'?'<span class="keelStatus" hidden></span>':''}</span>
       <span class="sr"> shells · ${i+1} of ${open.length}</span>
       <span class="hotkey" aria-hidden="true">${hot}</span></button>`
   }).join('');
   root.innerHTML=arrow(-1,'previous')+`<div class="towerStrip" role="group" aria-label="Available towers">${choices}</div>`+arrow(1,'next');
   const [back,strip,next]=root.children,cards=[...strip.children];
-  const keel=root.querySelector('.newTower');
+  const keel=root.querySelector('.newTower'),keelCard=keel?.closest('button'),keelStatus=keelCard?.querySelector('.keelStatus');
+  const keelPrice=keelCard?.querySelector('.coins');
   let anchor=startAt,step,visible,width;
   function position(){
     if(root.clientWidth!==width)return;
@@ -76,8 +78,13 @@ export function towerPicker(open,startAt=0){
     e.preventDefault();
     cards[index]?.focus({preventScroll:true})
   });
-  function update(type,money,newKeel){
-    if(keel)keel.hidden=!newKeel;
+  function update(type,money,newKeel,limit){
+    if(keel){
+      keel.hidden=!newKeel;
+      keelStatus.hidden=!limit;keelPrice.hidden=!!limit;
+      keelStatus.textContent=limit==='cap'?'1 per watch':'Between waves';
+      keelCard.setAttribute('aria-description',keelReason[limit]||'');
+    }
     for(const card of cards){
       card.setAttribute('aria-pressed',String(card.dataset.type===type));
       card.classList.toggle('dim',gear[card.dataset.type].cost>money)

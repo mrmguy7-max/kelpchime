@@ -3,6 +3,8 @@
 import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
 import {orders} from './plans.mjs';
+import {normalScore,COAST_SCORE} from '../docs/scores.js';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {KEY,runKey} from '../docs/storage.js';
 import {trackFor} from '../docs/map-layout.js';
@@ -24,9 +26,9 @@ export function sail(g,ring=false){
  }
  return g.s
 }
-export function checkpoint(id,wave,mode='classic',sequence=null,buy=true,layout){
+export function checkpoint(id,wave,mode='classic',sequence=null,buy=true,layout,revision){
  const q=sequence||orders(id,mode,undefined,layout);
- const game=new Game(id,undefined,mode,{layout});game.s.runId='qa-'+id+'-'+mode;
+ const game=new Game(id,undefined,mode,{layout,revision});game.s.runId='qa-'+id+'-'+mode;
  for(let i=1;i<wave;i++){
    spend(game,q);sail(game);
    assert.equal(game.s.mode,'plan','lost before snapshot at '+id+' wave '+i)
@@ -34,6 +36,17 @@ export function checkpoint(id,wave,mode='classic',sequence=null,buy=true,layout)
  if(buy)spend(game,q);
  assert.equal(game.s.wave+1,wave);assert.ok(Game.restore(game.s));
  return {game,state:clone(game.s),queue:q}
+}
+const score3Plans=JSON.parse(readFileSync(new URL('./score3-shore-surface-plans.json',import.meta.url),'utf8'));
+const deepScore3=JSON.parse(readFileSync(new URL('./score3-reef-paid-plans.json',import.meta.url),'utf8'));
+export const currentRecipe=(id,mode='classic')=>score3Plans[id+'/'+mode]??deepScore3[id+'/'+mode];
+export function currentCheckpoint(id,wave,mode='classic',sequence=null,buy=true){
+ const revision=normalScore(mode),layout=levels[id].layout;
+ const recipe=currentRecipe(id,mode);
+ // A scenario with intentional interim refits must pass a reviewed
+ // command queue explicitly rather than inherit an old plan.
+ assert.ok(sequence||recipe,'Supply the paid current-score queue for '+id+'/'+mode);
+ return checkpoint(id,wave,mode,sequence||orders(id,mode,recipe.slice(0,2),layout),buy,layout,revision)
 }
 export async function loadWatch(t,state,prefs={},wins={}){
  const {id,difficulty:mode,free,layout,scoreRevision:revision=1}=state;
@@ -43,7 +56,7 @@ export async function loadWatch(t,state,prefs={},wins={}){
    const track=trackFor(Number(i),credit.layout),key=track?track+'Wins':'wins';
    (chart[key]??={})[i]=credit;
  }
- const keeper={schema:3,selected:mode,scoreRevision:revision,charts:{[mode]:revision===2?{extended:chart}:chart},prefs:{muted:true,...prefs}};
+ const keeper={schema:3,selected:mode,scoreRevision:revision,charts:{[mode]:revision===COAST_SCORE?{coastScore:chart}:revision===2?{extended:chart}:chart},prefs:{muted:true,...prefs}};
  const watch={schema:state.towers.some(x=>x?.type==='keel')?5:layout?4:3,state};
  await t.p.evaluate(({keeper,KEY,key,watch})=>{
    localStorage.setItem(KEY,JSON.stringify(keeper));
@@ -58,7 +71,7 @@ export async function openWatch(t,state,prefs={},wins={}){
  }else await t.act('go');
  await t.p.locator('#seabed').waitFor({state:'hidden'});
  assert.equal(await t.p.locator('#hud h2').innerText(),levels[state.id].name);
- assert.deepEqual(await t.state(state.id,state.difficulty,state.free),state);
+ assert.deepEqual(await t.state(state.id,state.difficulty,state.free,state.scoreRevision??1),state);
 }
 
 // JS engines may differ by an ulp in Math.hypot. Only ephemeral flight

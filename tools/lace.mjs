@@ -4,7 +4,7 @@ import {Game} from '../docs/game.js';
 import assert from 'node:assert/strict';
 
 export function opening() {
-  const g=new Game(8);
+  const g=new Game(8,undefined,'classic',{layout:null});
   assert(!g.level.reefTrial);
   for(const [p,k] of [[1,'dart'],[3,'lens'],[6,'bomb']])assert(g.build(p,k));
   for(let n=0;n<2;n++){

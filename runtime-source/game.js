@@ -1,6 +1,6 @@
 import {levelFor,levels} from './levels.js';
 import {hasLayout} from './map-layout.js';
-import {LONG_SCORE,scoreAllowed} from './scores.js';
+import {scoreAllowed} from './scores.js';
 import {bossTick,bossMotion,bossResolve,validBossState} from './bosses.js';
 import {at} from './routes.js';
 import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove} from './tactics.js';
@@ -72,16 +72,18 @@ export class Game {
       tick:0, next:0, serial:0, bell:0, kills:0, uses:0, leaks:[],
       towers:this.level.pads.map(()=>null), enemies:[], checkpoint:null, rewound:false, bounty:0, receipt:null
     };
-    if(revision===LONG_SCORE)this.s.scoreRevision=revision;
+    if(revision>1)this.s.scoreRevision=revision;
     if(this.level.reefTrial)this.s.reefCourse=1;
     if(this.level.fixture)this.s.fixture=this.level.fixture;
     if(this.level.layout)this.s.layout=this.level.layout;
     this.paused=false;
   }
   get wave() {return this.level.waves[this.s.wave]}
+  clearPay(i=this.s.wave) {return this.level.waves[i]?.pay??this.level.stipend}
   get open() {return keelOffered(this)?[...this.level.open,'keel']:this.level.open}
   get maxLife() {return this.level.hearts||LIFE}
   get gold() {return this.level.lights?.[this.s.wave]||this.level.gold}
+  reloadScale(i) {return this.gold.includes(i)?.8:1}
   get peals() {return this.level.peals||1}
   interest(reserve) {return this.level.interest?Math.min(40,Math.floor(reserve/5)):0}
   health(kind,wave=this.wave) {
@@ -214,7 +216,7 @@ export class Game {
       if(healed) this.emit({kind:'heal',...p});
     }
     const factor=1-e.slow*(info.boss?.48:1);
-    const push=this.s.scoreRevision===LONG_SCORE?bossMotion(this,e):1;
+    const push=this.s.scoreRevision>1?bossMotion(this,e):1;
     e.d+=info.speed*factor*(e.dash?2.25:1)*push/HZ;
     if(e.dash) e.dash--;
     accrue(e);
@@ -222,7 +224,7 @@ export class Game {
   fire(t,index,units) {return fire.call(this,t,index,units)}
   resolve(e) {
     const s=this.s,b=beasts[e.kind],p=this.point(e);
-    if(b.boss&&!(s.scoreRevision===LONG_SCORE&&bossResolve(this,e))) {
+    if(b.boss&&!(s.scoreRevision>1&&bossResolve(this,e))) {
       while(e.phase<2&&e.hp<=e.max*(2-e.phase)/3) {
         ++e.phase;
         if(e.kind==='h') {
@@ -259,7 +261,7 @@ export class Game {
       const q=queue[s.next++];
       this.spawn(q.kind,q.lane);
     }
-    if(s.scoreRevision===LONG_SCORE)bossTick(this);
+    if(s.scoreRevision>1)bossTick(this);
     s.tick++;
     const units=s.enemies;
     for(const e of units) this.move(e);
@@ -277,7 +279,7 @@ export class Game {
       s.checkpoint=null;
 
 
-      const award=this.level.stipend;
+      const award=this.clearPay();
       s.money+=award+interest;
       s.receipt={wave:s.wave+1,bounty:s.bounty,award,interest,balance:s.money};
       s.bounty=0;
@@ -305,7 +307,9 @@ export class Game {
     // A missing geometry marker is the original complete geometry, even for
     // the expanded score. Do not reinterpret saved swimmers or tower IDs.
     const layout=hasLayout(s.id)?s.layout??null:levels[s.id].layout;
-    const game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout}),current=game.level;
+    let game;
+    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout})}catch{return null}
+    const current=game.level;
     const retired=revision===1&&current.retiredRoutes&&s.layout===undefined;
     if(!retired&&s.layout!==current.layout)return null;
     if(s.recharted!==undefined&&(!s.layout||s.recharted!==true||s.mode!=='plan'))return null;
@@ -319,7 +323,7 @@ export class Game {
     if(!validInt(s.wave,0,l.waves.length-1))return null;
     game.s=s;
     const receipt=(v,n)=>n===0?v===null:v&&v.wave===n&&validInt(v.bounty,0,l.contract?0:50000)&&
-      v.award===l.stipend&&validInt(v.interest,0,l.interest?40:0)&&validInt(v.balance,0,50000);
+      v.award===game.clearPay(n-1)&&validInt(v.interest,0,l.interest?40:0)&&validInt(v.balance,0,50000);
     const pos=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<1400&&Math.abs(p.y)<1400;
     const incoming=l.reefTrial&&s.reefCourse==null;
     if(l.reefTrial&&!incoming&&s.reefCourse!==1)return null;

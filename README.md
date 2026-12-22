@@ -20,25 +20,25 @@ Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover
 
 ## Practice and Rescue Watch
 
-Both are available from the home screen. Start each wave yourself. **Reset** immediately restores the starting position. Use **Pause → Return to campaign** to leave. Reloading also ends the attempt. Your campaign, Freeplay and saved settings stay as you left them.
+Open **Activities** on the home screen. Clear all 24 islands on Classic or higher to unlock Practice; completing all 24 on Surge or Tempest also opens Rescue Watch. Clear all 24 on Tempest to open Lean Budget. Each unlock needs one qualifying difficulty, not a mix. Start each practice or rescue wave yourself. **Reset** immediately restores the starting position. Use **Pause → Return to campaign** to leave. Reloading also ends the attempt. Your campaign, Freeplay and saved settings stay as you left them.
 
 - **Practice** uses all 15 standard towers on Lace Reef at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
 - **Rescue Watch** puts you in charge of Breakwater Mouth on Surge. You inherit two western towers, three hearts and 130 shells. Defend waves 5 and 6. Watch the short eastern channel. Check each gate’s escapes before you plan the second wave.
 
 ## Four seas
 
-Each chart has six islands, each with its own recorded score. The Classic campaign includes 414 waves. Choose from 15 standard towers. Leviathan Keel opens at wave 12 or in Freeplay where a post has a valid outlet. Its crests follow the active channels; refit it between waves. The Field Guide covers all towers, 14 kinds of swimmers and the full paintings.
+Each chart has six islands, each with its own recorded score. The Classic campaign includes 504 waves. Choose from 15 standard towers. Leviathan Keel opens at wave 12 or in Freeplay where a post has a valid outlet. Its crests follow the active channels; refit it between waves. The Field Guide covers all towers, 14 kinds of swimmers and the full paintings.
 
-| Sea | Classic waves per island | Opening | Final island |
-| --- | ---: | --- | --- |
-| Shore | 12 | Kitewater Reach | Twin Inlets |
-| Surface | 12 | Ferry Switch | Tide Moorings |
-| Reef | 20 | Lace Reef | Pearl Beds |
-| Abyss | 25 | Sunken Kiln | The Last Peal |
+| Sea | Classic | Surge | Tempest | Opening | Final island |
+| --- | ---: | ---: | ---: | --- | --- |
+| Shore | 12 | 22 | 32 | Kitewater Reach | Twin Inlets |
+| Surface | 18 | 28 | 38 | Ferry Switch | Tide Moorings |
+| Reef | 24 | 34 | 44 | Lace Reef | Pearl Beds |
+| Abyss | 30 | 40 | 50 | Sunken Kiln | The Last Peal |
 
 ## Choose a difficulty
 
-Each difficulty has its own chart. Surge adds six campaign waves per island (558 total); Tempest adds twelve (702 total). Both keep six optional Freeplay waves. Their four final islands add Breakwater Crown, Skiff, Choir Mantis and The Unmoored. Returning players can find their original harder watches and Freeplay under **Original campaign saves**. Sales round down, and the sale quote shows the exact partial refund.
+Each difficulty has its own chart. Compared with Classic, Surge adds 10 campaign waves per island (744 total), and Tempest adds 20 (984 total). Every difficulty has six optional Freeplay waves after a win. On Surge and Tempest, the four regional final islands feature Breakwater Crown, Skiff, Choir Mantis and The Unmoored. The sea chart shows only the current course. Earlier stars, receipts and paid saves are kept, but an older score can't resume in the new waves. Clear the current course to start a fresh Freeplay. Sales round down, and the sale quote shows the exact partial refund.
 
 | Mode | Enemy health | Ordinary refund |
 | --- | ---: | --- |
@@ -46,9 +46,13 @@ Each difficulty has its own chart. Surge adds six campaign waves per island (558
 | Surge | 120% | 70% |
 | Tempest | 140% | 50% |
 
+## Keeper of the Four Seas
+
+Earn all 216 ranked stars to unlock the Keeper Bell appearance and **Master’s Watch** from Trophies. Build an unranked watch on an existing island, choose a difficulty and wave count, and keep up to five named setups. Leave each site at its map default or choose Neutral, Fast (20% shorter reload) or Slow (25% longer reload). Keel recovery and Loom crossings stay the same. These watches never change ranked stars, campaign progress, or paid Freeplay.
+
 ## Controls
 
-Change both pace controls on the main menu, in **Pause** or in **Pause → Settings**.
+Change pace from **Pause** or **Settings** on the main menu.
 
 - **Pause while editing** starts on. Selecting a post holds the wave or countdown while you build or upgrade. Close the editor to resume. Cancel a held auto-start before closing the editor to keep waiting. Turn this setting off to keep playing during edits.
 - **Auto-start** starts off. Choose **3 seconds** or **Instant** beside **Start wave**. Tap **Cancel** during a countdown to wait. Instant advances as soon as the wave ends. Start the first campaign and Freeplay waves yourself, along with retries and restored waves.
@@ -59,11 +63,11 @@ Use Tab to reach a site and Enter to select it. On a tower button, Left and Righ
 
 ## Install and keep your game
 
-Open the game online and check **Settings → Install & offline play** for offline readiness before disconnecting. Allow about 43 MB of storage for the game, plus temporary space for updates. In Android Chrome, use Install app or Add to Home screen when offered. In iPhone Safari, open Share and choose Add to Home Screen. Appearance and install eligibility depend on the device and browser.
+Open the game online and check **Settings → Install & offline play** for offline readiness before disconnecting. Allow about 45 MiB of storage for the game, plus temporary space for updates. In Android Chrome, use Install app or Add to Home screen when offered. In iPhone Safari, open Share and choose Add to Home Screen. Appearance and install eligibility depend on the device and browser.
 
 The browser stores each edition separately on this device. The four-sea edition begins a fresh campaign and carries forward compatible settings. The previous campaign remains available if the earlier edition is restored. Keep using the same browser profile and origin. Clearing site data removes local saves. A session-only warning means the latest watch still needs storage space. Keep that window open while resolving it.
 
-An update waits for the previous edition's tabs and standalone windows to close. Check that the watch is saved before closing. Then reopen online for the new version.
+When Home shows **Update ready**, open it for instructions. An update waits for the previous edition's tabs and standalone windows to close. Check that your watch is saved, close all Kelpchime windows, and reopen to switch editions.
 
 ## Run locally
 

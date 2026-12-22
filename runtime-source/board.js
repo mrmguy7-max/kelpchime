@@ -1,4 +1,4 @@
-import {ownedCrown,crownInlay} from './trophy-reward.private.js';
+import {currentBell,crownInlay,keeperInlay} from './trophy-reward.private.js';
 import {raster as layer,brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
 import {gear,beasts,directed,linked,HZ} from './catalog.js';
 import {WIDTH,HEIGHT,distance} from './routes.js';
@@ -28,13 +28,16 @@ const mark=(ctx,text,x,y,r=7,active=true,opaque=false)=>{
 };
 // Touch targets overlap on short screens even when the painted stands don't.
 // Split only their shared edge by nearest center; hit testing/keyboard stay native.
-function padMask(i,points,size){
+export function padMask(i,points,size){
  const a=points[i],h=size/2;let boundary;
  for(const b of points){
   const dx=b.x-a.x,dy=b.y-a.y,d=dx*dx+dy*dy;
   if(d===0||d>=size*size)continue;
   boundary??=[[-h,-h],[h,-h],[h,h],[-h,h]];
-  const next=[],side=p=>dx*p[0]+dy*p[1]-d/2;
+  // Layout and raster rounding can otherwise leave a subpixel dead
+  // strip between the two independently clipped native buttons.
+  const seam=.42*Math.sqrt(d);
+  const next=[],side=p=>dx*p[0]+dy*p[1]-d/2-seam;
   let u=boundary.at(-1),before=side(u);
   for(const v of boundary){
    const after=side(v);
@@ -102,13 +105,13 @@ function drape(ctx,img,l,dx,dy,col){
  if(dx>8){margin(w,0,0,dx,h,.71);margin(0,h,Math.PI,dx,h,.72)}
  if(dy>8){margin(0,0,-Math.PI/2,dy,w,.42);margin(w,h,Math.PI/2,dy,w,.42)}
 }
-function bottom(ctx,img,l,dx,dy){
+function bottom(ctx,img,l,dx,dy,below=dy){
  const w=WIDTH,h=l.height||HEIGHT;
  // Extend the water color across aspect-ratio gutters. The playable center
  // retains the native proportions of the selected painting.
  ctx.save();
  const col=['#063a41','#061b33','#052433','#061331'][l.region];
- ctx.fillStyle=col;ctx.fillRect(-dx-2,-dy-2,w+2*dx+4,h+2*dy+4);
+ ctx.fillStyle=col;ctx.fillRect(-dx-2,-dy-2,w+2*dx+4,h+dy+below+4);
  if(img){
   if(dx>0||dy>0)drape(ctx,img,l,dx,dy,col);
   if(l.id===23&&dx>0){
@@ -128,12 +131,24 @@ function bottom(ctx,img,l,dx,dy){
    }
   }
   if(l.transform)paintRegistered(ctx,img,w,l.transform);else ctx.drawImage(img,0,0,w,h);
+  if(l.portrait&&below>0){
+   // Only the quiet water beneath the cockpit is continued. The painted
+   // channel/ports/posts are never remapped into this non-playable apron.
+   const beyond=Math.max(l.portrait.activeBottom,...l.pads.map(p=>p.y+22));
+   const band=Math.min(90,below+3,Math.max(2,h-beyond-7)),aw=img.naturalWidth||img.width,ah=img.naturalHeight||img.height;
+   ctx.save();ctx.translate(0,h*2);ctx.scale(1,-1);
+   ctx.drawImage(img,0,ah-band*ah/h,aw,band*ah/h,0,h-band,w,band);
+   ctx.restore();
+   ctx.fillStyle=ctx.createLinearGradient(0,h,0,h+Math.min(150,below));
+   ctx.fillStyle.addColorStop(0,col+'00');ctx.fillStyle.addColorStop(1,col);
+   ctx.fillRect(0,h,w,below+1)
+  }
   const {grad,rect}=brush(ctx);
   if(dx>3&&l.id!==23){
    rect(-Math.min(dx,29),0,Math.min(dx,29),h,grad(-Math.min(dx,29),0,0,0,col+'00',col+'a4'));
    rect(w,0,Math.min(dx,29),h,grad(w,0,w+Math.min(dx,29),0,col+'a4',col+'00'))
   }
-  if(l.id!==23){ctx.strokeStyle='#ffdc8e54';ctx.lineWidth=1;ctx.strokeRect(0,0,w,h)}
+  if(l.id!==23&&!l.portrait){ctx.strokeStyle='#ffdc8e54';ctx.lineWidth=1;ctx.strokeRect(0,0,w,h)}
  }
  ctx.restore()
 }
@@ -405,7 +420,7 @@ export class Board {
  }
  bind(game){
   this.base=layer();fans.clear();
-  this.game=game;this.ports=gatesFor(game.level);this.crownBell=ownedCrown();this.ready=false;this.effects.length=0;this.bg=null;
+  this.game=game;this.ports=gatesFor(game.level);this.bellSkin=currentBell();this.ready=false;this.effects.length=0;this.bg=null;
   this.age=0;this.clock=0;this.onLoading?.(true);
   this.swim=new SwimLayer((lane,d)=>sampleChannel(game.level.routes[lane],d),{
    maxOffset:(lane,d,r)=>{
@@ -494,9 +509,27 @@ export class Board {
   const l=this.game.level,height=l.height||HEIGHT;
   const ratio=Math.min(2.5,window.devicePixelRatio||1,Math.sqrt(2600000/(w*h)));
   this.w=w;this.h=h;this.dpr=ratio;
-  const apron=l.id===23?16:0;
-  this.zoom=Math.min(w/(WIDTH+apron*2),h/height);
-  this.dx=(w-this.zoom*WIDTH)/2;this.dy=(h-this.zoom*height)/2;
+  const parent=this.canvas.parentElement,portrait=parent.classList.contains('portraitBoard');
+  const apron=l.id===23&&!l.portrait?16:0;
+  let room=Infinity;
+  if(portrait){
+   const css=getComputedStyle(parent),safe=parseFloat(css.getPropertyValue('--coast-inset'))||0;
+   // The compact full roster is 8–9px taller when more cards wrap.
+   // Use the same protective bounds with it open or closed.
+   const available=h-(w<=350?141:135)-safe;
+   const deepest=Math.max(...l.pads.map(p=>p.y));
+   room=Math.max(.25,Math.min(available/l.portrait.activeBottom,(available-22)/deepest));
+  }
+  this.zoom=Math.min(w/(WIDTH+apron*2),h/height,room);
+  this.dx=(w-this.zoom*WIDTH)/2;this.dy=portrait?0:(h-this.zoom*height)/2;
+  const styles=parent.parentElement.style,cap='--workshop-room';
+  if(portrait){
+   const bottom=Math.max(l.portrait.activeBottom*this.zoom,Math.max(...l.pads.map(p=>p.y))*this.zoom+22);
+   const safe=parseFloat(getComputedStyle(parent).getPropertyValue('--coast-inset'))||0;
+   const max=Math.floor(h-bottom-safe-11)+'px';
+   if(styles.getPropertyValue(cap)!==max)styles.setProperty(cap,max);
+  }else if(styles.getPropertyValue(cap))styles.removeProperty(cap);
+  this.bottomApron=portrait?Math.max(0,h/this.zoom-height):this.dy/this.zoom;
   // Canvas dimension setters clear the bitmap even when the value is unchanged.
   // Still recompute projections and repaint for scene changes and recovery.
   const backingWidth=Math.round(w*ratio),backingHeight=Math.round(h*ratio);
@@ -634,12 +667,16 @@ export class Board {
   if(this.backgroundKey!==key){
    this.backgroundKey=key;
    const q=this.base.getContext('2d',{alpha:false});q.resetTransform();this.transform(q);
-   bottom(q,this.bg,l,this.dx/this.zoom,this.dy/this.zoom);channel(q,l,g.wave.lanes,this.contrast);
-   if(this.crownBell)crownInlay(q,this.ports,this.contrast);
+   bottom(q,this.bg,l,this.dx/this.zoom,this.dy/this.zoom,this.bottomApron);channel(q,l,g.wave.lanes,this.contrast);
+   if(this.bellSkin==='abyss-crown')crownInlay(q,this.ports,this.contrast);
+   if(this.bellSkin==='keeper-bell')keeperInlay(q,this.ports,this.contrast);
    liftPorts(this.base,this.ports)
   }
   ctx.resetTransform();ctx.drawImage(this.base,0,0);this.transform(ctx);
-  if(this.motion&&!this.still)living(ctx,l,time);
+  if(this.motion&&!this.still){
+   living(ctx,l,time);
+   if(this.bellSkin==='keeper-bell')keeperInlay(ctx,this.ports,this.contrast,time)
+  }
   const {line,oval,at,poly}=brush(ctx);
   if((l.reefTrial||this.motion&&!this.still)&&s.mode==='plan'&&!(globalThis.KELP_WATCH&&s.wave>2))for(const lane of g.wave.lanes) {
     const route=l.routes[lane];
@@ -664,15 +701,14 @@ export class Board {
   const sel=this.selection,info=preview(g,sel);
   if(info)showReach(ctx,g,sel,info);
   drawingTethers(ctx,g,info?.type==='loom'?info.i:null);
-  const east=g.gates&&s.mode==='plan'&&!info;
-  if(east){
-    // Trace only the short channel, using the same samples as swimmers.
-    const q=l.routes[1].samples;
+  if(g.gates&&s.mode==='plan'&&!info){
+    // The authored Gate B channel connects the existing gate badge and
+    // Bell. No independent circles or pad hints can drift off its course.
+    const {samples:q,length}=l.routes[1];
     ctx.save();ctx.setLineDash([4,7]);ctx.lineWidth=2.4;ctx.strokeStyle='#fff1a8';
-    ctx.beginPath();for(let j=14;j<q.length-33;j+=3)ctx.lineTo(q[j].x,q[j].y);
+    ctx.beginPath();ctx.moveTo(q[14].x,q[14].y);
+    for(let j=17;j<=length-8;j+=3)ctx.lineTo(q[j].x,q[j].y);
     ctx.stroke();ctx.restore();
-    oval(405,q[0].y,14,14,null,cream,1.8);
-    oval(394,q.at(-1).y-5,24,27,null,cream,2);
   }
   const wantHint=!l.id&&!s.towers.some(Boolean)&&!info&&!s.wave;
   for(let i=0;i<l.pads.length;i++){
@@ -690,7 +726,6 @@ export class Board {
      oval(p.x,p.y,r+3,(r+3)*.78,null,ink,4.5);
      oval(p.x,p.y,r+3,(r+3)*.78,null,chosen?cream:bonus?gold:'#fff',2.1)
     }
-    if(east&&!t&&p.x>250)oval(p.x,p.y,r+3,(r+3)*.78,null,cream,1.7);
     if(bonus)sparkle(ctx,p.x+r*.83,p.y-r*.53,4.9,'#ffe274');
     if(!t&&!chosen){
       const focus=wantHint&&i===1;

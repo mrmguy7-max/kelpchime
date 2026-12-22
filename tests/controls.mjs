@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {levels} from '../docs/levels.js';
 import {runKey} from '../docs/storage.js';
-import {WIDTH,HEIGHT} from '../docs/routes.js';
 
 const axePath=createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
@@ -50,15 +49,23 @@ export async function fits(t,stage) {
   assert.deepEqual(issues,[],t.label+' · '+stage);
 }
 
-// Tap from the independent channel dimensions, never the button's bounding box.
-// This catches a misregistered overlay even if every element can still be clicked.
+// Convert authored world points using the *drawn* board transform, never
+// the HTML hitboxes or a second copy of the renderer's camera-fit formula.
+export async function paintedPads(t,id) {
+  return t.p.locator('#board').evaluate((canvas,pads)=>{
+    const r=canvas.getBoundingClientRect(),m=canvas.getContext('2d').getTransform();
+    const sx=r.width/canvas.width,sy=r.height/canvas.height;
+    return pads.map(({x,y})=>[
+      r.left+(m.a*x+m.c*y+m.e)*sx,
+      r.top+(m.b*x+m.d*y+m.f)*sy
+    ]);
+  },levels[id].pads)
+}
 export async function hit(t,id,number,offset=0) {
-  const b=await t.p.locator('#board').boundingBox();
-  const height=levels[id].height||HEIGHT;
-  const z=Math.min(b.width/(WIDTH+(id===23?32:0)),b.height/height);
-  const origin=levels[id].pads[number-1];
-  const x=b.x+(b.width-WIDTH*z)/2+origin.x*z+offset;
-  const y=b.y+(b.height-height*z)/2+origin.y*z;
+  const centers=await paintedPads(t,id),[cx,y]=centers[number-1],preferred=cx+offset;
+  // When two minimum targets touch, tap the near edge only if that point
+  // is physically closer to the requested pad than any of its neighbors.
+  const x=centers.some(([a,b],i)=>i!==number-1&&Math.hypot(a-preferred,b-y)<Math.abs(offset)+.5)?cx:preferred;
   if(t.touch)await t.p.touchscreen.tap(x,y);else await t.p.mouse.click(x,y);
   const selected=t.p.locator('#posts [aria-pressed="true"]');
   assert.equal(await selected.count(),1,'must hit exactly one site');

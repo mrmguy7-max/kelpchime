@@ -13,6 +13,7 @@ const ledger=(()=>{
  const classic=Array(24).fill(0),surge=classic.slice(),tempest=classic.slice();
  for(const m of chapters[0].ids)surge[m]=tempest[m]=1;
  for(const m of chapters.at(-1).ids)tempest[m]=3;
+ for(let i=0;i<tempest.length;i++)if(!tempest[i])tempest[i]=1;
  const passage={version:1,through:null};
  return JSON.stringify({schema:3,selected:'classic',prefs:{muted:true,reduced:true,still:true,speed:1,pauseEdit:true},charts:{
   classic:{stars:classic,last:0,passage},surge:{stars:surge,last:0,passage},tempest:{stars:tempest,last:17,passage}

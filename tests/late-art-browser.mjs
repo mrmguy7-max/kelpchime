@@ -6,7 +6,7 @@ import {Game} from '../docs/game.js';
 import {levels} from '../docs/levels.js';
 import {KEY,LogBook} from '../docs/storage.js';
 import {orders} from './plans.mjs';
-import {initial,memory,id as keelId,mode as keelMode,keelPost} from './score-keel-fixture.mjs';
+import {initial,memory,id as keelId,mode as keelMode} from './score-keel-fixture.mjs';
 
 const events={
  crownB:['crownCrack'],
@@ -139,7 +139,7 @@ try{
  server=await serve();b=await launch();
  for(const [id,k] of filter){
   const m=k==='keelMax'?keelMode:mode;
-  const e=k==='keelMax'?initial():earned(id);
+  const e=k==='keelMax'?initial(true):earned(id);
   const ctx=await b.newContext({...options(size),deviceScaleFactor:profile==='desktop'?1:3,serviceWorkers:'block',
     reducedMotion:still?'reduce':'no-preference'});
   const t=await watchPage(ctx,server.url,profile+'-'+k);
@@ -149,7 +149,7 @@ try{
   assert.equal(await t.p.locator('#hud h2').textContent(),levels[id].name);
   await trace(t.p,k);await guide(t,k);
   if(k==='keelMax'){
-   const wallet=await t.money(),refund=e.g.refund(keelPost);
+   const keelPost=e.post,wallet=await t.money(),refund=e.g.refund(keelPost);
    await t.issue(['sell',keelPost]);await t.issue(['build',keelPost,'keel']);
    await t.p.waitForFunction(()=>window.lateProof.pictures.keel>0);
    await t.p.screenshot({path:shots+'/'+profile+'-keel-base.png',animations:'disabled'});

@@ -34,7 +34,7 @@ function win(ctor,mode,revision,version){
  assert.equal(g.s.mode,'won');return g;
 }
 test('both wet lanes end at one physical Bell; painted pads give a base tower real reach',()=>{
- const a=levelFor(id,'classic',1,false,1,null),b=levelFor(id,'classic',1);
+ const a=levelFor(id,'classic',1,false,1,null),b=levelFor(id,'classic',1,false,1,layout);
  assert.deepEqual(a.routes.map(q=>q.length),[770,769]);
  assert.deepEqual(b.routes.map(q=>q.length),[838,839]);
  assert.equal(b.height,532);assert.equal(b.bellTowers,1);assert.equal(b.pads.length,8);
@@ -60,7 +60,7 @@ for(const [mode,revision] of modes)test(mode+'/'+revision+' original live swimme
  assert.equal(exact.level.layout,undefined);assert.deepEqual(exact.level.pads[7],old.level.pads[7]);
  assert.deepEqual(exact.point(exact.s.enemies[0]),old.point(old.s.enemies[0]));
  assert.equal(d.getItem(legacy),bytes);
- d.fail=true;const replacement=new Game(id,undefined,mode,{revision});assert(!book.checkpoint(replacement,true));
+ d.fail=true;const replacement=new Game(id,undefined,mode,{revision,layout});assert(!book.checkpoint(replacement,true));
  assert.equal(book.runs.get(id).runId,old.s.runId);assert.equal(d.getItem(legacy),bytes);assert.equal(d.getItem(tall),null);
  d.fail=false;assert(book.checkpoint(replacement,true));assert(book.watchSaved(replacement));
  assert.equal(d.getItem(legacy),bytes);
@@ -144,7 +144,7 @@ if(exactFixture)test('five stock campaigns plus active paid Freeplay exactly adv
 
 test('two paid openings clear all five revised ranked scores at full hearts, without Bell',()=>{
  for(const [mode,revision] of modes)for(const details of [covePlan,coveAlt]){
-  const result=trial(id,mode,details,{revision,restore:true});
+  const result=trial(id,mode,details,{revision,layout,restore:true});
   assert.equal(result.win,true,mode+'/'+revision);assert.equal(result.hp,6);
   assert.equal(result.game.s.uses,0);assert.equal(result.game.level.layout,layout);
  }

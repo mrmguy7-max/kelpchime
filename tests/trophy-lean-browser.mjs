@@ -7,6 +7,7 @@ import {launch,contextFor,watchPage} from './ui.mjs';
 import {accessibility} from './controls.mjs';
 import {chapters} from '../docs/navigation.js';
 import {KEY,runKey} from '../docs/storage.js';
+import {bonusKey} from '../docs/trophy-projection.private.js';
 import {Game} from '../docs/game.js';
 import {orders} from './plans.mjs';
 const base=process.env.KELP_TROPHY_BASE;
@@ -27,6 +28,7 @@ assert.ok(Game.restore(sampled.s,()=>{},'surge'));
 const surge=Array(24).fill(0),tempest=Array(24).fill(0);
 for(const map of chapters[0].ids)surge[map]=tempest[map]=1;
 for(const map of chapters.at(-1).ids)tempest[map]=3;
+ for(let i=0;i<tempest.length;i++)if(!tempest[i])tempest[i]=1;
 const old={version:1,through:null};
 const ledger={schema:3,selected:'classic',prefs:{muted:true,reduced:true,still:true,speed:3},charts:{
  classic:{stars:Array(24).fill(0),last:0,passage:old},surge:{stars:surge,last:0,passage:old},tempest:{stars:tempest,last:17,passage:old}
@@ -104,7 +106,7 @@ async function attempt(t,kind,budget,win){
  }
  await t.panel('result').waitFor({timeout:40000});
  if(win)assert.match(await t.panel('result').innerText(),/Unranked watch cleared/);
- assert.match(await t.panel('result').innerText(),/No campaign rewards or saves/);
+ assert.match(await t.panel('result').innerText(),/Completion badges save separately\. No campaign stars or progress change\./);
  await t.act('home');
  await opener(p).waitFor();
  assert.equal(await p.evaluate(()=>document.activeElement.dataset.trophyOpen),'home');
@@ -134,8 +136,10 @@ try{
  await p.keyboard.press('Escape');
  await p.evaluate(()=>window.leanWrites.length=0);
  await attempt(t,'Lean',156,true);
- await noWrites(p);assert.deepEqual(await snapshot(p),before);
- await p.reload();await t.ready();assert.deepEqual(await snapshot(p),before);
+ const extra=bonusKey('lean','shore');
+ assert.deepEqual(await p.evaluate(()=>window.leanWrites),[['setItem',extra]]);
+ const award=async()=>assert.deepEqual(await snapshot(p),[...before,[extra,'1']].sort());
+ await award();await p.reload();await t.ready();await award();
  await opener(p).tap();
  await dlg(p).getByRole('button',{name:'Abyss',exact:true}).tap();
  assert.equal(await dlg(p).getByRole('button',{name:'Crown Bell',exact:true}).getAttribute('aria-pressed'),'true');

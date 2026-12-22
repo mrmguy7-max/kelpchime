@@ -1,6 +1,7 @@
 import {levels,levelFor} from './levels.js';
-import {newLayout,hasLayout,layoutSuffix,trackFor} from './map-layout.js';
-import {LONG_SCORE,normalScore,scoreAllowed} from './scores.js';
+import * as maps from './map-layout.js';
+const {newLayout,hasLayout,layoutSuffix,trackFor}=maps;
+import {COAST_SCORE,LONG_SCORE,normalScore,scoreAllowed} from './scores.js';
 import {journey,stop,preceding,following,finaleId,legacyPass,inherited} from './navigation.js';
 import {difficulties} from './catalog.js';
 import {Game,stars} from './game.js';
@@ -10,12 +11,47 @@ import {KeelCustody,holdsKeel as keelSave} from './keel-custody.js';
 // receipt, unlock or accounting key with the campaign.
 export const LEGACY='kelpchime.keeper',PREVIOUS='kelpchime.v2.keeper';
 export const KEY='kelpchime.v3.keeper',schema=3;
+export const progressResetKey='kelpchime.v3.reset';
+const oldProgress=/^kelpchime\.(?:watch\.|v[23]\.(?:classic|surge|tempest)\.(?:watch|free)\.\d+(?:\.|$)|v3\.side\.(?:practice|rescue|bonus|masters)(?:\.|$))/;
+const progressKeys=raw=>Array.from({length:raw.length},(_,i)=>raw.key(i)).filter(k=>k&&(oldProgress.test(k)||
+  k==='kelpchime.drawer.keel'||k==='kelpchime.v3.appearance.bell'));
+function resetStamp(raw){
+  const text=raw?.getItem(progressResetKey);
+  if(text==null)return null;
+  const r=JSON.parse(text);
+  if(r?.version!==1||typeof r.id!=='string'||!r.id||typeof r.pending!=='boolean'||
+    r.pending&&(!r.prefs||typeof r.prefs!=='object'||Array.isArray(r.prefs)))throw Error('Invalid progress reset record');
+  return r
+}
+export function progressEpoch(raw){const r=resetStamp(raw);return r?.pending?undefined:r?.id??null}
+function resetWrite(raw,key,value){
+  const text=JSON.stringify(value);raw.setItem(key,text);
+  if(raw.getItem(key)!==text)throw Error('Progress reset write was not saved')
+}
+function finishReset(raw,plan){
+  if(typeof raw.key!=='function'||!Number.isSafeInteger(raw.length))throw Error('Storage is unavailable');
+  for(const k of progressKeys(raw)){raw.removeItem(k);if(raw.getItem(k)!==null)throw Error('Progress still saved')}
+  const prefs=plan.prefs,empty={selected:'classic',charts:{},prefs};
+  // Preference-only ledgers keep an ordinary old-build rollback fresh.
+  resetWrite(raw,LEGACY,{...prefs,prefs,settings:prefs});
+  resetWrite(raw,PREVIOUS,{schema:2,...empty});
+  resetWrite(raw,KEY,{schema,...empty});
+  if(progressKeys(raw).length)throw Error('Another tab wrote progress during reset');
+  resetWrite(raw,progressResetKey,{version:1,id:plan.id,pending:false})
+}
+function openReset(raw){
+  try {
+    const r=resetStamp(raw);
+    if(r?.pending)finishReset(raw,r);
+    return {id:r?.id??null,blocked:false}
+  } catch {return {id:null,blocked:true}}
+}
 // Geometry editions never reuse a released checkpoint or seeded encore.
 export const runKey=(id,difficulty='classic',free=false,revision=1,layout=null)=>
   'kelpchime.v3.'+difficulty+(free?'.free.':'.watch.')+id+(levels[id]?.fixture?'.'+levels[id].fixture:'')+
-  (revision===LONG_SCORE?'.score2':'')+layoutSuffix(id,layout);
-const layouts=id=>hasLayout(id)?[null,newLayout(id)]:[null];
-const layoutsInLedger=['cove','tall'];
+  (revision>1?'.score'+revision:'')+layoutSuffix(id,layout);
+const layouts=id=>maps.storedLayouts?.(id)??(hasLayout(id)?[null,newLayout(id)]:[null]);
+const layoutsInLedger=['cove','tall','coast'];
 // Nursery B has different routes and a changed campaign spawn clock. Its
 // watch envelope alone gets a newer version so an earlier private copy
 // protects the slot rather than running it against the discarded channels.
@@ -82,8 +118,13 @@ function storeRun(chart,kind,id,layout,value,savedAt){
 }
 // An older app can ignore this shelf without overwriting it. Campaign watches
 // and six-wave encores each own separate revision-specific checkpoint keys.
-const edition=(chart,revision)=>revision===LONG_SCORE?chart?.extended:chart;
-const best=(chart,id,revision)=>Math.max(credit(edition(chart,revision),id),revision===LONG_SCORE?credit(chart,id):0);
+const editionKey=revision=>revision===COAST_SCORE?'coastScore':revision===LONG_SCORE?'extended':null;
+const edition=(chart,revision)=>revision>1?chart?.[editionKey(revision)]:chart;
+const earlier=mode=>mode==='classic'?[1]:[LONG_SCORE,1];
+const best=(chart,id,revision,mode)=>Math.max(credit(chart,id),
+  revision>1&&mode!=='classic'?credit(chart?.extended,id):0,
+  revision===COAST_SCORE?credit(chart?.coastScore,id):0);
+export const rankedStars=(chart,id,mode)=>best(chart,id,COAST_SCORE,mode);
 // Earlier v3 Freeplay slots only carry the seed derived from the winning
 // run. Retain that seed and record the exact campaign ID on new writes.
 const freeSeed=win=>[...win.runId].reduce((a,k)=>(Math.imul(a,33)+k.charCodeAt(0))>>>0,5381);
@@ -110,12 +151,16 @@ function settings(v,reduced) {
 function receipt(v,mode,revision) {
   if(!v||!validId(v.id))return null;
   const l=levelFor(v.id,mode,revision);
-  if(v.fixture!==l.fixture||v.wave!==l.waves.length||v.award!==l.stipend||
+  if(!l||v.fixture!==l.fixture||v.wave!==l.waves.length||v.award!==(l.waves.at(-1).pay??l.stipend)||
     !['bounty','balance','interest'].every(k=>Number.isInteger(v[k])&&v[k]>=0&&v[k]<50000))return null;
   return v;
 }
 export class LogBook {
-  constructor(storage,reduced=false){
+  constructor(storage,reduced=false,currentOnly=false){
+    // The player uses only current maps. Retain every original slot and
+    // receipt for storage compatibility and deliberate build rollback.
+    this.currentOnly=currentOnly;
+    this.reset=openReset(storage);
     this.storage=storage?new KeelCustody(storage,KEY):null;this.writable=!!storage;this.readFailure=false;this.charts=new Map();
     this.observed=new Map();this.conflicts=new Set();
     // A tiny preference update can fit when a larger tower purchase
@@ -128,7 +173,7 @@ export class LogBook {
     this.lastPrefs={...this.prefs};
     const mode=validMode(data?.selected)?data.selected:'classic';
     const saved=data?.scoreRevision;
-    const revision=scoreAllowed(mode,saved)?saved:this.hasLegacy(mode)?1:normalScore(mode);
+    const revision=this.currentOnly?normalScore(mode):scoreAllowed(mode,saved)?saved:mode==='classic'||this.hasLegacy(mode)?1:LONG_SCORE;
     this.select(mode,false,revision);
     if(!data&&!this.readFailure)this.save();
   }
@@ -145,9 +190,25 @@ export class LogBook {
       return value
     } catch{return null}
   }
+  progressCurrent(){
+    if(this.reset.blocked)return false;
+    try {const latest=resetStamp(this.storage?.raw);return !latest?.pending&&(latest?.id??null)===this.reset.id}
+    catch{return false}
+  }
+  resetProgress(){
+    const raw=this.storage?.raw;
+    if(!raw||typeof raw.key!=='function'||!Number.isSafeInteger(raw.length)||!this.progressCurrent())return false;
+    try {
+      const plan={version:1,id:identity(),pending:true,prefs:{...this.prefs}};
+      resetWrite(raw,progressResetKey,plan); // Durable consent before removing anything.
+      finishReset(raw,plan);
+      return true
+    }catch{return false}
+  }
   // Verification is part of the write. Silently discarded writes must not
   // be mistaken for durable progress (some storage adapters just no-op).
   write(key,value,settled) {
+    if(!this.progressCurrent())return false;
     if(value!==null)this.pending.add(key);
     if(!this.storage||this.readFailure)return false;
     try {
@@ -173,7 +234,7 @@ export class LogBook {
     return layouts(id).some(layout=>this.pending.has(runKey(id,mode,free,revision,layout)))
   }
   activeLayout(id,free=false){
-    if(!hasLayout(id))return null;
+    if(this.currentOnly||!hasLayout(id))return newLayout(id)??null;
     const current=(free?this.freeRuns:this.runs).get(id)||(free?this.wins.get(id):null);
     return current?current.layout??null:newLayout(id)
   }
@@ -185,22 +246,23 @@ export class LogBook {
     return JSON.stringify(this.read(key)?.state)===JSON.stringify(s)
   }
   hasLegacy(mode){
-    if(normalScore(mode)!==LONG_SCORE)return false;
+    if(mode==='classic')return false;
     const d=this.read(KEY)?.charts?.[mode];
     return levels.some(({id})=>credit(d,id)||layouts(id).some(layout=>
       this.read(runKey(id,mode,false,1,layout))||this.read(runKey(id,mode,true,1,layout))));
   }
   select(mode,remember=true,revision=1){
-    if(!validMode(mode)||!scoreAllowed(mode,revision))return false;
+    if(!validMode(mode)||!scoreAllowed(mode,revision)||this.currentOnly&&revision!==normalScore(mode))return false;
     this.difficulty=mode;this.revision=revision;
     const track=mode+':'+revision;
     // Re-selecting a difficulty must not discard its session-only changes.
     const local=this.unsavedWatches&&levels.some(({id})=>this.watchPending(id,false,mode,revision)||this.watchPending(id,true,mode,revision));
     if(!this.charts.has(track)||this.writable&&!this.newer&&!local){
       const prior=this.read(KEY)?.charts?.[mode],data=edition(prior,revision);
+      const before=revision===COAST_SCORE?earlier(mode).map(x=>edition(prior,x)).find(Boolean):null;
       const chart={
-        stars:levels.map(l=>best(prior,l.id,revision)),through:legacyPass(revision===LONG_SCORE?prior:data),
-        last:validId(data?.last)?data.last:0,receipt:receipt(latestReceipt(data),mode,revision),
+        stars:levels.map(l=>best(prior,l.id,revision,mode)),through:legacyPass(revision===LONG_SCORE?prior:data??before),
+        last:validId(data?.last)?data.last:validId(before?.last)?before.last:0,receipt:receipt(latestReceipt(data),mode,revision),
         runs:new Map(),freeRuns:new Map(),wins:new Map(),bad:new Set(),
         courses:{runs:new Map(),freeRuns:new Map(),wins:new Map()},
         order:{runs:new Map(),freeRuns:new Map(),wins:new Map()}
@@ -223,7 +285,7 @@ export class LogBook {
           if(!g||g.s.id!==id||g.s.free!==free)continue;
           const won=runner(chart,'wins',id,layout);
           if(!free&&(won?.runId===g.s.runId||
-            layout===null&&revision===1&&this.storage.legacyShadow(mode,id,g.s.runId)))continue;
+            !trackFor(id,layout)&&revision===1&&this.storage.legacyShadow(mode,id,g.s.runId)))continue;
           if(free&&(g.s.mode==='won'||!fromVictory(raw,won)))continue;
           storeRun(chart,free?'freeRuns':'runs',id,layout,g.s,raw.savedAt)
         }
@@ -237,12 +299,57 @@ export class LogBook {
   get stars(){return this.chart.stars}
   get last(){return this.chart.last}
   set last(id){if(validId(id))this.chart.last=id}
-  get runs(){return this.chart.runs}
-  get freeRuns(){return this.chart.freeRuns}
-  get wins(){return this.chart.wins}
+  visible(kind){
+    if(!this.currentOnly)return this.chart[kind];
+    return new Map([...this.chart[kind]].flatMap(([id])=>{
+      const watch=runner(this.chart,kind,id,newLayout(id)??null);
+      return watch?[[id,watch]]:[]
+    }))
+  }
+  get runs(){return this.visible('runs')}
+  get freeRuns(){return this.visible('freeRuns')}
+  get wins(){return this.visible('wins')}
   get bad(){return this.chart.bad}
   state(id,kind,layout){return runner(this.chart,kind,id,layout)}
   choices(id,kind){return hasLayout(id)?variants(this.chart,kind,id):[this.chart[kind].get(id)].filter(Boolean)}
+  retiredWatch(id){
+    const active=newLayout(id)??null,played=s=>!!s&&(s.wave||s.mode!=='plan'||s.rewound||s.towers?.some(Boolean));
+    return layouts(id).some(layout=>{
+      if(layout!==active&&played(this.state(id,'runs',layout)))return true;
+      if(this.revision!==LONG_SCORE)return false;
+      const old=this.read(runKey(id,this.difficulty,false,1,layout));
+      return !!old&&!incompatible(old,id,1,layout)&&played(Game.restore(old.state,undefined,this.difficulty)?.s)
+    })
+  }
+  // Report a valid incompatible watch or paid Freeplay without ever copying
+  // its seed, towers, price receipts or byte offsets into the new wave score.
+  archived(id){
+    if(this.revision!==COAST_SCORE)return null;
+    const mode=this.difficulty,prior=this.read(KEY)?.charts?.[mode],found={watch:false,paid:false,free:false};
+    const valid=(s,revision,layout,free)=>s?.id===id&&s.free===free&&(s.layout??null)===layout&&
+      (s.scoreRevision??1)===revision&&!!Game.restore(s,undefined,mode);
+    const slot=(free,rev,layout)=>{
+      const v=this.read(runKey(id,mode,free,rev,layout));
+      if(v&&[schema,slotVersion(id),5].includes(v.schema)&&!incompatible(v,id,rev,layout))return v
+    };
+    for(const rev of earlier(mode))for(const layout of layouts(id)){
+      const shelf=edition(prior,rev),win=storedWin(shelf,id,layout);
+      if(win?.runId&&win.mode==='won'&&valid(win,rev,layout,false)){
+        found.paid=true;
+        const extra=slot(true,rev,layout);
+        if(extra?.state?.mode!=='won'&&valid(extra?.state,rev,layout,true)&&fromVictory(extra,win))found.free=true
+      }
+      const run=slot(false,rev,layout)?.state;
+      if(run?.runId!==win?.runId&&valid(run,rev,layout,false)&&
+        (run.wave||run.mode!=='plan'||run.rewound||run.towers.some(Boolean)))found.watch=true
+    }
+    return found.watch||found.paid?found:null
+  }
+  get previousReceipt(){
+    if(this.revision!==COAST_SCORE)return null;
+    const old=this.read(KEY)?.charts?.[this.difficulty];
+    return earlier(this.difficulty).map(rev=>receipt(latestReceipt(edition(old,rev)),this.difficulty,rev)).find(Boolean)
+  }
   canPlay(id){
     if(!validId(id))return false;
     const before=preceding(id);
@@ -253,6 +360,10 @@ export class LogBook {
   get total(){return this.stars.reduce((n,x)=>n+x,0)}
   get current(){
     if(this.runs.has(this.last)&&this.canPlay(this.last))return this.last;
+    if(this.canPlay(this.last)&&!this.wins.has(this.last)){
+      const archived=this.archived(this.last);
+      if(archived?.watch||archived?.free)return this.last
+    }
     const prior=this.chart.through;
     if(prior!==null&&!this.stars[prior]&&this.canPlay(prior))return prior;
     const next=following(this.chart.receipt?.id);
@@ -261,6 +372,7 @@ export class LogBook {
   }
   get completed(){return this.stars.every(Boolean)}
   save(win=null){
+    if(!this.progressCurrent())return false;
     this.readFailure=false;
     const old=this.read(KEY)||{};
     if(later(old)||this.newer){this.newer=true;return false}
@@ -275,7 +387,7 @@ export class LogBook {
     // profile must not infer old access from an increasing star prefix.
     const passage={...prior.passage,version:1,through:this.chart.through};
     const chart={...prior,stars:Array.isArray(prior.stars)?prior.stars.slice():[],
-      probes:{...prior.probes},passage,last:this.last,receipt:receipt(prior.receipt,selected,revision)||(prior.coveReceipt||prior.tallReceipt?undefined:this.chart.receipt)};
+      probes:{...prior.probes},passage,last:this.last,receipt:receipt(prior.receipt,selected,revision)||(layoutsInLedger.some(key=>prior[key+'Receipt'])?undefined:this.chart.receipt)};
     for(const {id,fixture}of levels){
       if(fixture){
         const before=prior.probes?.[fixture];
@@ -283,7 +395,7 @@ export class LogBook {
         // Leave zeros in the public-shaped vector, or preserve future results.
         chart.stars[id]??=0;
       }
-      shelf(chart,id).stars[id]=Math.max(this.stars[id],best(parent,id,revision))
+      shelf(chart,id).stars[id]=revision===COAST_SCORE?credit(prior,id):Math.max(this.stars[id],best(parent,id,revision,selected))
     }
     if(win) {
       if(win.mode!=='won'||win.free||win.difficulty!==selected||(win.scoreRevision??1)!==revision||win.fixture!==levels[win.id]?.fixture)return false;
@@ -311,13 +423,13 @@ export class LogBook {
     // The expanded score owns separate slots and its own receipt shelf;
     // KeelCustody protects legacy-rule reads without changing root schema.
     if(revision===LONG_SCORE&&(prior.keelSchema===1||keelSave(win)))chart.keelSchema=1;
-    const grouped=revision===LONG_SCORE?{...parent,extended:chart}:chart;
-    const chosen=revision===LONG_SCORE||old.scoreRevision!==undefined?{scoreRevision:revision}:{};
+    const grouped=revision>1?{...parent,[editionKey(revision)]:chart}:chart;
+    const chosen=revision>1||old.scoreRevision!==undefined?{scoreRevision:revision}:{};
     const ok=this.write(KEY,{...old,...chosen,schema,selected,prefs,charts:{...old.charts,[selected]:grouped}});
     if(!ok)return false;
     this.lastPrefs={...this.prefs};
     this.chart.receipt=latestReceipt(chart);
-    this.chart.stars=levels.map(({id})=>best(grouped,id,revision));
+    this.chart.stars=levels.map(({id})=>best(grouped,id,revision,selected));
     if(win){
       // Abandoning a replay or failing to save it leaves the prior run
       // available. A verified new win retires only its own older Freeplay.
@@ -335,6 +447,7 @@ export class LogBook {
   // A background tab that resumes late must not overwrite a later watch or
   // resurrect an earlier victory after a replay in the foreground tab.
   protected(id,free=false,layout=this.activeLayout(id,free)){
+    if(!this.progressCurrent())return true;
     this.readFailure=false;
     const ledger=this.read(KEY),key=runKey(id,this.difficulty,free,this.revision,layout);
     const slot=this.read(key);
@@ -491,5 +604,5 @@ export class LogBook {
 export function openBook(){
   let storage;
   try{storage=window.localStorage}catch{}
-  return new LogBook(storage,matchMedia('(prefers-reduced-motion: reduce)').matches);
+  return new LogBook(storage,matchMedia('(prefers-reduced-motion: reduce)').matches,true);
 }

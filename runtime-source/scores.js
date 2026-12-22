@@ -1,12 +1,14 @@
 import {HZ,beasts} from './catalog.js';
 import {chapters} from './navigation.js';
 import {newBosses,finalBoss} from './bosses.js';
+import {COAST_SCORE} from './coast-scores.js';
+export {COAST_SCORE} from './coast-scores.js';
 
 export const LONG_SCORE=2;
 export function scoreAllowed(mode,score){
- return score===1||score===LONG_SCORE&&(mode==='surge'||mode==='tempest');
+ return score===1||score===COAST_SCORE||score===LONG_SCORE&&(mode==='surge'||mode==='tempest');
 }
-export const normalScore=mode=>mode==='classic'?1:LONG_SCORE;
+export const normalScore=()=>COAST_SCORE;
 
 // Deliberate, readable formations. Campaign promotions do not depend
 // on the seed of any earlier optional encore or the latest winning run.

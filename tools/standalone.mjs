@@ -21,7 +21,7 @@ const data=p=>readFileSync(bundleArt?.files[p]||(p.startsWith('assets/deck-')?pl
 const read=p=>data(p).toString('utf8');
 const out=resolve(process.argv[2]||'test-results/Kelpchime-v3-Private.html');
 if(!out.endsWith('.html')||out.startsWith(root))throw Error('Use a separate private HTML output');
-const suffix={'.webp':'image/webp','.png':'image/png','.woff':'font/woff','.mp3':'audio/mpeg'};
+const suffix={'.webp':'image/webp','.png':'image/png','.woff':'font/woff','.woff2':'font/woff2','.mp3':'audio/mpeg'};
 const uri=p=>'data:'+suffix[extname(p)]+';base64,'+data(p).toString('base64');
 const pack={};
 const extra=layered?Object.keys(bundleArt.files).map(p=>p.slice(7)):pilot?readdirSync(plates).filter(x=>/^deck-(ram|dart|lens)\.webp$/.test(x)):[];

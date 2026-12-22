@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import {Game} from '../docs/game.js';
+import {normalScore} from '../docs/scores.js';
 import {loadWatch,openWatch} from './scenario.mjs';
 import {fits} from './controls.mjs';
+import {contextFor,watchPage,compact} from './ui.mjs';
+import {pinnedPrior} from './pinned-prior.mjs';
 
 // Seed two geometrically valid, previously offered wires just as an old
 // version would save them, then exercise the player-visible controls.
-export async function loomPostControls(t,capture=async()=>{}){
+async function archivedLoomControls(t,capture){
  const game=new Game(2,undefined,'classic',{layout:null}),i=5;
  game.s.runId='loom-post-controls';game.s.money=432;
  assert(game.build(i,'loom')&&game.upgrade(i)&&game.upgrade(i,1)&&game.upgrade(i,1));
@@ -52,15 +55,34 @@ export async function loomPostControls(t,capture=async()=>{}){
  await t.act('pick','[data-type="loom"]');
  assert.match(await t.button('turn').getAttribute('aria-label'),/^Post 3/);
  await t.act('build');assert.equal((await t.state(22)).towers[3].link+1,3);
- // The old calibrated labels above are intentionally literal. On the new
- // route, exercise the same UI against a legal current-geometry tether.
- const latest=new Game(2);latest.s.runId='loom-latest-controls';latest.s.money=432;
- assert(latest.s.layout);assert(latest.build(i,'loom')&&latest.upgrade(i)&&latest.upgrade(i,1)&&latest.upgrade(i,1));
- const offered=latest.options(i,latest.s.towers[i]);
- assert(offered.length>=2);
+ t.noErrors();return choices
+}
+
+export async function loomPostControls(t,capture=async()=>{}){
+ // Retain literal legacy-post calibration on actual pinned prior software,
+ // then test legal current geometry without exposing old UI routes.
+ const archive=await pinnedPrior(),browser=t.p.context().browser();
+ assert(browser);
+ const c=await contextFor(browser,compact);let choices;
+ try{
+  const before=await watchPage(c,archive.url,'pinned-legacy-loom');
+  await before.offlineReady();await c.setOffline(true);
+  choices=await archivedLoomControls(before,capture)
+ }finally{await c.close();await archive.close()}
+ let latest,offered,i;
+ const revision=normalScore('classic');
+ for(const at of [5,...new Game(2,undefined,'classic',{revision}).level.pads.keys()]){
+  const game=new Game(2,undefined,'classic',{revision});game.s.runId='loom-latest-controls';game.s.money=432;
+  if(!(game.build(at,'loom')&&game.upgrade(at)&&game.upgrade(at,1)&&game.upgrade(at,1)))continue;
+  const links=game.options(at,game.s.towers[at]);
+  if(links.length>=2){latest=game;i=at;offered=links;break}
+ }
+ assert(latest?.s.layout&&offered.length>=2,'No suitable current Iron Narrows multi-link post');
  await loadWatch(t,latest.s,{pauseEdit:false});await t.act('chart');
- await t.act('island','[data-id="2"]');await t.act('sail','[data-course="tall"]');
+ await t.act('island','[data-id="2"]');assert.equal(await t.button('sail').count(),1);await t.act('sail');
  await t.p.locator('#seabed').waitFor({state:'hidden'});
+ assert.equal((await t.state(2)).layout,latest.s.layout);
+ assert.equal((await t.state(2)).scoreRevision,revision,'the loaded UI fixture must be current Score3');
  await t.site(i+1);
  for(let n=0;n<offered.length;n++){
    const before=(await t.state(2)).towers[i].link;

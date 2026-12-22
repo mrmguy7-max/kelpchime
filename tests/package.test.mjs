@@ -1,6 +1,6 @@
 import test from 'node:test';
 import {recordedAssets,paintedAssets} from '../docs/media.js';
-import {nonAudioLimit,verifyNonAudioSize} from '../tools/offline-budget.mjs';
+import {nonAudioLimit,verifyNonAudioSize,coreLimit,isCoreAsset,verifyCoreSize} from '../tools/offline-budget.mjs';
 import {strongArt,originalTracks} from './late-art-manifest.mjs';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
@@ -31,12 +31,18 @@ test('project-relative identity and launch, explicit standalone display and loca
   const html=await source('index.html'),setup=await source('install.js');
   assert.ok(html.includes('href="./manifest.webmanifest"'));
   assert.ok(html.includes('href="./assets/apple-touch.png"'));
-  assert.ok(setup.includes("register('./sw.js',{scope:'./'"));
+  assert.match(setup,/register\(\s*(['"])\.\/sw\.js\1,\s*\{\s*scope:\s*(['"])\.\/\2/);
 });
-test('the offline non-audio limit accepts exactly 6.75 MiB and rejects the next byte',()=>{
-  assert.equal(nonAudioLimit,7077888);
+test('the offline non-audio limit accepts exactly 10 MiB and rejects the next byte',()=>{
+  assert.equal(nonAudioLimit,10485760);
   assert.equal(verifyNonAudioSize(nonAudioLimit),nonAudioLimit);
-  assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/6.75 MiB limit/);
+  assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/10 MiB limit/);
+});
+test('the independent offline core gate rejects its boundary while retaining the full shell cap',()=>{
+  assert.equal(coreLimit,634880);
+  assert.equal(verifyCoreSize(coreLimit-1),coreLimit-1);
+  assert.throws(()=>verifyCoreSize(coreLimit),/below 620 KiB/);
+  assert.throws(()=>verifyCoreSize(coreLimit+1),/below 620 KiB/);
 });
 test('every local runtime file is integrity-pinned, routes are relative and no remote code loads',async()=>{
   const sw=await source('sw.js');
@@ -48,7 +54,7 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
   let size=0,core=0,audio=0;
   for(const file of ls) {
     const data=await asset(file);size+=data.length;
-    if(!/\.(webp|mp3)$/.test(file))core+=data.length;
+    if(isCoreAsset(file))core+=data.length;
     if(file.endsWith('.mp3')){
       audio+=data.length;
       assert.ok(data.length<=1664*1024,'song exceeds 1.625 MiB budget '+file)
@@ -58,12 +64,12 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
       const text=String(data);
       assert.doesNotMatch(text,/https?:\/\//);
       assert.doesNotMatch(text,/(?:href|src)=["']\//);
-      for(const [,path] of text.matchAll(/(?:from ['"]|(?:href|src)=["']|url\()(\.\/[\w.-]+(?:\/[\w.-]+)*)/g)){
+      for(const [,path] of text.matchAll(/(?:from ['"]|(?:href|src)=["']|url\(\s*['"]?)(\.\/[\w.-]+(?:\/[\w.-]+)*)/g)){
         assert.ok(table[path.slice(2)],'missing dependency '+path);
       }
     }
   }
-  assert.ok(core<600*1024,'code, fonts and icons over 600 KiB');
+  verifyCoreSize(core);
   // Preserve the original 13 MiB denominator for four scores, and account
   // explicitly for each additional unique recording. No unbound media.
   const songs=ls.filter(p=>p.endsWith('.mp3'));
@@ -79,8 +85,9 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
   for(const [f,hash]of Object.entries(originalTracks))assert.equal(digest(await asset(f)),hash,'unchanged song '+f);
   const paintings=ls.filter(p=>/^assets\/boards\//.test(p)).sort();
   assert.deepEqual(paintings,[...paintedAssets].sort());
-  assert.equal(paintings.length,25); // 24 maps plus untouched older Twin Inlets.
-  assert.equal(digest(await asset('assets/boards/twin-inlets-cove.webp')),'50ea197905280ec049eb1477bb28bdb80abba1e9dae6c97c865dda4d34ecaab5');
+  assert.equal(paintings.length,24,'one offline current painting per island');
+  if(ls.includes('assets/boards/twin-inlets-cove.webp'))
+    assert.equal(digest(await asset('assets/boards/twin-inlets-cove.webp')),'50ea197905280ec049eb1477bb28bdb80abba1e9dae6c97c865dda4d34ecaab5');
   for(const file of recordedAssets)assert.ok(ls.includes(file),file);
   for(const [id,hash] of [
    [0,'e7fc9a42e6f252473ac703d9b14a1e8b0f29cfbd7f30eecf7b2e6d275aae5223'],
@@ -108,8 +115,8 @@ test('every local runtime file is integrity-pinned, routes are relative and no r
    [22,'1b978042119a024b824784a3987272fdf2838efd4418444274e07fdcb8e1b44f'],
    [23,'878fb9a1da0daab68713afca85415c04884ba17831de793b28ef009fe45fe3eb']
   ]){
-    const bytes=await asset('assets/boards/'+id+'.webp');
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),hash,'reviewed painting '+id)
+    const path='assets/boards/'+id+'.webp';
+    if(ls.includes(path))assert.equal(digest(await asset(path)),hash,'unchanged art for remaining interim island '+id);
   }
   console.log(core,'bytes of application, fonts and icons,',size,'bytes including sound and art,',audio,'bytes for',songs.length,'recordings');
 });

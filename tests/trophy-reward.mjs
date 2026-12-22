@@ -5,6 +5,7 @@ import {readFile,mkdir} from 'node:fs/promises';
 import {serve} from '../tools/serve.mjs';
 import {chromium} from 'playwright';
 import {launchOptions} from './ui.mjs';
+import {pinnedPrior} from './pinned-prior.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
 const engine=resolve(here,'../docs');
@@ -15,23 +16,26 @@ const {Game}=await pull(resolve(engine,'game.js'));
 const {KEY,runKey}=await pull(resolve(engine,'storage.js'));
 const axe=await readFile(resolve(deps,'axe-core/axe.min.js'),'utf8');
 const {newLayout}=await pull(resolve(engine,'map-layout.js'));
-const layouts=[null,newLayout(0)];
-assert.ok(layouts[1]);
+const {normalScore}=await pull(resolve(engine,'scores.js'));
+const prior=await pinnedPrior(),oldGame=(await pull(resolve(prior.docs,'game.js'))).Game;
+const {newLayout:oldLayout}=await pull(resolve(prior.docs,'map-layout.js'));
+const cases=[['current',newLayout(0),normalScore('surge'),Game],['pinned-original',null,1,oldGame],['pinned-tall',oldLayout(0),1,oldGame]];
+assert.ok(cases[0][1]&&cases[2][1]);
 const passed={version:1,through:null},fill=()=>Array(24).fill(0);
 const classic=fill(),surge=fill(),tempest=fill();
 classic[12]=1;classic[13]=3;surge[12]=2;surge[15]=2;for(const id of [12,13,14,15,16])tempest[id]=3;tempest[17]=2;
-function fixture(crown=false,layout=null){
- const g=new Game(0,()=>{},'surge',{layout});
+function fixture(crown=false,layout=newLayout(0),revision=normalScore('surge'),Engine=Game){
+ const g=new Engine(0,()=>{},'surge',{layout,revision});
  g.s.runId='fixture-real-paused';assert.ok(g.build(1,'dart'));assert.ok(g.start());
  for(let i=0;i<30;i++)g.step();
- assert.equal(g.s.mode,'sail');assert.ok(Game.restore(g.s,()=>{},'surge'));
+ assert.equal(g.s.mode,'sail');assert.ok(Engine.restore(g.s,()=>{},'surge'));
  const t=tempest.slice();t[17]=crown?3:2;
- const ledger={schema:3,selected:'surge',prefs:{muted:true,music:false},charts:{
+ const ledger={schema:3,selected:'surge',scoreRevision:revision,prefs:{muted:true,music:false},charts:{
   classic:{stars:classic,passage:passed,last:0},
   surge:{stars:surge,passage:{version:1,through:17},last:0},
   tempest:{stars:t,passage:passed,last:17,probes:{practice:{stars:Array(24).fill(3)},rescue:{stars:Array(24).fill(3)}}}
  }};
- return {[KEY]:JSON.stringify(ledger),[runKey(0,'surge',false,1,g.s.layout)]:JSON.stringify({schema:g.s.layout?4:3,state:g.s}),
+ return {[KEY]:JSON.stringify(ledger),[runKey(0,'surge',false,revision,g.s.layout)]:JSON.stringify({schema:g.s.layout?4:3,state:g.s}),
   [runKey(12,'tempest',true)]:JSON.stringify({externalSlotMarker:'preserve byte-for-byte'}),
   'kelpchime.v3.side.practice':JSON.stringify({stars:[3,3,3,3,3,3],completed:24}),
   'kelpchime.v3.side.rescue':JSON.stringify({campaignReward:'not eligible',clears:50}),
@@ -111,18 +115,19 @@ for(const width of [320,390]){
   const m=await import('/kelpchime/trophy-reward.private.js');
   return [m.bellChoice(localStorage),m.chooseBell(localStorage,'abyss-crown')].join('/');
  }),'original/false');
- assert.match(await locked.dlg.getByRole('region',{name:'Abyss region badges'}).innerText(),/Tempest · Badge earned/);
- assert.match(await locked.dlg.getByRole('region',{name:'Abyss region badges'}).innerText(),/Classic · 2\/6 cleared/);
+ const track=locked.dlg.getByRole('region',{name:'Abyss regional rewards'});
+ assert.match(await track.locator('[data-region-badge=tempest]').innerText(),/Tempest[\s\S]*Unlocked/);
+ assert.match(await track.locator('[data-region-badge=classic]').innerText(),/Classic[\s\S]*2\/6 cleared/);
  await locked.p.keyboard.press('Escape');
  await unchanged(locked);await locked.c.close();
 
- for(const layout of layouts){
- const course=layout?'extended':'original';
- const seed=fixture(true,layout);const parsed=JSON.parse(seed[KEY]);parsed.prefs.reduced=true;parsed.prefs.still=true;seed[KEY]=JSON.stringify(parsed);
- const baseline=await pageFor(b,url,width,seed);
+ for(const [course,layout,revision,Engine] of cases){
+ const endpoint=course==='current'?url:prior.url;
+ const seed=fixture(true,layout,revision,Engine);const parsed=JSON.parse(seed[KEY]);parsed.prefs.reduced=true;parsed.prefs.still=true;seed[KEY]=JSON.stringify(parsed);
+ const baseline=await pageFor(b,endpoint,width,seed);
  const old=await sail(baseline.p);await baseline.c.close();
 
- const test=await pageFor(b,url,width,seed);
+ const test=await pageFor(b,endpoint,width,seed);
  const {p,dlg}=test;
  await p.locator('[data-trophy-open="home"]').tap();
  await dlg.getByRole('button',{name:'Abyss',exact:true}).tap();
@@ -141,7 +146,7 @@ for(const width of [320,390]){
  const ink=await sail(p);
  assert.deepEqual(ink.spots,old.spots,'Tower footing changed');
  assert.deepEqual([ink.width,ink.height],[old.width,old.height]);
- const delta=await p.evaluate(async({old,ink,layout})=>{
+ const delta=await p.evaluate(async({old,ink,layout,revision})=>{
   const {levelFor}=await import('/kelpchime/levels.js');
   const {portFor}=await import('/kelpchime/ports.js');
   const board=document.getElementById('board');
@@ -156,11 +161,17 @@ for(const width of [320,390]){
   for(let n=0;n<a.length;n+=4)if(a[n]!==b[n]||a[n+1]!==b[n+1]||a[n+2]!==b[n+2]){
    const x=(n/4)%ink.width,y=Math.floor(n/4/ink.width);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);pixels++;
   }
-  const l=levelFor(0,'surge',1,false,1,layout),gate=portFor(l,0);
-  const w=board.clientWidth,h=board.clientHeight,zoom=Math.min(w/420,h/(l.height??450)),dx=(w-zoom*420)/2,dy=(h-zoom*(l.height??450))/2;
-  const origin=[(dx+gate.x*zoom)*ink.width/w,(dy+gate.y*zoom)*ink.height/h];
+  const l=levelFor(0,'surge',revision,false,1,layout),gate=portFor(l,0),originBox=board.getBoundingClientRect();
+  const rects=[...document.querySelectorAll('#posts button')].map(el=>el.getBoundingClientRect());
+  const positions=rects.map(r=>({x:(r.left+r.right)/2-originBox.left,y:(r.top+r.bottom)/2-originBox.top}));
+  // Recover the active camera from known physical sites, not a fixed portrait
+  // centering assumption. Award differences still must stay on the true Bell.
+  const anchor=l.pads.findIndex((p,i)=>i>0&&Math.abs(p.x-l.pads[0].x)>40);
+  const zoom=(positions[anchor].x-positions[0].x)/(l.pads[anchor].x-l.pads[0].x);
+  const dx=positions[0].x-zoom*l.pads[0].x,dy=positions[0].y-zoom*l.pads[0].y;
+  const origin=[(dx+gate.x*zoom)*ink.width/originBox.width,(dy+gate.y*zoom)*ink.height/originBox.height];
   return {pixels,x0,x1,y0,y1,origin,w:ink.width,h:ink.height,zoom};
- },{old,ink,layout});
+ },{old,ink,layout,revision});
  assert.ok(delta.pixels>=20 && delta.pixels<1200,JSON.stringify(delta));
  assert.ok(delta.x0>delta.origin[0]-30 && delta.x1<delta.origin[0]+30 &&
   delta.y0>delta.origin[1]-43 && delta.y1<delta.origin[1]+10,'Cosmetic diff escaped the Bell: '+JSON.stringify(delta));
@@ -183,5 +194,5 @@ const restored=await pageFor(b,url,390,{...fixture(true),[appearance]:'abyss-cro
  await restored.c.close();
  console.log('Reload restored only the earned appearance; switching back writes one separate cosmetic key.');
 
-} finally { await b.close(); server.close(); }
+} finally { await b.close(); server.close(); await prior.close(); }
 

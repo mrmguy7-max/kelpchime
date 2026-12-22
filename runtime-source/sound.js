@@ -92,7 +92,7 @@ export class Sound {
     }
    }
    for(const v of score(c,this.fx,key,now)){v.group=this.chimes.serial;this.voices.push(v)}
-   if(this.running&&['ring','leak','crack','won','complete','lost'].includes(key)){
+   if(this.running&&['ring','keeperRing','leak','crack','won','complete','lost'].includes(key)){
     this.set(this.bed,p.musicVolume/390,.018);
     this.bed.gain.setTargetAtTime(p.musicVolume/135,now+.36,.29)
    }
@@ -100,6 +100,6 @@ export class Sound {
  event(e){
    if(e.charge||e.home)return;
    if(e.kind==='surge'){if(e.changes.length)this.play('ram');return}
-   this.play(e.kind==='crest'?'keel':e.kind==='shot'?e.type:e.kind)
+   this.play(e.kind==='ring'&&this.bellSkin==='keeper-bell'?'keeperRing':e.kind==='crest'?'keel':e.kind==='shot'?e.type:e.kind)
  }
 }

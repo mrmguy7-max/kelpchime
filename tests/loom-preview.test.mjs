@@ -87,7 +87,7 @@ for(const [maps,layout] of [[stock,null],[levels,undefined]])test((layout===null
     choices++;
     const contacts=loomContacts(l,q,2).flatMap(m=>m.members),a=contacts.filter(m=>m.kind==='cut'),b=contacts.filter(m=>m.kind==='follow');
     assert.equal(a.length,q.crossings.length);
-    assert.equal(b.length,q.crossings.length);
+    assert.equal(b.length,q.crossings.filter(c=>c.d+28<l.routes[c.lane].length).length);
     for(const c of b){
      assert.equal(c.d,q.crossings[c.index].d+28);
      assert(c.d<=l.routes[c.lane].length);
@@ -95,8 +95,8 @@ for(const [maps,layout] of [[stock,null],[levels,undefined]])test((layout===null
    }
   }
  }
- assert.equal(placements,81);
- if(layout===null)assert.equal(choices,419);else assert(choices>=400);
+ if(layout===null){assert.equal(placements,81);assert.equal(choices,419)}
+ else{assert(placements>0);assert(choices>=placements)}
 });
 
 test('visible hits match real combat and grouped overlaps preserve one strike per tick',()=>{

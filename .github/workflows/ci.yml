@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  runtime-checks:
+    name: Runtime and browser checks
     needs: release-hygiene
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -30,14 +31,14 @@ jobs:
         run: npm run check
       - name: Verify all three campaigns and alternate strategies
         run: npm run test:balance && npm run test:hard-score
+      - name: Exercise every current schedule, paid wave score, and the six-wave encore
+        run: npm run test:score3-diversity && npm run test:score3-balance
       - name: Install Chromium and WebKit
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Shared controls and real win, loss and retry
         run: npm run test:browser
-      - name: Tower branches, keyboard commands and mode isolation
-        run: npm run test:expansion -- compact landscape keys modes ferry finale
-      - name: Drydock loss, retry, offline resume and final settlement
-        run: npm run test:drydock
+      - name: Earn the final ranked star and exercise the Mastery reward
+        run: npm run test:mastery
       - name: Migrate the original edition, roll back and upgrade again
         run: npm run test:migration
       - name: Offline restart and update rollback
@@ -46,10 +47,65 @@ jobs:
         run: npm run test:layout
       - name: Detection checks in disposable copies
         run: npm run test:mutations
+  campaign-ui:
+    name: Ranked and tower browser checks
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install Chromium and WebKit
+        run: npx playwright install --with-deps --only-shell chromium webkit
+      - name: Tower branches, keyboard commands and mode isolation
+        run: npm run test:expansion -- compact landscape keys modes ferry finale
+      - name: Drydock loss, retry, offline resume and final settlement
+        run: npm run test:drydock
       - name: Real progression on a phone and desktop
         env:
           KELP_LEVELS: '3'
         run: npm run test:campaign
+  portrait-courses:
+    name: Authored courses (${{ matrix.browser }})
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the exact browser
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Install offline, tour all 24 rebuilt courses and buy on a native pad
+        env:
+          KELP_PORTRAIT_PROFILES: compact,main,tall,long,landscape
+        run: node tests/portrait-boards-browser.mjs "${{ matrix.browser }}"
+      - name: Preserve the selected pad while changing towers
+        run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
+      - name: Verify the offline Editor, named slots, and scoped Reset
+        run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
+      - name: Keep all four live boss warnings and health readable with the roster open
+        env:
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+        run: node tests/boss-roster-browser.mjs
+      - name: Play real paid late waves offline at normal speed
+        env:
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+        run: npm run test:score3-live
   release-hygiene:
     name: Release hygiene
     runs-on: ubuntu-24.04
@@ -70,3 +126,22 @@ jobs:
         run: node tools/release-guard.cjs
       - name: Check the complete Pages directory including generated files
         run: node tools/release-guard.cjs --artifact docs
+
+  # Keep the previous stable check name. No lane can be ignored merely
+  # because the expensive suites now run concurrently.
+  verify:
+    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every release check lane
+        env:
+          HYGIENE: ${{ needs.release-hygiene.result }}
+          RUNTIME: ${{ needs.runtime-checks.result }}
+          CAMPAIGN: ${{ needs.campaign-ui.result }}
+          PORTRAIT: ${{ needs.portrait-courses.result }}
+        run: |
+          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT"; do
+            test "$result" = success || exit 1
+          done

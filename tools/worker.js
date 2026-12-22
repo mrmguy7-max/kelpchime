@@ -34,7 +34,20 @@ self.addEventListener('fetch',event=>{
   })());
 });
 self.addEventListener('message',event=>{
-  if(!event.ports[0]||!['KELPCHIME_CHECK','KELPCHIME_REPAIR'].includes(event.data))return;
+  if(!event.ports[0])return;
+  if(event.data==='KELPCHIME_RESET_WINDOW'){
+    event.waitUntil((async()=>{
+      const here=c=>{const u=new URL(c.url);u.search='';u.hash='';return u.href===BASE||u.href===href('index.html')};
+      let answer=null;
+      try {
+        const windows=(await self.clients.matchAll({type:'window',includeUncontrolled:true})).filter(here);
+        if(windows.some(c=>c.id===event.source?.id))answer=windows.length===1;
+      }catch{}
+      event.ports[0].postMessage({onlyGameWindow:answer});
+    })());
+    return
+  }
+  if(!['KELPCHIME_CHECK','KELPCHIME_REPAIR'].includes(event.data))return;
   event.waitUntil((async()=>{
     let complete=false;
     try {

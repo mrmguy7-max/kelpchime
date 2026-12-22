@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 globalThis.KELP_LACE=true;
 const {Game}=await import('../docs/game.js');
 const {gear,beasts,HZ}=await import('../docs/catalog.js');
-const {levels}=await import('../docs/levels.js');
+const {levels,levelFor}=await import('../docs/levels.js');
 const {maxShove,displace,settle,interception,carriageLead}=await import('../docs/tactics.js');
 const {Head,footprint,pivot,direction,project,delta}=await import('../docs/rig.js');
 const {SwimLayer,sampleChannel}=await import('../docs/swim.js');
@@ -14,9 +14,9 @@ const {enqueue}=await import('../docs/wake.js');
 const {start,rows,legacyStroke}=JSON.parse(execFileSync(process.execPath,['tests/lace-legacy.mjs'],{encoding:'utf8',maxBuffer:8*1024*1024}));
 const clone=structuredClone;
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
-const course=levels[8];assert.equal(course.reefTrial,true);
+const course=levelFor(8,'classic',1,false,1,null);assert.equal(course.reefTrial,true);
 test('only Lace is opted in, with unchanged travel budget, stats and honest opening',()=>{
- assert.deepEqual(levels.filter(l=>l.reefTrial).map(l=>l.id),[8]);
+ assert.deepEqual(levels.map(l=>levelFor(l.id,'classic',1,false,1,null)).filter(l=>l.reefTrial).map(l=>l.id),[8]);
  assert.deepEqual(course.routes.map(r=>r.length),[736,736]);
  assert.deepEqual(course.previousRoutes.map(r=>r.length),[736,736]);
  assert.equal(HZ,30);
@@ -127,7 +127,7 @@ test('a charge commits once, so a changed target cannot swing the outlet after r
 });
 test('a healthy boss and a capped swimmer take the attack without a false displacement cue',()=>{
  const log=[];
- const g=new Game(8,e=>log.push(e));assert(g.build(0,'ram'));
+ const g=new Game(8,e=>log.push(e),'classic',{layout:null});assert(g.build(0,'ram'));
  const a=g.s.towers[0],r=g.level.routes[0],d=150;
  const p=g.level.pads[0],q=r.samples[d],e=g.spawn('b',0,d),boss=g.spawn('h',0,d);
  const hp=e.hp,hpb=boss.hp;e.pushed=maxShove(e.kind);

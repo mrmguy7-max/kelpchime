@@ -21,6 +21,7 @@ const signatures={
  tap:[[74,.107,.045,0,0,.73]],pop:[[64,.12,.038,0,0,1.73]],
  leak:[[45,.56,.124,0,1,.48],[38,.53,.091,.14,1,.73]],
  ring:[[62,2.3,.174],[74,1.8,.081],[81,1.48,.054],[87.5,1.28,.033]],
+ keeperRing:[[55,1.72,.139,0,1],[67,1.30,.076,.071],[74,.99,.041,.157]],
  crack:[[42,1.12,.12,0,1,.47],[50,.45,.071,.04,1,.45],[78,.27,.054,.09,1,.78]]
 };
 for(const [k,notes] of Object.entries({build:[55,62,71],sell:[76,69,65],upgrade:[67,74,79,86],
@@ -28,8 +29,8 @@ for(const [k,notes] of Object.entries({build:[55,62,71],sell:[76,69,65],upgrade:
  const big=['complete','won','lost'].includes(k);
  signatures[k]=notes.map((n,j)=>[n,big?.97:.48,big?.106:.078,j*(big?.119:.066)]);
 }
-const priority=new Set(['ring','crack','leak','rest','won','complete','lost','upgrade','sail','build','sell']);
-const critical=new Set(['ring','crack','leak']);
+const priority=new Set(['ring','keeperRing','crack','leak','rest','won','complete','lost','upgrade','sail','build','sell']);
+const critical=new Set(['ring','keeperRing','crack','leak']);
 const ending=new Set(['won','complete','lost']);
 const shotKeys=new Set(['dart','bomb','kelp','lens','arc','ember','buoy','chorus','hook','urchin','shoal','loom','kiln','ram','well','keel']);
 export function score(ctx,bus,key,at=ctx.currentTime){

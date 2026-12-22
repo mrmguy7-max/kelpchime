@@ -1,6 +1,7 @@
 // Registered geometry editions. Preserve each released game on its old rows.
 import {twinId,twinCove} from './twin-cove.js';
 import {registration,routeFor} from './map-registration.js';
+import {portraitLayout,portraitMaps} from './portrait-coast.js';
 
 export const tallLayout='four-seas-tall-v1';
 const waterBands={
@@ -26,13 +27,19 @@ const waterBands={
  21:[[155,208,29],[304,332,16]],
  22:[[140,185,26],[322,336,8]],
 };
-export const newLayout=id=>id===twinId?twinCove:Object.hasOwn(waterBands,id)?tallLayout:undefined;
+const releasedLayout=id=>id===twinId?twinCove:Object.hasOwn(waterBands,id)?tallLayout:id===23?2:undefined;
+export const newLayout=id=>Object.hasOwn(portraitMaps,id)?portraitLayout:releasedLayout(id)===2?undefined:releasedLayout(id);
+export const storedLayouts=id=>{
+ const prior=releasedLayout(id),current=newLayout(id);
+ return [...(id===23?[2]:prior?[null,prior]:[null]),...(current===portraitLayout?[current]:[])]
+};
 export const hasLayout=id=>newLayout(id)!==undefined;
-export const trackFor=(id,layout)=>layout===newLayout(id)&&hasLayout(id)?id===twinId?'cove':'tall':null;
-export const layoutSuffix=(id,layout)=>trackFor(id,layout)==='cove'?'.cove2':trackFor(id,layout)==='tall'?'.map1':'';
-export const courseNameFor=layout=>layout===twinCove?'Extended cove':layout===tallLayout?'Extended route':'Original route';
-export const courseButton=layout=>'data-course="'+(layout===twinCove?'cove':layout===tallLayout?'tall':'original')+'"';
-export const courseFromButton=value=>value==='cove'?twinCove:value==='tall'?tallLayout:value==='original'?null:undefined;
+export const trackFor=(id,layout)=>layout===portraitLayout&&layout===newLayout(id)?'coast':
+ layout===releasedLayout(id)&&typeof layout==='string'?id===twinId?'cove':'tall':null;
+export const layoutSuffix=(id,layout)=>({coast:'.coast1',cove:'.cove2',tall:'.map1'}[trackFor(id,layout)]||'');
+export const courseNameFor=layout=>layout===portraitLayout?'':layout===twinCove?'Extended cove':layout===tallLayout?'Extended route':'Original route';
+export const courseButton=layout=>'data-course="'+(layout===portraitLayout?'coast':layout===twinCove?'cove':layout===tallLayout?'tall':'original')+'"';
+export const courseFromButton=value=>value==='coast'?portraitLayout:value==='cove'?twinCove:value==='tall'?tallLayout:value==='original'?null:undefined;
 export function reshape(original){
  const bands=waterBands[original.id];
  if(!bands)return original;

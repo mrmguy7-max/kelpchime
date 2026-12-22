@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,phone,desktop,iphone} from './ui.mjs';
 import {campaigns} from './plans.mjs';
+import {currentRecipe} from './scenario.mjs';
 import {levels} from '../docs/levels.js';
 import {journey} from '../docs/navigation.js';
 
@@ -40,7 +41,7 @@ async function voyage(name) {
     await game.act('sail');
     const plan=campaigns[mode];
     for(let i=0;i<count;i++) {
-      const id=journey[i];await game.island(id,plan[id]);
+      const id=journey[i];await game.island(id,currentRecipe(id,mode)?.slice(0,2)??plan[id]);
       if(i+1<count)await game.act('next');
     }
     await game.act('chart');await game.screenshot('chart-after');
