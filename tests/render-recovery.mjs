@@ -21,6 +21,19 @@ function surfaces(){
  const canvas=HTMLCanvasElement.prototype,context=CanvasRenderingContext2D.prototype;
  const get=canvas.getContext,draw=context.drawImage,isLost=context.isContextLost;
  const seen=new Set(),expired=new Set(),lost=new WeakSet(),images=[],sheets=[];
+ let backing,dimensionWrites;
+ // Track only the two actual board buffers. All deliberate context/pixel
+ // fault injections outside the resize check remain unconstrained.
+ for(const key of ['width','height']){
+  const descriptor=Object.getOwnPropertyDescriptor(canvas,key);
+  Object.defineProperty(canvas,key,{...descriptor,set(value){
+   if(dimensionWrites&&(this.id==='board'||this===backing)){
+    const before=descriptor.get.call(this);
+    dimensionWrites.push({buffer:this.id==='board'?'board':'seabed',key,before,value})
+   }
+   return descriptor.set.call(this,value)
+  }})
+ }
  canvas.getContext=function(type,...args){
   const ctx=get.call(this,type,...args);
   if(type==='2d'&&ctx)seen.add(this);
@@ -28,6 +41,8 @@ function surfaces(){
  };
  context.isContextLost=function(){return lost.has(this.canvas)||!!isLost?.call(this)};
  context.drawImage=function(src,...args){
+  if(this.canvas.id==='board'&&src instanceof HTMLCanvasElement&&
+     src.width===this.canvas.width&&src.height===this.canvas.height)backing=src;
   if(lost.has(this.canvas)||expired.has(src.src))return;
   if(probe.fault==='board'&&this.canvas.id==='board'&&src.width===this.canvas.width)return;
   return draw.call(this,src,...args)
@@ -70,7 +85,10 @@ function surfaces(){
   for(const c of document.querySelectorAll('.kit canvas[data-sprite]'))icons[c.dataset.sprite]=count(c,true);
   return {lit:count(document.querySelector('#board')),icons,loads:sheets.length}
  }
- window.probe={hide,show,seen,lost,images,sheets,score}
+ window.probe={hide,show,seen,lost,images,sheets,score,
+  dimensions(){dimensionWrites=[];return !!backing},
+  finishDimensions(){const result=dimensionWrites;dimensionWrites=null;return result}
+ }
 }
 const score=p=>p.evaluate(()=>probe.score());
 const ready=p=>p.locator('#seabed').waitFor({state:'hidden'});
@@ -92,6 +110,38 @@ async function away(t,id,mode){
  intact(actual,before);t.noErrors();return saved
 }
 
+// Rotation is a real Playwright viewport change; the idle event sequence
+// intentionally supplies redundant resize notifications. None is a claim
+// about the frequency of orientation events on a physical phone.
+async function sameBackingSize(t){
+ const {p}=t,before=p.viewportSize();
+ const start=()=>p.evaluate(()=>probe.dimensions());
+ const finish=()=>p.evaluate(()=>probe.finishDimensions());
+ const pose=()=>p.evaluate(()=>{
+  const c=document.querySelector('#board');
+  return {size:[c.width,c.height],sites:[...document.querySelectorAll('#posts button')].map(b=>b.style.cssText)}
+ });
+ assert.ok(await start(),'missing real cached seabed');
+ const original=await pose();
+ await p.setViewportSize({height:before.width,width:before.height});await idle(p);
+ const rotated=await pose(),written=await finish();
+ assert.notDeepEqual(rotated.size,original.size);
+ for(const buffer of ['board','seabed'])
+  assert.ok(written.some(x=>x.buffer===buffer&&x.before!==x.value),buffer+' did not scale');
+ assert.ok(written.every(x=>x.before!==x.value),'rotation reset an equal backing dimension');
+ await p.setViewportSize(before);await idle(p);
+ assert.deepEqual(await pose(),original,'rotation changed restored pad projection');
+ const paints=await score(p),saved=await t.state(2);
+ assert.ok(await start());
+ for(let n=0;n<4;n++){
+  await p.evaluate(()=>window.dispatchEvent(new Event('resize')));await idle(p)
+ }
+ assert.deepEqual(await finish(),[],'same-size resize cleared a board canvas');
+ assert.deepEqual(await pose(),original,'resize displaced pad targets');
+ assert.deepEqual(await t.state(2),saved,'resize advanced or rewrote the held wave');
+ intact(await score(p),paints);
+ console.log(t.label,'real portrait/landscape resize still scales both buffers; same-size notifications leave both intact')
+}
 async function ironReturn(t,layout){
  const {p}=t;
  await openWatch(t,iron(layout),{speed:2,autoNext:true,autoDelay:0,pauseEdit:true});
@@ -216,7 +266,7 @@ async function run(name,layout=null){
    await t.offlineReady();await c.setOffline(true);
    if(name==='maps')await islands(t,levels.map(l=>l.id));
    else{
-    await ironReturn(t,layout);await failures(t);await overlap(t);
+    await ironReturn(t,layout);await sameBackingSize(t);await failures(t);await overlap(t);
     if(!layout){
      await islands(t,[0,4,8,17]);
      if(name==='compact')await returnToExercises(t)

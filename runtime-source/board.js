@@ -497,8 +497,12 @@ export class Board {
   const apron=l.id===23?16:0;
   this.zoom=Math.min(w/(WIDTH+apron*2),h/height);
   this.dx=(w-this.zoom*WIDTH)/2;this.dy=(h-this.zoom*height)/2;
+  // Canvas dimension setters clear the bitmap even when the value is unchanged.
+  // Still recompute projections and repaint for scene changes and recovery.
+  const backingWidth=Math.round(w*ratio),backingHeight=Math.round(h*ratio);
   for(const item of [this.canvas,this.base]){
-   item.width=Math.round(w*ratio);item.height=Math.round(h*ratio)
+   if(item.width!==backingWidth)item.width=backingWidth;
+   if(item.height!==backingHeight)item.height=backingHeight
   }
   for(const slot of this.slots)slot.foot.scale=this.zoom*this.dpr;
   this.backgroundKey=null;
