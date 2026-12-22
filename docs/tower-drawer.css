@@ -89,7 +89,15 @@
  #towerTray .trayHead button{padding-block:0}
  #towerKit .kit{min-height:75px}
  #towerKit .kit .pick{min-height:70px}
- #towerWorkshop .upgrades{flex-direction:row}
+ /* Keep both upgrades and their prices within the side pane, even
+    when the short horizontal branch layout would set a wider minimum. */
+ #towerWorkshop{grid-template-columns:minmax(0,1fr)}
+ #towerWorkshop .upgrades:has(.branch){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #towerWorkshop .branch{min-width:0;flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px;padding:5px 6px;text-align:left;font-size:13px;line-height:1.12}
+ #towerWorkshop .branch small{max-width:none;font-size:11px;line-height:1.18}
+ #towerWorkshop .branch .coins{justify-content:flex-end;font-size:12px}
+ #towerWorkshop .orders.tools>*{min-width:44px;min-height:44px}
+ #towerWorkshop .orders.tools .minor{white-space:normal;padding-inline:4px;line-height:1.12}
  #waveBar .primary{min-width:0}#waveBar .primary .icon{display:none}
  #waveBar .pace{min-width:64px}
 }

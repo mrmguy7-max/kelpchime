@@ -694,7 +694,9 @@ function handle(key,data) {
       if(game.open.includes(data.type)) {
         if(data.type==='keel')acknowledgeKeel(tray);
         tray.show=tray.engaged=true;
-        const already=tray.type===data.type&&i==null;
+        // A number/letter shortcut always selects its named tower; clicking
+        // the selected card again still clears an unplaced choice.
+        const already=!data.shortcut&&tray.type===data.type&&i==null;
         tray.type=already?null:data.type;
         if(i!=null&&!s.towers[i])choose({index:i,type:data.type});
         else if(i==null)renderWatch();
@@ -869,7 +871,7 @@ window.addEventListener('keydown',e=>{
   const slot=hotkeys.indexOf(e.key.toUpperCase());
   if(slot>=0) {
     const type=game.open[slot];
-    if(type) {handle('pick',{type});$('commands').querySelector('[data-do=pick][data-type="'+type+'"]')?.focus()}
+    if(type) {handle('pick',{type,shortcut:true});$('commands').querySelector('[data-do=pick][data-type="'+type+'"]')?.focus()}
   }
 });
 let stale=false;
