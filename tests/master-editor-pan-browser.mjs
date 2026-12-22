@@ -43,14 +43,21 @@ function read(e,i){
  const b=n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]};
  const plate=e.querySelector('.masterPlate'),pool=b(e.querySelector('.masterPool'));
  const pad=e.querySelector('.masterPad[data-id="'+i+'"]'),panel=b(e.querySelector('.masterSiteInfo'));
+ const meta=e.querySelector(':scope > .masterMeta');
+ const label=n=>{const range=document.createRange();range.selectNodeContents(n);
+  return {text:n.textContent,box:b(n),lines:[...range.getClientRects()].map(q=>[q.left,q.top,q.right,q.bottom])}
+ };
  const [l,t,r,h]=b(pad),x=(l+r)/2,y=(t+h)/2,transform=getComputedStyle(plate).transform;
  const visible=([a,b,c,d])=>c>a&&d>b&&a>=pool[0]-.6&&b>=pool[1]-.6&&c<=pool[2]+.6&&d<=pool[3]+.6&&
    !(a<panel[2]-.6&&c>panel[0]+.6&&b<panel[3]-.6&&d>panel[1]+.6);
  return {pad:[l,t,r,h],board:b(plate),x,y,hit:pad.contains(document.elementFromPoint(x,y)),
   active:pad===document.activeElement,pressed:pad.getAttribute('aria-pressed'),id:e.querySelector('[name=masterSite]').value,
   shown:visible(b(pad.querySelector('span')))&&visible(b(pad.querySelector('small'))),effect:pad.dataset.effect,
+  meta:{box:b(meta),title:label(meta.querySelector('b')),summary:label(meta.querySelector('span'))},
+  pool,panel,sheet:b(e),scroll:[e.scrollTop,e.querySelector('.masterSiteInfo').scrollTop],
   inert:plate.inert,translate:transform==='none'?0:new DOMMatrixReadOnly(transform).m42};
 }
+const sameBox=(a,b,key)=>a[key].every((v,i)=>Math.abs(v-b[key][i])<=.2);
 async function profile(width,height,maps){
  const ctx=await browser.newContext(options({width,height},true));
  const name=width+'x'+height,compact=width<height&&height<=680;
@@ -116,7 +123,22 @@ async function profile(width,height,maps){
    }
    const back=await point();
    assert(back.hit&&back.active&&!back.inert&&back.translate===0&&back.effect==='slow',notice()+' Back restores the same focus and click target');
-   for(const key of ['board','pad'])assert(back[key].every((v,j)=>Math.abs(v-first[key][j])<=.2),notice()+' Back retains unpanned '+key);
+   const delta=['board','pad'].filter(key=>!sameBox(back,first,key));
+   if(delta.length){
+    // Preserve the failure. Independently reopen the same edited draft and
+    // repeat a no-change return to locate reflow versus a retained pan.
+    let editedFresh,editedSelected,editedBack,probeError;
+    try{
+     await t.act('masterDone');await setup.waitFor();await t.act('masterSites');
+     await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);
+     editedFresh=await point();assert(editedFresh.hit&&editedFresh.effect==='slow'&&editedFresh.translate===0);
+     await p.touchscreen.tap(editedFresh.x,editedFresh.y);await editor.locator('.masterSiteInfo[data-open=true]').waitFor();
+     await frames(p);editedSelected=await selected(compact);
+     if(method==='Escape')await p.keyboard.press('Escape');else await t.act('masterBackMap');
+     await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);editedBack=await point();
+    }catch(e){probeError=e.message}
+    assert.fail(notice()+' editor geometry changed '+JSON.stringify({method,delta,first,open,back,editedFresh,editedSelected,editedBack,probeError}));
+   }
    await t.act('masterDone');await setup.waitFor();
   }
   assert(compact?moved>0:moved===0,name+' exercises the intended preview mode');
