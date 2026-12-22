@@ -1,4 +1,4 @@
-import {gear,beasts,HZ,passive,linked,directed} from './catalog.js';
+import {gear,beasts,HZ,passive,linked,directed,partners} from './catalog.js';
 import {newBosses} from './bosses.js';
 import {rank,branchOf,letter,stats,titleOf,invested} from './game.js';
 import {number,coin,icon,sprite} from './icons.js';
@@ -8,6 +8,43 @@ import {preview} from './board.js';
 import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {control,minor,price,autoChoice} from './panels.js';
+
+// Placement notices describe initial reach, never purchase eligibility or a hit guarantee.
+const placementDistances=new WeakMap();
+function routeDistances(level,i) {
+ let distances=placementDistances.get(level);
+ if(!distances)placementDistances.set(level,distances=[]);
+ return distances[i]??=level.routes.map(({samples})=>{
+  const p=level.pads[i];let best=Infinity;
+  for(const q of samples)best=Math.min(best,(p.x-q.x)**2+(p.y-q.y)**2);
+  return best
+ })
+}
+function outletStatus(g,i,t) {
+ const groups=keelOutlets(g,i,t).map(p=>p.lanes.map(letter).join('+'));
+ return groups.length
+  ?{count:groups.length+' outlet'+(groups.length>1?'s':''),gates:groups.join(' / ')}
+  :{count:'No active outlet',gates:''}
+}
+export function placementNotice(g,{i,t,type,aim,legal}) {
+ if(!legal)return '';
+ if(type==='keel'){
+  const {count,gates}=outletStatus(g,i,t);
+  return gates?count+' · '+gates:count
+ }
+ const scheduled=g.wave.lanes;
+ if(type==='loom')return aim?.crossings.some(q=>scheduled.includes(q.lane))?'':'No scheduled crossing at this post.';
+ if(type==='urchin')return aim&&scheduled.includes(aim.lane)?'':'Trap gate not in this wave forecast.';
+ const relay=partners.includes(type);
+ if(!relay&&type!=='kelp'&&type!=='kiln')return '';
+ const d=routeDistances(g.level,i),limit=a=>reach(g.level,a)**2,r=limit(stats(t));
+ if(scheduled.some(lane=>d[lane]<=r))return '';
+ if(d.some(q=>q<=r))return 'No scheduled lane in '+(relay?'direct ':'')+'reach.';
+ const next=gear[type].levels.findIndex((a,n)=>n>t.grade&&
+  (t.grade<2||n%2===t.grade%2)&&d.some(q=>q<=limit(a)));
+ const hint=next<0?'':' Rank '+['I','II','III','IV'][rank({grade:next})-1]+' can reach.';
+ return 'No '+(relay?'direct ':'')+'route in reach.'+hint
+}
 
 function cancelAuto(seconds,editorWave,held){
   const left=`<span id="autoLeft">${seconds}</span>s`;
@@ -118,7 +155,10 @@ function turnControl(g,t,i,sel) {
    }
    return `<button class="minor" data-do="turn" aria-label="${label} · ${list.length>1?'Change':'Selected'} target, ${q.label}" ${list.length<2?'disabled':''}>${icon('aim')}${label}</button>`
  }
- if(k==='keel')return '<span class="passive">Auto-aim</span>';
+ if(k==='keel'){
+  const {count,gates}=outletStatus(g,i,t);
+  return `<span class="passive keelDuty"><b>${count}</b>${gates?`<span>Gates ${gates}</span>`:''}<span class="sr">Automatic channels</span></span>`
+ }
  if(passive.includes(k))return '<span class="passive">Area pulse</span>';
  return `<button data-do="aim" class="minor" aria-label="Aim, ${t.aim}">${icon('aim')}${t.aim}</button>`;
 }
@@ -166,18 +206,19 @@ export function controls(g,sel,prefs,seconds=null) {
     const k=gear[type],previewed=preview(g,sel),pace=g.reloadScale(i);
     title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:pace!==1?(pace>1?'Slow site ':'Fast site ')+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i,sel):summary({type,grade:0},g,i)}</div>`;
   }
-  let action;
+  let action,notice;
   if(i!=null) {
-    const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
+    const info=gear[type],low=info.cost>s.money,coverage=preview(g,sel),can=coverage.legal;
     const close=control('cancel','close','Cancel placement','minor closePick');
     if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(keelReason[keelRestriction(g)]||'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
-    action=`${close}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
+    notice=placementNotice(g,coverage);
+    action=`${close}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary',notice?'aria-describedby="placeCoverage"':'')}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
   } else {
     action=waveActions(g,prefs,seconds)
   }
-  return {title,action};
+  return {title,action,notice};
 }
 export function quickUpdate(g,sel) {
   const s=g.s;

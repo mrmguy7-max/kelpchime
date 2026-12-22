@@ -6,7 +6,7 @@ export const KEEL_WAVE=11;
 const gap={classic:30,surge:64,tempest:108};
 const memo=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
-export const keelOffered=g=>!g.side&&!g.level.fixture&&(g.s.free||g.s.wave>=KEEL_WAVE);
+export const keelOffered=(g,wave=g.s.wave)=>!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
 export const keelDelay=(g,t)=>t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
 // The same restriction guards actual purchases and explains a blocked pick.
 export const keelRestriction=g=>g.s.towers.some(t=>t?.type==='keel')?'cap':g.s.mode!=='plan'?'wave':'';

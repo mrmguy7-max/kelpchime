@@ -96,6 +96,12 @@ jobs:
         run: node tests/portrait-boards-browser.mjs "${{ matrix.browser }}"
       - name: Preserve the selected pad while changing towers
         run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
+      - name: Explain coverage and show the Keel price with its assigned outlet
+        run: node tests/placement-coverage-browser.mjs "${{ matrix.browser }}"
+      - name: Keep Keel unlock and keyboard focus visible through cache changes
+        env:
+          KELP_SHOTS: '1'
+        run: node tests/keel-cue-focus-browser.mjs "${{ matrix.browser }}"
       - name: Verify the offline Editor, named slots, and scoped Reset
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
       - name: Keep selected sites visible on all 24 compact Master’s Watch maps
@@ -110,6 +116,78 @@ jobs:
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
         run: npm run test:score3-live
+      - name: Retain placement and keyboard evidence from the isolated fixture
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-placement-focus-${{ matrix.browser }}
+          path: |
+            test-results/coverage-${{ matrix.browser }}/
+            test-results/${{ matrix.browser }}-keel-*.png
+            test-results/${{ matrix.browser }}-cache-*.png
+            test-results/${{ matrix.browser }}-short-guide-*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+  coast-visibility:
+    name: Coast visibility (${{ matrix.browser }})
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5da9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the exact browser
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Prepare the literal published predecessor locally
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/kelp-3390-visual-baseline"
+          mkdir -p "$baseline"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs | tar -x -C "$baseline"
+          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$baseline/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_VISUAL_BASE_DOCS=$baseline/docs" >> "$GITHUB_ENV"
+          worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
+          printf '%s\n' "KELP_VISUAL_EXPECT=$worker" >> "$GITHUB_ENV"
+      - name: Inspect normal and high-contrast views on every coast
+        env:
+          KELP_VISUAL_PERF: '1'
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
+      - name: Spot-check the intermediate 360-pixel layout
+        env:
+          KELP_VISUAL_SIZES: '360'
+          KELP_VISUAL_MAPS: '02,07,14,24'
+          KELP_VISUAL_RESULTS: test-results/coast-visual-small
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
+      - name: Observe natural Bell contact with and without reduced motion
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" contacts
+      - name: Retain a compact screen gallery and exact measurements
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-coast-visibility-${{ matrix.browser }}
+          path: |
+            test-results/coast-visual/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-contrast.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-previous-contrast.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/*-FAILED.png
+            test-results/coast-visual/${{ matrix.browser }}-contacts/
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/360-??-contrast-open.png
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/*-FAILED.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
   release-hygiene:
     name: Release hygiene
     runs-on: ubuntu-24.04
@@ -134,7 +212,7 @@ jobs:
   # Keep the previous stable check name. No lane can be ignored merely
   # because the expensive suites now run concurrently.
   verify:
-    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses]
+    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses, coast-visibility]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -145,7 +223,8 @@ jobs:
           RUNTIME: ${{ needs.runtime-checks.result }}
           CAMPAIGN: ${{ needs.campaign-ui.result }}
           PORTRAIT: ${{ needs.portrait-courses.result }}
+          VISIBILITY: ${{ needs.coast-visibility.result }}
         run: |
-          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT"; do
+          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT" "$VISIBILITY"; do
             test "$result" = success || exit 1
           done

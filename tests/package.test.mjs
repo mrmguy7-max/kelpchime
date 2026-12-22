@@ -33,16 +33,16 @@ test('project-relative identity and launch, explicit standalone display and loca
   assert.ok(html.includes('href="./assets/apple-touch.png"'));
   assert.match(setup,/register\(\s*(['"])\.\/sw\.js\1,\s*\{\s*scope:\s*(['"])\.\/\2/);
 });
-test('the offline non-audio limit accepts exactly 10 MiB and rejects the next byte',()=>{
-  assert.equal(nonAudioLimit,10485760);
+test('the offline non-audio limit accepts the last whole byte at 10.05 MiB and rejects the next byte',()=>{
+  assert.equal(nonAudioLimit,10538188);
   assert.equal(verifyNonAudioSize(nonAudioLimit),nonAudioLimit);
-  assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/10 MiB limit/);
+  assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/10\.05 MiB limit/);
 });
 test('the independent offline core gate rejects its boundary while retaining the full shell cap',()=>{
-  assert.equal(coreLimit,634880);
+  assert.equal(coreLimit,655360);
   assert.equal(verifyCoreSize(coreLimit-1),coreLimit-1);
-  assert.throws(()=>verifyCoreSize(coreLimit),/below 620 KiB/);
-  assert.throws(()=>verifyCoreSize(coreLimit+1),/below 620 KiB/);
+  assert.throws(()=>verifyCoreSize(coreLimit),/below 640 KiB/);
+  assert.throws(()=>verifyCoreSize(coreLimit+1),/below 640 KiB/);
 });
 test('every local runtime file is integrity-pinned, routes are relative and no remote code loads',async()=>{
   const sw=await source('sw.js');

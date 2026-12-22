@@ -67,7 +67,21 @@ export const activitiesView=()=>{
   };
   return topOfSheet('Activities','Play outside the campaign')+'<section class="inset stack">'+tile('practice',unlockMode.practice,'flag')+tile('rescue',unlockMode.rescue,'bell')+'<small class="note">Lean Budget Watch in Trophies: '+(unlocks.lean?'unlocked.':counts.tempest+'/24 Tempest islands cleared.')+' These activities do not change ranked progress.</small></section>'
 };
+const progressMessages={
+  pending:'Reset confirmed. Reload to finish when storage is available.',
+  changed:'Progress was reset. Reload Kelpchime to continue.',
+  unavailable:'Progress status could not be checked. Reload Kelpchime to check again.'
+};
+export const progressIssue=state=>progressMessages[state]||'';
+export const watchConflict='Another tab changed this game. Its save is protected. Changes in this tab were not saved.';
+export const reloadProgress=(label='Reload game')=>'<button class="primary" data-do="reloadProgress">'+icon('restart')+label+'</button>';
+export function saveBlockedView(message){
+  return topOfSheet('Game paused','Saved progress',null)+'<section class="inset stack"><p class="note saveAlert" role="alert">'+message+'</p>'+
+    reloadProgress(message===watchConflict?'Reload saved game':undefined)+minor('home','home','Main menu')+'</section>'
+}
 export function optionsView(book,g) {
+  const status=!book.side&&progressIssue(book.progressStatus());
+  if(status)return topOfSheet('Settings',courseName(book))+'<section class="inset stack"><p class="note saveAlert" role="alert">'+status+'</p>'+reloadProgress()+'</section>';
   const p=book.prefs,current=book.chart.receipt,r=current??book.previousReceipt;
   const track=(g?.level||levels[book.current]).track;
   const song=(track.status==='audition'?'Audition · ':'')+track.title;
@@ -237,6 +251,7 @@ function fatalLeak({checkpoint,leaks}) {
 }
 export function report(g,book,acknowledged=false) {
   const l=g.level,s=g.s,won=s.mode==='won',final=l.id===finaleId&&!s.free,ok=s.free?acknowledged:book.credited(g);
+  if(won&&!ok&&book.conflict(l.id,s.free,s.layout??null))return saveBlockedView(watchConflict);
   const fatal=won?null:fatalLeak(s);
   const reason=fatal?`${beasts[fatal].name} took the last heart`:'The last heart was lost';
   const name=won?(s.free?'Beyond the reef':final?'The coast sings':l.bellTowers>1?'Bell towers defended':'Bell tower defended'):'Bell tower breached';
@@ -244,7 +259,7 @@ export function report(g,book,acknowledged=false) {
     s.life===g.maxLife?'Perfect defense. Every swimmer turned away.':'Island defended. Keep every heart to earn three stars.':
     `${reason} in wave ${s.wave+1}. Wave advice: ${g.wave.cue||l.tip}`;
   const next=levels[following(l.id)];
-  const more=won&&!ok?`<p role="alert" class="note saveAlert">${book.conflict(l.id,s.free,s.layout??null)?'Another tab changed this game. Its save is protected. Reload to use it.':s.free?'Freeplay completion could not be saved. Campaign credit is safe.':'Victory still needs saving. Keep this tab open and retry. Your previous checkpoint stays in place if saving fails.'}</p>
+  const more=won&&!ok?`<p role="alert" class="note saveAlert">${s.free?'Freeplay completion could not be saved. Campaign credit is safe.':'Victory still needs saving. Keep this tab open and retry. Your previous checkpoint stays in place if saving fails.'}</p>
    <button class="primary" data-do="retrySave">${icon('restart')}Retry save</button>`:
     won&&next&&!s.free?`<button class="primary" data-do="next">${book.runs.has(next.id)?'Resume':'Next'} · ${next.name} ${icon('next')}</button>`:
     won?`<button data-do="chart" class="primary">${icon('chart')}Sea chart · ${book.total}/${levels.length*3} ${icon('star')}</button>`:

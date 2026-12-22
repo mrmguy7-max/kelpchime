@@ -23,8 +23,15 @@ export function towerPicker(open,startAt=0){
   const keel=root.querySelector('.newTower'),keelCard=keel?.closest('button'),keelStatus=keelCard?.querySelector('.keelStatus');
   const keelPrice=keelCard?.querySelector('.coins');
   let anchor=startAt,step,visible,width;
+  function hint(){
+    const unseen=keel&&!keel.hidden&&strip.clientWidth>0&&
+      keelCard.offsetLeft+keelCard.offsetWidth>strip.scrollLeft+strip.clientWidth+1;
+    next.classList.toggle('keelMore',!!unseen);
+    next.setAttribute('aria-label',unseen?'Show next towers. New: Leviathan Keel':'Show next towers')
+  }
   function position(){
     if(root.clientWidth!==width)return;
+    hint();
     const total=strip.scrollWidth,w=strip.clientWidth;
     if(total<=w)return;
     const x=Math.max(0,Math.min(total-w,strip.scrollLeft)),end=x+w>=total-1;
@@ -43,7 +50,7 @@ export function towerPicker(open,startAt=0){
     // A compact roster still fits two full-size thumb cards. Full names
     // wrap inside cards instead of being replaced by different game names.
     if(!root.classList.toggle('scrollable',open.length>Math.floor(width/88))){
-      root.style.removeProperty('--card');return
+      root.style.removeProperty('--card');hint();return
     }
     const space=strip.clientWidth;
     visible=Math.max(2,Math.floor(space/89));
@@ -83,7 +90,7 @@ export function towerPicker(open,startAt=0){
       keel.hidden=!newKeel;
       keelStatus.hidden=!limit;keelPrice.hidden=!!limit;
       keelStatus.textContent=limit==='cap'?'1 per watch':'Between waves';
-      keelCard.setAttribute('aria-description',keelReason[limit]||'');
+      keelCard.setAttribute('aria-description',keelReason[limit]||'');hint();
     }
     for(const card of cards){
       card.setAttribute('aria-pressed',String(card.dataset.type===type));

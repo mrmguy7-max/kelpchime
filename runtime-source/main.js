@@ -13,7 +13,7 @@ import {poster,coda} from './poster.js';
 import {portrait} from './moorings.js';
 import {icon,number,ratingStars} from './icons.js';
 import {Sound} from './sound.js';
-import {openBook} from './storage.js';
+import {KEY,openBook,progressResetKey,runKey} from './storage.js';
 import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport} from './practice.js';
 import {playerTrophies,unlockedThisWin} from './trophy-projection.private.js';
 import {awardTrophyTrial} from './trophy-challenge.private.js';
@@ -21,12 +21,12 @@ import {masterMap,masterWatch} from './master-watch.js';
 import {MasterEditor} from './master-editor.js';
 import {hud,controls,situation,quickUpdate,waveActions,waveForecast} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
-import {keelRestriction,keelReason} from './keel.js';
+import {keelOffered,keelRestriction,keelReason} from './keel.js';
 import {readDrawer,saveDrawer,stageScenery,acknowledgeKeel} from './tower-drawer.js';
-import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report} from './panels.js';
+import {control,minor,soundControl,paceControls,activitiesView,topOfSheet,pauseView,optionsView,installView,guideView,paintingView,forecastView,difficultyView,courseName,report,progressIssue,watchConflict,reloadProgress,saveBlockedView} from './panels.js';
 
 const $=id=>document.getElementById(id);
-let campaign=openBook(),book=campaign,prefs=book.prefs,resetting=false;
+let campaign=openBook(),book=campaign,prefs=book.prefs,resetting=null;
 const audio=new Sound(campaign.prefs);
 function useBook(next){
   book=next;
@@ -37,7 +37,7 @@ const board=new Board($('board'),$('posts')),clock=new WaveClock(),nextWave=new 
 const sheet=$('sheet');
 let screen='home',game=null,selected=book.current,sel={},chapter=0;
 let painting='',galleryTop=0,master;
-let picker,tray,acknowledged=false,lastCash=-1;
+let picker,tray,acknowledged=false,lastCash=-1,saveAtRisk=false,saveBlock='';
 let stack=[],returnScroll=0,returnVolumes=false,lastDraw=0,lastSave=0,bannerTimer,noticeTimer;
 function reprice(){
  if(!game||!sel.sell)return;
@@ -51,7 +51,7 @@ function turnPoint(degrees){
  if(!sel.aiming||!Number.isFinite(degrees))return;
  const i=sel.index,t=game.s.towers[i];
  if(t){
-  if(game.turn(i,{degrees})){board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');book.checkpoint(game)}
+  if(game.turn(i,{degrees})){if(!writeWatch())return;board.turn(i,prefs.pauseEdit&&game.s.mode==='sail')}
  }else sel.azimuth=degrees%360;
  const a=$('azimuth');if(a&&+a.value!==degrees)a.value=degrees;
  if($('degrees'))$('degrees').textContent=degrees%360+'°';
@@ -65,7 +65,7 @@ function adjustAt(e){
 function turn(){
  const i=sel.index,t=game.s.towers[i];
  if(t){
-  if(game.turn(i)){board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');book.checkpoint(game);renderWatch();announce('Target '+game.bearing(i).label)}
+  if(game.turn(i)){if(!writeWatch())return;board.turn(i,prefs.pauseEdit&&game.s.mode==='sail');renderWatch();announce('Target '+game.bearing(i).label)}
   return;
  }
  const z=preview(game,sel);if(!z?.options.length)return;
@@ -88,7 +88,7 @@ board.onLoading=waiting=>{
   }
   $('seabed').hidden=!waiting
 };
-board.onError=()=>{if(game&&!stack.includes('failedArt'))openPanel('failedArt')};
+board.onError=()=>{if(game&&!stack.includes('failedArt')&&!stack.includes('saveBlocked'))openPanel('failedArt')};
 audio.onError=()=>notice('Music unavailable. Sound effects still work. Toggle music to retry.');
 function decorate(root) {
   root.querySelectorAll('canvas[data-sprite]').forEach(c=>portrait(c,c.dataset.sprite,+c.dataset.grade));
@@ -99,10 +99,54 @@ function set(id,html) {
   $(id).innerHTML=html;decorate($(id));
 }
 function announce(msg) {$('announce').textContent=msg}
-function notice(msg) {
+function notice(msg,quiet=false) {
   clearTimeout(noticeTimer);
+  $('notice').setAttribute('aria-hidden',String(quiet));
   $('notice').textContent=msg;$('notice').hidden=false;
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3300);
+}
+function updateSaveCue(){
+  const button=$('hud').querySelector('[data-do="pause"]');
+  if(!button)return;
+  const label=button.querySelector('#watch-save');
+  if(saveAtRisk&&!label){
+    button.insertAdjacentHTML('beforeend','<small id="watch-save">Not saved</small>');
+    button.setAttribute('aria-describedby','watch-save');
+  }else if(!saveAtRisk&&label){
+    label.remove();button.removeAttribute('aria-describedby')
+  }
+}
+function holdWatch(verify=false){
+  if(!game||book.side)return false;
+  const {id,free,layout}=game.s,epoch=book.progressStatus();
+  if(epoch==='current'&&game.s.mode==='won'&&(free?acknowledged:book.credited(game)))return false;
+  if(verify&&epoch==='current')book.protected(id,free,layout??null);
+  const key=runKey(id,book.difficulty,free,book.revision,layout??null);
+  const message=epoch==='pending'||epoch==='changed'?progressIssue(epoch):
+    book.conflict(id,free,layout??null)?watchConflict:
+    book.newer||book.bad.has(key)?'This save belongs to a newer edition. Its data is protected.':'';
+  if(!message)return false;
+  stopNext(false);
+  const changed=saveBlock!==message;saveBlock=message;
+  if(stack.at(-1)!=='saveBlocked')openPanel('saveBlocked');
+  else {
+    if(changed)panelBody(true);
+    if(!sheet.open)sheet.showModal()
+  }
+  return true
+}
+function writeWatch(){
+  if(!game||book.side||game.s.mode==='won')return true;
+  if(book.checkpoint(game)){
+    if(saveAtRisk){saveAtRisk=false;updateSaveCue()}
+    return true
+  }
+  if(holdWatch(true))return false;
+  if(!saveAtRisk){
+    saveAtRisk=true;updateSaveCue();
+    notice('Latest changes are not saved yet. Keep this tab open.')
+  }
+  return true
 }
 // On compact boards, reserve the forecast row for brief messages instead of
 // covering the rear sites, a bell tower or an approaching swimmer.
@@ -174,15 +218,26 @@ function applyPrefs() {
   if(prefs.reduced&&game&&board.game===game){board.effects.length=0;board.restoreFlights()}
   if(prefs.muted)audio.hush();
 }
+function updateReady(){
+  const menu=$('menu'),button=menu.querySelector('[data-do=install]');
+  if(book.progressCurrent()&&window.harbor?.status().update){if(!button)menu.insertAdjacentHTML('beforeend',minor('install','arrow','Update ready'))}
+  else button?.remove()
+}
 function homeButtons() {
+  const issue=progressIssue(book.progressStatus());
   const id=book.current,l=levels[id],run=book.runs.get(id);
   const old=!run&&!book.wins.has(id)&&book.archived(id);
   const text=run?(run.mode==='won'?'Save victory':run.mode==='lost'?'Try again':'Resume game'):old?'Play new waves':book.completed?'Replay finale':id?'Continue':'Set sail';
   set('utility',`<button class="minor mode" data-do="difficulty" aria-haspopup="dialog">${icon('wave')}<span><small>Difficulty</small>${courseName(book)}</span>${icon('next')}</button>`+soundControl(prefs)+control('settings','options','Settings'));
+  if(issue){
+    set('menu','<p class="note saveAlert" role="alert">'+issue+'</p>'+reloadProgress());
+    set('extras',minor('guide','book','Field guide'));
+    return
+  }
   set('menu',`<button data-do="go" class="primary go">${icon('play')}<span>${text}<small>${number(l.ordinal)} · ${l.name}${run?' · Wave '+(run.wave+1):old?' · Starts at wave 1':''}</small></span></button>
     <button data-do="chart" class="chartBtn">${icon('chart')}Sea chart<span>${icon('star')} ${book.total}/${levels.length*3}</span></button>
-    ${window.harbor?.status().update?minor('install','arrow','Update ready'):''}
 `);
+  updateReady();
   set('extras','<button class="minor" data-do="activities" aria-haspopup="dialog">'+icon('flag')+'Activities</button><span class="trophy-nav"></span>'+minor('guide','book','Field guide'));
 }
 function switchScreen(name,replaced=false) {
@@ -196,15 +251,15 @@ function switchScreen(name,replaced=false) {
   screen=name;
   document.body.dataset.screen=name;
   for(const el of document.querySelectorAll('.screen'))el.hidden=el.id!==screen;
-  banner('');
+  banner('');saveAtRisk=false;saveBlock='';
   $('notice').hidden=true;
   sel={};$('stage').classList.remove('pointing');clock.reset();
   if(name!=='battle'){game=null;board.game=null;board.ready=false}
   if(name==='home') {
     if(book.side)useBook(campaign);
     poster($('poster'));homeButtons();
-    if(!campaign.progressCurrent())notice('Reload Kelpchime to finish or reopen after a progress reset.');
-    else if(book.conflicts.size)notice('Another tab changed a saved game. Reload to use its save.');
+    if(!campaign.progressCurrent())return;
+    if(book.conflicts.size)notice('Another tab changed a saved game. Reload to use its save.');
     else if(book.unsavedWatches)notice('Some changes are in this session only. Keep this tab open.');
     else if(book.settingsPending||!book.writable)notice('Settings are in this session only.');
     else if(book.newer||book.bad.size)notice('Newer saves protected. Check Settings.');
@@ -337,7 +392,7 @@ function renderCommands(){
    work.prepend(body);body.scrollTop=prev;decorate(work);
   }
   if(!area.hidden){
-    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p>${item.info}</p>${placement?'':`<small>${item.cost} shells</small>`}</div>`:
+    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${item.cost} shells</small>`}</div>`:
        '<div><b>Pick a tower</b><p>Swipe for more. Tap a card to see what it does.</p></div>'}
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
@@ -351,6 +406,7 @@ function renderWatch() {
   const l=game.level,s=game.s;
   const focus=$('commands').contains(document.activeElement)?document.activeElement.dataset:null;
   set('hud',hud(game,prefs,editing(sel)?nextWave.countdown:null,nextWave.held));
+  updateSaveCue();
   set('situation',situation(game,sel,prefs));
   renderCommands();lastCash=s.money;
   set('dockLinks',minor('guide','book','Guide')+soundControl(prefs)+control('settings','options','Settings'));
@@ -376,6 +432,9 @@ function renderWatch() {
   quickUpdate(game,sel);
   if(focus&&!$('commands').contains(document.activeElement))matchingControl($('commands'),focus)?.focus({preventScroll:true});
   board.draw(0);
+  if(!tray.keelWarned&&s.mode==='sail'&&!sheet.open&&prefs.autoNext&&prefs.autoDelay===0&&!keelOffered(game)&&keelOffered(game,s.wave+1)){
+    tray.keelWarned=true;notice('Keel next. Turn off auto-start to buy between waves.')
+  }
 }
 function watchAlert(message,action){
   if(!sheet.open){notice(message);return}
@@ -393,7 +452,8 @@ function watchAlert(message,action){
 }
 function embark(id,restart=false,free=false) {
   if(book.side||!book.canPlay(id))return;
-  if(!book.progressCurrent())return watchAlert('Progress changed in another tab. Reload Kelpchime to continue.',free?'free':'next');
+  const issue=progressIssue(book.progressStatus());
+  if(issue)return watchAlert(issue,free?'free':'next');
   const layout=book.activeLayout(id,free);
   const state=!free&&book.state(id,'runs',layout);
   const archived=!free&&!restart&&!state&&!book.wins.has(id)&&book.archived(id);
@@ -422,8 +482,8 @@ function embark(id,restart=false,free=false) {
   if(!game.s.free){
     book.last=id;book.save();
     if(game.s.mode==='won')acknowledged=finishRanked();
-    else if(!restart)book.checkpoint(game);
-  }else if(game.s.recharted)book.checkpoint(game);
+    else if(!restart)writeWatch();
+  }else if(game.s.recharted)writeWatch();
   mount(!prepared&&state);
   if(archived){banner('New waves · Start at wave 1. Your earlier progress is kept.',4600);announce('New waves. Starts at wave 1. Your earlier progress is kept.')}
 }
@@ -441,7 +501,11 @@ function finishRanked(){
 function settleTrophyBadge(){
   return campaign.progressCurrent()?awardTrophyTrial(game):'changed'
 }
-const enterExercise=key=>enterSide(exercise(key,onEvent));
+const enterExercise=key=>{
+  const state=campaign.progressStatus();
+  if(state==='pending'||state==='changed')return watchAlert(progressIssue(state),'takeWatch');
+  return enterSide(exercise(key,onEvent))
+};
 const enterMaster=config=>campaign.progressCurrent()&&enterSide(masterWatch(config,onEvent));
 function enterSide(trial){
   if(!trial)return;
@@ -478,6 +542,7 @@ function mount(state){
     announce(game.side.label+'. '+message+'. No campaign progress.');
     return
   }
+  if(holdWatch(true))return;
   if(['lost','won'].includes(game.s.mode))openPanel('report');
   else if(game.paused)openPanel('pause');
   else if(game.s.recharted)banner('New channels · Back to wave '+(game.s.wave+1)+' start'+(game.s.rewound?' · Full refunds':''),4600);
@@ -491,6 +556,8 @@ function countdownMessage(){
   return 'Wave '+(game.s.wave+1)+(nextWave.seconds?' starts in three seconds. Tap Cancel to wait.':' starting now.')
 }
 function onEvent(e) {
+  const settled=['won','lost','rest'].includes(e.kind);
+  if(settled&&holdWatch(true))return;
   board.emit(e);
   // Directional releases and shove audio come from the exact same latch.
   const finale=e.kind==='won'&&game.s.id===finaleId&&!game.s.free&&!game.side;
@@ -502,7 +569,7 @@ function onEvent(e) {
   else if(e.kind==='mantisPulse'&&e.recipients.length)banner('Choir pulse speeds nearby escorts',1150,'Escorts sped up');
   else if(e.kind==='undertowTell')banner('The Unmoored is about to surge',1150,'Undertow incoming');
   if(e.kind==='leak')announce(beasts[e.what].name+' reached the bell tower. '+game.s.life+(game.s.life===1?' heart left.':' hearts left.'));
-  if(!['won','lost','rest'].includes(e.kind))return;
+  if(!settled)return;
   const resting=e.kind==='rest';
   clock.reset();stopNext(false);
   if(game.side){
@@ -518,8 +585,10 @@ function onEvent(e) {
     return
   }
   if(!resting){sel={};board.selection=sel}
-  if(e.kind==='won')acknowledged=finishRanked();
-  else book.checkpoint(game);
+  if(e.kind==='won'){
+    acknowledged=finishRanked();
+    if(!acknowledged&&holdWatch(true))return;
+  }else if(!writeWatch())return;
   if(resting){
     reprice();
     const now=performance.now();
@@ -534,28 +603,30 @@ function onEvent(e) {
     const pay=game.level.interest?'Pay +'+r.award+' · Interest +'+r.interest:
       game.level.contract?'Wave clear · +'+r.award+' shells':'Bounties +'+r.bounty+' · Clear +'+r.award;
     if(!editing(sel))banner(pay,nextWave.claim?1100:2200);
-    announce(nextWave.held?'Auto-start on hold while editing.':nextWave.claim?countdownMessage():
-      pay+'. Balance '+game.s.money+' shells. Next, '+game.wave.name);
+    const unlocked=keelOffered(game)&&!keelOffered(game,game.s.wave-1);
+    if(unlocked)notice('Leviathan Keel unlocked in Towers.',true);
+    announce((unlocked?'Leviathan Keel unlocked in Towers. ':'')+(nextWave.held?'Auto-start on hold while editing.':nextWave.claim?countdownMessage():
+      pay+'. Balance '+game.s.money+' shells. Next, '+game.wave.name));
   } else {
     banner('');openPanel('report')
   }
 }
 function start() {
-  if(!game||game.s.mode!=='plan')return;
+  if(!game||game.s.mode!=='plan'||holdWatch(true))return;
   stopNext(false);
   if(game.start()) {
-    book.checkpoint(game);choose(sel);
+    if(!writeWatch())return;
+    choose(sel);
     const boss=game.wave.queue.find(q=>Object.hasOwn(newBosses,q.kind))||game.wave.queue.find(q=>beasts[q.kind].boss);
     if(boss)banner(beasts[boss.kind].name+' approaches',1600,'Boss approaching');
   }
 }
 function changedTower(msg) {
-  book.checkpoint(game);choose({},msg);
+  if(writeWatch())choose({},msg);
 }
 function pause() {
   if(!game||!['plan','sail'].includes(game.s.mode))return;
-  book.checkpoint(game);
-  openPanel('pause');
+  if(writeWatch())openPanel('pause');
 }
 function closePanels() {
   master?.unmount();
@@ -567,7 +638,8 @@ function closePanels() {
 const masterSiteActive=()=>stack.at(-1)==='masterSites'&&master?.site!=null;
 function dismiss() {
   if(masterSiteActive()){const site=master.site;master.selectSite(null);master.actions.focus('[data-do=masterSite][data-id="'+site+'"]');return}
-  if(['report','result','failedArt'].includes(stack.at(-1)))return;
+  if(['report','result','failedArt','saveBlocked'].includes(stack.at(-1)))return;
+  if(stack.at(-1)==='pause'&&holdWatch(true))return;
   const closed=stack.pop();
   if(stack.length)panelBody();
   else closePanels();
@@ -609,6 +681,12 @@ function openPanel(key) {
   }
   if(key==='resetProgress')sheet.querySelector('[data-do=cancelProgressReset]')?.focus({preventScroll:true});
 }
+function resetView(){
+  const issue=progressIssue(campaign.progressStatus());
+  if(issue)return topOfSheet('Reset Progress','Progress recovery',null)+'<section class="inset stack"><p class="note saveAlert" role="alert">'+issue+'</p>'+
+    reloadProgress()+minor('dismiss','left','Close')+'</section>';
+  return topOfSheet('Are you sure? This cannot be undone!','Reset Progress')+`<section class="inset stack"><p>This clears campaign, Freeplay, Practice and challenge progress, all stars, trophies, rewards, saved Master's Watch setups, and older saved games. Your settings and offline installation stay.</p>${minor('cancelProgressReset','left','Cancel')}${minor('confirmProgressReset','restart','Reset all progress')}</section>`
+}
 function panelBody(keepScroll=false) {
   const scroll=sheet.scrollTop;
   const p=stack.at(-1);
@@ -626,13 +704,14 @@ function panelBody(keepScroll=false) {
     intermission:()=>sideReport(game),
     result:()=>sideReport(game),
     report:()=>report(game,book,acknowledged),
+    saveBlocked:()=>saveBlockedView(saveBlock),
     failedArt:()=>topOfSheet('Artwork unavailable','Game paused',null)+'<section class="inset stack"><p>Retry to redraw the island and towers.</p><button class="primary" data-do="retryArt">Retry artwork</button>'+minor('home','home','Main menu')+'</section>',
     pause:()=>book.side?sidePause(game):pauseView(game,book),
     difficulty:()=>difficultyView(book),
     guide:()=>guideView(chapter,game?.s.difficulty||book.difficulty,game?.noBell),
     painting:()=>paintingView(painting),
     settings:()=>optionsView(book,game),
-    resetProgress:()=>topOfSheet('Are you sure? This cannot be undone!','Reset Progress')+`<section class="inset stack"><p>This clears campaign, Freeplay, Practice and challenge progress, all stars, trophies, rewards, saved Master’s Watch setups, and older saved games. Your settings and offline installation stay.</p>${minor('cancelProgressReset','left','Cancel')}${minor('confirmProgressReset','restart','Reset all progress')}</section>`,
+    resetProgress:resetView,
     install:()=>installView(window.harbor.status()),
     forecast:()=>forecastView(game),
     restart:()=>topOfSheet(game.s.free?'Restart Freeplay?':'Restart this island?','Start over')+`<section class="inset stack"><p>This replaces your current ${game.s.free?'Freeplay':'campaign'} run on ${game.level.name}. Your best stars stay saved.</p>
@@ -644,7 +723,8 @@ function panelBody(keepScroll=false) {
   if(volumes)sheet.querySelector('.volumes').open=true;
   decorate(sheet);
   const match=matchingControl(sheet,before);
-  const focus=(keepScroll&&match)||sheet.querySelector(p==='resetProgress'?'[data-do=cancelProgressReset]':'.report .primary,button');
+  const focus=(keepScroll&&match)||(p==='resetProgress'&&sheet.querySelector('[data-do=cancelProgressReset]'))||
+    sheet.querySelector(p==='saveBlocked'||p==='resetProgress'?'.primary':'.report .primary,button');
   if(sheet.open&&focus)focus.focus({preventScroll:true});
   sheet.scrollTop=keepScroll?scroll:0;
 }
@@ -666,23 +746,34 @@ function resetWindowStatus(){
   })
 }
 async function confirmProgressReset(){
-  if(resetting||screen!=='home'||game||!sheet.open||stack.at(-1)!=='resetProgress')return;
-  resetting=true;
-  const button=sheet.querySelector('[data-do=confirmProgressReset]');button.disabled=true;
+  if(screen!=='home'||game||!sheet.open||stack.at(-1)!=='resetProgress')return;
+  const button=sheet.querySelector('[data-do=confirmProgressReset]');
+  if(!button||resetting===button)return;
+  resetting=button;button.disabled=true;
   try {
     const only=await resetWindowStatus();
-    if(!sheet.open||stack.at(-1)!=='resetProgress')return;
+    if(resetting!==button||!sheet.open||!sheet.contains(button)||stack.at(-1)!=='resetProgress')return;
     if(only!==true)return watchAlert(only===false?'Close other Kelpchime tabs or windows, then try again.':'Reload Kelpchime, then try resetting progress again.','confirmProgressReset');
-    if(!campaign.resetProgress())return watchAlert('Reset could not finish. Reload Kelpchime to check storage and finish any confirmed reset.','confirmProgressReset');
+    if(!campaign.resetProgress()){
+      if(campaign.progressCurrent())return watchAlert('Reset did not start. No progress was erased. Make room in storage or cancel.','confirmProgressReset');
+      panelBody();homeButtons();return
+    }
     try{sessionStorage.removeItem('kelpchime.drawer.view')}catch{}
     campaign=openBook();useBook(campaign);switchScreen('home');
     notice('Progress reset. Your settings are unchanged.');
-  }finally{resetting=false;button.disabled=false}
+  }finally{
+    if(resetting===button)resetting=null;
+    if(sheet.contains(button)){
+      button.disabled=false;
+      if(document.activeElement===document.body)button.focus({preventScroll:true})
+    }
+  }
 }
 function handle(key,data) {
   const id=Number(data.id);
   const s=game?.s;
   const i=sel.index;
+  if(s&&['build','upgrade','sell','confirmSell','ring','aim','turn','trackRam','retry'].includes(key)&&holdWatch(true))return;
   if(!prefs.muted)audio.wake();
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
@@ -708,9 +799,10 @@ function handle(key,data) {
     case 'resetProgress':if(screen==='home'&&!game&&stack.at(-1)==='settings')openPanel('resetProgress');break;
     case 'cancelProgressReset':if(stack.at(-1)==='resetProgress')dismiss();break;
     case 'confirmProgressReset':if(data.trusted)confirmProgressReset();break;
-    case 'difficulty':if(screen==='home'&&!game)openPanel('difficulty');break;
+    case 'reloadProgress':location.reload();break;
+    case 'difficulty':if(screen==='home'&&!game&&campaign.progressCurrent())openPanel('difficulty');break;
     case 'selectMode':
-      if(screen==='home'&&!game&&book.select(data.key,true,normalScore(data.key))) {
+      if(screen==='home'&&!game&&campaign.progressCurrent()&&book.select(data.key,true,normalScore(data.key))) {
         closePanels();homeButtons();
         const label=courseName(book)+' · '+book.total+' stars';
         announce(label);
@@ -727,8 +819,9 @@ function handle(key,data) {
     case 'next':if(game&&book.credited(game)&&following(s.id)!==null)embark(following(s.id));break;
     case 'free':embark(id,false,true);break;
     case 'retrySave':
-      if(s.mode==='won'){
+      if(s.mode==='won'&&!holdWatch(true)){
         acknowledged=finishRanked();
+        if(!acknowledged&&holdWatch(true))break;
         panelBody();announce(acknowledged?'Victory saved.':'Saving is still unavailable.');
       }
       break;
@@ -736,7 +829,7 @@ function handle(key,data) {
       stale=true;recover();break;
     case 'replay':embark(s.id,true,s.free);break;
     case 'retry':if(game.retry()) {
-      closePanels();book.checkpoint(game);board.bind(game);choose();
+      closePanels();if(!writeWatch())break;board.bind(game);choose();
       banner('Retry · Full refunds until the wave starts',2700);
     }break;
     case 'resume':case 'dismiss':dismiss();break;
@@ -782,15 +875,15 @@ function handle(key,data) {
     case 'browse':picker.browse(id);rememberTray();break;
     case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim)choose({...sel,aiming:true});break;
     case 'trackRam':if(sel.aiming&&i!=null){
-      if(s.towers[i]&&game.turn(i,{tracking:true}))book.checkpoint(game);
+      if(s.towers[i]&&game.turn(i,{tracking:true})&&!writeWatch())break;
       choose({...sel,aiming:false,link:undefined,azimuth:undefined});
       announce('Tide Ram follows swimmers');
     }break;
     case 'aimDone':choose({...sel,aiming:false});break;
     case 'turn':turn();break;
-    case 'start':if(s.towers.some(Boolean))start();else openPanel('empty');break;
+    case 'start':if(s.towers.some(Boolean))start();else if(!holdWatch(true))openPanel('empty');break;
     case 'launch':closePanels();start();break;
-    case 'ring':if(game.ring()) {book.checkpoint(game);renderWatch();announce(s.bell?'Ring Bell has one charge left.':'Ring Bell is out of charges.')}break;
+    case 'ring':if(game.ring()&&writeWatch()) {renderWatch();announce(s.bell?'Ring Bell has one charge left.':'Ring Bell is out of charges.')}break;
     case 'site':
       if(i===id)choose();
       else if(s.towers[id])choose({index:id});
@@ -826,7 +919,8 @@ function handle(key,data) {
     case 'upgrade':{
       const tower=s.towers[i];
       if(tower?.uid!==Number(data.uid)||tower.grade!==Number(data.grade)||!game.upgrade(i,id))break;
-      book.checkpoint(game);renderWatch();
+      if(!writeWatch())break;
+      renderWatch();
       const work=$('towerWorkshop'),next=work.querySelector('[data-do="upgrade"]:enabled')||work.querySelector('[data-do="cancel"]');
       next?.focus({preventScroll:true});
       announce(titleOf(tower)+' upgraded to rank '+rank(tower)+'. '+s.money+' shells left.');
@@ -834,7 +928,7 @@ function handle(key,data) {
     }
     case 'aim': {
       const aim=aims[(aims.indexOf(s.towers[i].aim)+1)%aims.length];
-      if(game.aim(i,aim)) {book.checkpoint(game);renderWatch();announce('Aiming at '+aim)}
+      if(game.aim(i,aim)&&writeWatch()) {renderWatch();announce('Aiming at '+aim)}
       break;
     }
     case 'sell':
@@ -944,8 +1038,12 @@ document.addEventListener('click',e=>{
   }
 });
 sheet.addEventListener('cancel',e=>{e.preventDefault();handle('dismiss',{})});
+sheet.addEventListener('close',()=>{
+  if(stack.at(-1)==='saveBlocked'&&!sheet.open)sheet.showModal()
+});
 window.addEventListener('keydown',e=>{
   if(e.repeat&&e.key==='Enter'&&$('commands').contains(e.target))e.preventDefault();
+  if(e.key==='Escape'&&sheet.open&&stack.at(-1)==='saveBlocked'){e.preventDefault();return}
   if(e.altKey||e.metaKey||e.ctrlKey||e.repeat)return;
   if(e.target.tagName==='SELECT')return;
   if(e.target.tagName==='INPUT'&&e.key!=='Escape'&&e.key.toLowerCase()!=='p')return;
@@ -998,12 +1096,18 @@ function movedAway() {
   stale=true;stopNext();clock.suspend();audio.hush();
   if(game) {
     rememberTray();book.checkpoint(game);
-    if(!sheet.open&&game.s.mode==='sail')pause();
+    if(!sheet.open&&game.s.mode==='sail')openPanel('pause');
   }
 }
 function recover(){
   clock.suspend();
-  if(!stale||document.hidden)return;
+  if(document.hidden)return;
+  if(game&&!book.side)holdWatch(true);
+  if(screen==='home'&&!campaign.progressCurrent()){
+    homeButtons();
+    if(['settings','resetProgress'].includes(stack.at(-1)))panelBody(true)
+  }
+  if(!stale)return;
   stale=false;resetArt();resetRasters();
   delete $('poster').dataset.painted;
   if(game)board.bind(game);
@@ -1030,9 +1134,19 @@ document.addEventListener('visibilitychange',()=>{
 });
 document.addEventListener('resume',recover);
 window.addEventListener('pageshow',recover);
+window.addEventListener('storage',e=>{
+  if(document.hidden)return;
+  if(screen==='home'&&(e.key===progressResetKey||e.key===null)){
+    homeButtons();
+    if(['settings','resetProgress'].includes(stack.at(-1)))panelBody(true);
+  }else if(game&&!book.side){
+    const {id,free,layout}=game.s;
+    if(e.key===null||e.key===progressResetKey||e.key===KEY||e.key===runKey(id,book.difficulty,free,book.revision,layout??null))holdWatch(true);
+  }
+});
 window.addEventListener('harborchange',()=>{
   if(stack.at(-1)==='install')panelBody(true);
-  if(screen==='home')homeButtons();
+  if(screen==='home')updateReady();
 });
 let redraw;
 function resize() {
@@ -1065,7 +1179,7 @@ function animate(now) {
     stepTime=clock.frame(now,true,prefs.speed,()=>{
       game.step();board.sync();return game.s.mode==='sail'
     });
-    if(game.s.mode==='sail'&&now-lastSave>900){book.checkpoint(game);lastSave=now}
+    if(game.s.mode==='sail'&&now-lastSave>900){writeWatch();lastSave=now}
   }else clock.suspend();
   if(sheet.open)return;
   if(sail&&lastCash!==game.s.money&&editing(sel)&&!sel.aiming){

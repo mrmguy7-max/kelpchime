@@ -11,6 +11,7 @@ import {KEY} from '../docs/storage.js';
 import {serve} from '../tools/serve.mjs';
 import {options,watchPage} from './ui.mjs';
 import {sameState} from './scenario.mjs';
+import {assertWorker} from './release-origin.mjs';
 import {arm,credited,edge,late,losses,makeCase,recipes,slotFor,until} from './ram-checkpoint-fixture.mjs';
 
 // This real browser regression starts on the broken public version, closes
@@ -25,6 +26,42 @@ const published=d=>readFile(join(d,'sw.js'),'utf8');
 const tag=body=>body.match(/^const RELEASE="([a-f0-9]{16})";/m)[1];
 const closeServer=async({server})=>{server.closeAllConnections();await new Promise(done=>server.close(done))};
 const chartWin=(k,mode,id)=>k.charts[mode].coastScore.coastWins[id];
+const predecessor='3390e4c91e4831bd';
+async function activated(t,id,engine){
+ const start=performance.now(),limit=15000;
+ let first,last;
+ do {
+  last=await t.p.evaluate(async ([next,old])=>{
+   const registration=await navigator.serviceWorker.getRegistration();
+   const controller=navigator.serviceWorker.controller;
+   const oldCache=names=>names.some(k=>k.endsWith('#'+old));
+   const newCache=names=>names.some(k=>k.endsWith('#'+next));
+   const names=await caches.keys();
+   const seen={controller:controller?.state||null,active:registration?.active?.state||null,
+    waiting:registration?.waiting?.state||null,installing:registration?.installing?.state||null,
+    sameController:!!controller&&registration?.active===controller,oldCache:oldCache(names),newCache:newCache(names),reply:null};
+   // A waiting worker already has its cache, and the previous controller
+   // can still report 'cached'. Do not message it after cleanup starts.
+   if(seen.controller==='activated'&&seen.active==='activated'&&seen.sameController&&!seen.waiting&&!seen.oldCache&&seen.newCache){
+    seen.reply=await new Promise(resolve=>{
+     const channel=new MessageChannel();
+     const timeout=setTimeout(()=>{channel.port1.close();resolve(null)},900);
+     channel.port1.onmessage=e=>{clearTimeout(timeout);channel.port1.close();resolve(e.data)};
+     try{controller.postMessage('KELPCHIME_CHECK',[channel.port2])}
+     catch{clearTimeout(timeout);channel.port1.close();resolve(null)}
+    });
+    const after=await caches.keys();seen.oldCache=oldCache(after);seen.newCache=newCache(after);
+   }
+   return seen;
+  },[id,predecessor]);
+  first??=last;
+  if(last.reply?.release===id&&last.reply.complete===true&&last.newCache&&!last.oldCache)break;
+  if(performance.now()-start<limit)await new Promise(resolve=>setTimeout(resolve,120));
+ }while(performance.now()-start<limit);
+ console.log(engine,'normal activation observation',JSON.stringify({first,last,ms:Math.round(performance.now()-start)}));
+ assert(last.newCache&&!last.oldCache,'normal activation must replace the old cache');
+ assert.deepEqual(last.reply,{complete:true,release:id},'ordinary reopen must be controlled by the complete new release');
+}
 
 async function run(engine,oldDir,old,releaseId){
  const root=join(work,'docs-'+engine),profile=join(work,'profile-'+engine);
@@ -57,7 +94,8 @@ async function run(engine,oldDir,old,releaseId){
  let ctx,view,stopped=false;
  try {
   ctx=await launch();view=await open(ctx,engine+'-ram-old');let t=view.t;
-  assert(await cache(t,'3390e4c91e4831bd'));assert.equal(await cache(t,releaseId),false);
+  await assertWorker(t,predecessor);
+  assert(await cache(t,predecessor));assert.equal(await cache(t,releaseId),false);
   await t.p.evaluate(([entries,origin])=>{if(location.origin!==origin)throw Error('unexpected test origin');
    for(const [k,v] of entries)localStorage.setItem(k,v);
   },[[...disk.data],pos]);
@@ -83,15 +121,20 @@ async function run(engine,oldDir,old,releaseId){
    if(!ready)await new Promise(done=>setTimeout(done,150));
   }
   assert(ready,'new worker reached waiting without an update override');
+  await assertWorker(waiting.t,predecessor);
+  assert(await cache(waiting.t,predecessor));
   assert.equal(await raw(waiting.t,lostKey),lostBytes);assert.equal(await raw(waiting.t,liveKey),liveBytes);
   waiting.clean();await ctx.close();ctx=await launch();
   view=await open(ctx,engine+'-ram-upgraded');t=view.t;
-  assert(await cache(t,releaseId));assert.equal(await cache(t,'3390e4c91e4831bd'),false);
+  await activated(t,releaseId,engine);
+  assert(await cache(t,releaseId));assert.equal(await cache(t,predecessor),false);
   assert.match(await t.button('go').innerText(),/Try again.*Lace Reef.*Wave 37/s);
   assert.equal(await raw(t,lostKey),lostBytes);view.clean();await ctx.close();ctx=null;
 
   await closeServer(srv);stopped=true;await assert.rejects(fetch(srv.url+'uncached-negative-control'));
   ctx=await launch();await ctx.setOffline(true);view=await open(ctx,engine+'-ram-offline');t=view.t;
+  await assertWorker(t,releaseId);
+  assert(await cache(t,releaseId));assert.equal(await cache(t,predecessor),false);
   assert.equal(await raw(t,lostKey),lostBytes);await t.act('go');await t.panel('report').waitFor();
   assert.match(await t.button('retry').innerText(),/retry wave 37/i);await t.screenshot('recovered-loss');
   await t.act('retry');assert.match(await t.button('start').innerText(),/wave 37/i);

@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import {launch,watchPage,contextFor,phone,iphone} from './ui.mjs';
 import {serve} from '../tools/serve.mjs';
 import {Game} from '../docs/game.js';
-import {LogBook,KEY,runKey} from '../docs/storage.js';
-import {trial} from './plans.mjs';
-import {clone,sail,openWatch} from './scenario.mjs';
+import {KEY} from '../docs/storage.js';
+import {clone,sail} from './scenario.mjs';
+import {Disk,freeKey,open,seedWatch} from './save-controls-fixture.mjs';
 import {fits} from './controls.mjs';
 const {server,url}=await serve();
 async function shared(b,name,size){
@@ -23,8 +23,10 @@ async function shared(b,name,size){
    await other.act('go');assert.deepEqual(await other.state(),snap);
    await a.bringToFront();await first.issue(['build',4,'bomb']);
    const latest=await first.state();assert.equal(latest.money,25);
-   await p.bringToFront();await other.issue(['build',0,'kelp']);await other.act('pause');
-   assert.match(await other.panel('pause').innerText(),/another tab changed/i);
+   await p.bringToFront();
+   const conflict=other.panel('saveBlocked');await conflict.waitFor();
+   assert.match(await conflict.innerText(),/another tab changed/i);
+   assert.equal(await other.button('build').count(),0);assert.equal(await other.button('retrySave').count(),0);
    await other.act('home');assert.match(await p.locator('#notice').innerText(),/another tab/i);
    assert.deepEqual(await other.state(),latest);
    await other.act('go');await other.button('go').waitFor();assert.deepEqual(await other.state(),latest);
@@ -35,24 +37,25 @@ async function shared(b,name,size){
  finally{await ctx.close()}
 }
 function afterSix(){
- const data=new Map(),storage={setItem(k,v){data.set(k,v)},getItem(k){return data.get(k)??null},removeItem(k){data.delete(k)}};
- const book=new LogBook(storage),g=trial(0).game;
- g.s.runId='qa-earned-first-island';assert(book.finish(g));
+ const storage=new Disk(seedWatch('free')),book=open(storage),win=book.wins.get(0);
  const z=book.freeWatch(0);for(let j=0;j<5;j++)sail(z,true);
  assert.equal(z.s.mode,'plan');assert.equal(z.s.wave,5);
  let last;
  assert.ok(z.start());
  while(z.s.mode==='sail'){last=clone(z.s);z.step()}
  assert.equal(z.s.mode,'won');
- return {last,won:clone(z.s),win:g.s}
+ assert(book.checkpoint(Game.restore(last,undefined,book.difficulty)));
+ return {last,won:clone(z.s),win,entries:storage.snapshot()}
 }
 async function final(b,name,size){
  const ctx=await contextFor(b,size);let t;
  try{
-   const {last,won,win}=afterSix();
+   const {last,won,win,entries}=afterSix();
    t=await watchPage(ctx,url,'extra-save-'+name);await t.offlineReady();
    const {p}=t;await ctx.setOffline(true);
-   await openWatch(t,last,{autoNext:true},{0:win});
+   await p.evaluate(entries=>{for(const [key,value] of Object.entries(entries))localStorage.setItem(key,value)},entries);
+   await p.reload();await t.ready();await t.offlineReady();
+   await t.act('chart');await t.act('island','[data-id="0"]');await t.act('free');
    await t.panel('pause').waitFor();const before=await p.evaluate(k=>localStorage.getItem(k),KEY);
    await p.evaluate(k=>{
      window.rejectExtra=true;
@@ -65,7 +68,7 @@ async function final(b,name,size){
        if(key===k)throw new DOMException('simulated delayed delete','QuotaExceededError');
        return remove.call(this,key)
      }
-   },runKey(0,'classic',true));
+   },freeKey);
    await t.act('resume');await t.button('retrySave').waitFor();
    assert.match(await t.panel('report').innerText(),/Campaign credit is safe/);
    assert.equal(await t.button('stopAuto').count(),0);

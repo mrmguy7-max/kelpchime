@@ -190,11 +190,15 @@ export class LogBook {
       return value
     } catch{return null}
   }
-  progressCurrent(){
-    if(this.reset.blocked)return false;
-    try {const latest=resetStamp(this.storage?.raw);return !latest?.pending&&(latest?.id??null)===this.reset.id}
-    catch{return false}
+  progressStatus(){
+    try {
+      const latest=resetStamp(this.storage?.raw);
+      if(latest?.pending)return 'pending';
+      if(!this.reset.blocked)return (latest?.id??null)===this.reset.id?'current':'changed';
+    }catch{}
+    return 'unavailable';
   }
+  progressCurrent(){return this.progressStatus()==='current'}
   resetProgress(){
     const raw=this.storage?.raw;
     if(!raw||typeof raw.key!=='function'||!Number.isSafeInteger(raw.length)||!this.progressCurrent())return false;
