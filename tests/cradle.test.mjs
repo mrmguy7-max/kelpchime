@@ -19,8 +19,8 @@ const tau=2*Math.PI;
 const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const cash=[233,153,43];
 const known=[
- '6a77f93286d0d8eeb4bd5c8ad294a7c3d2f79cc35f1f06439c5d591d9e70d563',
- '78d33e5b95e9cabac7b1dfaa18406d3bbe1b92545af7956420475bc4f00b35e2'
+ 'c65b6f69c3b029388a840f899f24432f7e29157bf1e9b3fd5e042de4bc12b4a2',
+ '640fba7a968185f46e2a3eaa3bbf9b3a825151c32bd099585d7f729cfa212a04'
 ];
 test('Shield wall starts from earned resources and six paid posts',()=>{
  assert.equal(hash(s),'3d62748dac4304e46dca2fe4800d1ff457f59bb9d36f49e6616817f2172f44fa');

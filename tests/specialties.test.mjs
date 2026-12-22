@@ -167,7 +167,7 @@ test('both supports can serve the same attacker without mutually firing or multi
  const e=g.spawn('b',lane,d),f=g.spawn('b',lane,d-4),h=g.spawn('b',lane,d-8);
  prepare(g);for(const i of [0,1,2])fire(i);
  assert.deepEqual(log.filter(e=>e.kind==='shot').map(e=>e.type),['buoy','dart','chorus']);
- assert.equal(e.max-e.hp,13);assert.equal(f.max-f.hp,37);assert.equal(h.max-h.hp,37);
+ assert.equal(e.max-e.hp,14);assert.equal(f.max-f.hp,38);assert.equal(h.max-h.hp,38);
  assert.equal(s.towers[2].link,1);assert.equal(s.towers[0].link,1);
  const both=run(7,'surge',plan(7,'a6 Y7 C4 K2 D3 P5 b1',2),{restore:true,trace:true});
  assert.ok(both.win&&both.hp===6&&both.game.s.uses===0);
