@@ -20,6 +20,24 @@ const profiles=[[320,568,journey],[390,680,journey],[390,681,control],[390,844,c
 const {server,url}=await serve();
 const browser=await launch(engine);
 const frames=p=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+function observeControls(){
+ const events=[];
+ const state=()=>{
+  const s=document.querySelector('#sheet'),selected=s.querySelector('.masterSiteInfo')?.dataset.open;
+  const f=document.activeElement;
+  return {open:s.open,panel:s.dataset.panel,selected,focus:f?.dataset.do||f?.id||f?.tagName,
+   focusSite:f?.dataset.id,touchPoints:navigator.maxTouchPoints,activation:navigator.userActivation?.isActive};
+ };
+ for(const type of ['pointerdown','pointerup','touchstart','touchend','click','keydown','cancel','close'])document.addEventListener(type,e=>{
+  if(type==='keydown'&&e.key!=='Escape')return;
+  const control=e.target instanceof Element?e.target.closest('button[data-do]'):null;
+  const row={type,key:e.key,pointer:e.pointerType,trusted:e.isTrusted,cancelable:e.cancelable,
+   control:control?.dataset.do,id:control?.dataset.id,before:state()};
+  events.push(row);
+  queueMicrotask(()=>{row.prevented=e.defaultPrevented;row.after=state()});
+ },true);
+ window.masterPanControlProof={events,state};
+}
 function read(e,i){
  const b=n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]};
  const plate=e.querySelector('.masterPlate'),pool=b(e.querySelector('.masterPool'));
@@ -40,7 +58,10 @@ async function profile(width,height,maps){
   await ctx.addInitScript(([key,value])=>{if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value))},[KEY,seed]);
   t=await watchPage(ctx,url,'master-map-pan-'+engine+'-'+name);
   const p=t.p;await t.offlineReady();await assertWorker(t,seal);await ctx.setOffline(true);
-  await p.reload();await t.ready();assert(t.touch);
+  await p.reload();await t.ready();
+  // Linux WebKit may report zero hardware touch points even when Playwright
+  // delivers real emulated touch input. Verify the event, not that hint.
+  t.touch=true;await p.evaluate(observeControls);
   const storage=()=>p.evaluate(()=>Object.entries(localStorage).sort()),before=await storage();
   await p.locator('[data-trophy-open=home]').tap();
   await p.getByRole('dialog',{name:'Trophy Chart'}).locator('[data-master-open]').tap();
@@ -48,7 +69,7 @@ async function profile(width,height,maps){
   const choose=setup.getByLabel('Island');
   assert.deepEqual(await choose.locator('option').evaluateAll(items=>items.map(n=>Number(n.value)).sort((a,b)=>a-b)),
    [...journey].sort((a,b)=>a-b),'the fixture reaches every real course');
-  let moved=0;
+  let moved=0,escapes=0;
   for(id of maps){
    const l=levels[id],i=l.pads.reduce((best,point,j)=>point.y>l.pads[best].y?j:best,0);
    await choose.selectOption(String(id));await t.act('masterSites');
@@ -57,8 +78,12 @@ async function profile(width,height,maps){
    const point=()=>editor.evaluate(read,i);
    await frames(p);const first=await point();
    assert(first.hit&&!first.inert&&first.translate===0&&first.pad[2]-first.pad[0]>=43.9&&first.pad[3]-first.pad[1]>=43.9,notice());
+   await p.evaluate(()=>{window.masterPanControlProof.events.length=0});
    await p.touchscreen.tap(first.x,first.y);
    await editor.locator('.masterSiteInfo[data-open=true]').waitFor();
+   const trustedTouch=await p.evaluate(i=>window.masterPanControlProof.events.some(e=>e.trusted&&e.control==='masterSite'&&e.id===String(i)&&
+    (e.type==='touchstart'||e.type==='touchend'||e.pointer==='touch')),i);
+   assert(trustedTouch,notice()+' explicit touch did not reach the numbered site');
    await t.act('masterEffect','[data-key="slow"]');await frames(p);
    const selected=async small=>{
     const q=await point();
@@ -72,8 +97,17 @@ async function profile(width,height,maps){
     await p.setViewportSize({width,height:681});await frames(p);await selected(false);
     await p.setViewportSize({width,height:680});await frames(p);await selected(true);
    }
-   if(id%2===0)await p.keyboard.press('Escape');else await t.act('masterBackMap');
-   await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);
+   const method=id%2===0?'Escape':'Back to map';
+   const previous=await p.evaluate(()=>{
+    const proof=window.masterPanControlProof;proof.events.length=0;return proof.state()
+   });
+   try{
+    if(method==='Escape'){escapes++;await p.keyboard.press('Escape')}else await t.act('masterBackMap');
+    await editor.locator('.masterSiteInfo[data-open=false]').waitFor();await frames(p);
+   }catch(err){
+    const after=await p.evaluate(()=>{const q=window.masterPanControlProof;return {state:q.state(),events:q.events}});
+    console.error('Master site return diagnostic',notice(),JSON.stringify({method,escapes,previous,after}));throw err;
+   }
    const back=await point();
    assert(back.hit&&back.active&&!back.inert&&back.translate===0&&back.effect==='slow',notice()+' Back restores the same focus and click target');
    for(const key of ['board','pad'])assert(back[key].every((v,j)=>Math.abs(v-first[key][j])<=.2),notice()+' Back retains unpanned '+key);
