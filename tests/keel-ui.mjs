@@ -2,23 +2,25 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright';
 import {serve} from '../tools/serve.mjs';
-import {levels} from '../docs/levels.js';
+import {normalScore} from '../docs/scores.js';
+import {levelFor} from '../docs/levels.js';
 import {runKey} from '../docs/storage.js';
 import {keelBuy,keelOutlets} from '../docs/keel.js';
-import {checkpoint,clone,openWatch} from './scenario.mjs';
+import {currentCheckpoint,clone,openWatch} from './scenario.mjs';
 import {contextFor,watchPage,compact,phone} from './ui.mjs';
 
 const result='test-results/keel';
 await mkdir(result,{recursive:true});
 const web=await serve(),browser=await chromium.launch({executablePath:process.env.KELP_CHROME,args:['--no-sandbox','--disable-dev-shm-usage']});
 const log=[];
-const keelState=(t,id,mode)=>t.p.evaluate(async key=>{
+const keelState=(t,s)=>t.p.evaluate(async key=>{
  const {KeelCustody}=await import('./keel-custody.js'),{KEY}=await import('./storage.js');
  return JSON.parse(new KeelCustody(localStorage,KEY).getItem(key))?.state;
-},runKey(id,mode));
+},runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout));
 const post=i=>'[data-id="'+i+'"]';
 function earned(id,difficulty='classic'){
- const g=checkpoint(id,levels[id].waves.length,difficulty).game;
+ const level=levelFor(id,difficulty,normalScore(difficulty));
+ const g=currentCheckpoint(id,level.waves.length,difficulty).game;
  for(const [i,t]of g.s.towers.entries())if(t)assert(g.sell(i));
  assert(g.s.money>=825);
  return g
@@ -76,7 +78,7 @@ try{
  assert.match(await ferry.p.locator('#keelCoverage').innerText(),/1.00s recovery/);
  await snap(ferry,'compact-single-outlet');
  await ferry.act('cancel');await pick(ferry);await ferry.act('site',post(2));
- assert.match(await ferry.p.locator('#commands').innerText(),/One Keel per watch/);
+ assert.match(await ferry.p.locator('#commands').innerText(),/One Leviathan Keel per watch/);
  assert.equal(await ferry.button('build').count(),0);
  await ferry.act('cancel');await ferry.act('pause');await ferry.act('guide');await ferry.act('chapter','[data-id="1"]');
  await ferry.p.locator('#guideFind').selectOption('keel');
@@ -99,7 +101,7 @@ try{
  await run.act('cancel');await measure(run.p);await run.act('start');
  await run.p.waitForFunction(()=>window.keelQA?.canvas[0]&&window.keelQA?.canvas[1],null,{timeout:50000});
  await run.act('pause');
- const saved=await keelState(run,g.s.id,g.s.difficulty);
+ const saved=await keelState(run,g.s);
  assert.equal(saved.mode,'sail');
  assert(saved.towers[i].crest.some(x=>x.next>0));
  const proof=await run.p.evaluate(()=>window.keelQA);
@@ -110,9 +112,9 @@ try{
  log.push({screen:'390×844 touch',tick:saved.tick,slots:saved.towers[i].crest,
   frameDrawP95Ms:frameP95,frames:durations.length,outletLaunches:proof.events.length, distinctOutlets:2});
  await android.setOffline(true);
- await run.p.reload();await run.ready();await run.act('go');
+ await run.p.reload({waitUntil:'domcontentloaded',timeout:45000});await run.ready();await run.offlineReady();await run.act('go');
  await run.panel('pause').waitFor();
- const restarted=await keelState(run,g.s.id,g.s.difficulty);
+ const restarted=await keelState(run,g.s);
  assert.deepEqual(restarted,saved,'offline reload changed the active or recharging outlet state');
  await run.act('resume');await run.act('site',post(i));
  assert.match(await run.p.locator('#commands').innerText(),/Refit Keel between waves/);

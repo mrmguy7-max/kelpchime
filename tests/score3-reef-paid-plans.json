@@ -1,0 +1,146 @@
+{
+  "10/classic": [
+    "A6 P7 k3 E2 A9 P5 k4 E8 A1",
+    2
+  ],
+  "10/surge": [
+    "A6 P7 k3 E2 A9 P5 k4 E8 A1",
+    2
+  ],
+  "10/tempest": [
+    "k6 P7 a3 E2 r9 k4 P5 a8 E1",
+    2
+  ],
+  "11/classic": [
+    "Q1 P2 k6 b5 E7 s3 Q4",
+    2
+  ],
+  "11/surge": [
+    "Q1 P2 k3 b5 E6 s7 Q4",
+    2
+  ],
+  "11/tempest": [
+    "k1 P2 k7 b5 E3 s6 Q4",
+    2
+  ],
+  "12/classic": [
+    "H4 A2 Q5 P6 b1 E3",
+    2
+  ],
+  "12/surge": [
+    "H4 e6 P2 H5 e1 P3",
+    2
+  ],
+  "12/tempest": [
+    "q4 q2 E6 D5 P1 B3",
+    2
+  ],
+  "13/classic": [
+    "H2 A3 P4 k7 E5 s1 H6",
+    2
+  ],
+  "13/surge": [
+    "H2 A3 P4 k7 E5 s1 H6",
+    2
+  ],
+  "13/tempest": [
+    "e2 A7 P5 k3 E4 s1 H6",
+    2
+  ],
+  "14/classic": [
+    "Q8 P5 k7 b2 E4 Q6 P3 k1",
+    2
+  ],
+  "14/surge": [
+    "Q8 P5 k7 b2 E4 Q6 P3 k1",
+    2
+  ],
+  "14/tempest": [
+    "b8 P5 k7 b2 E4 Q6 P3 k1",
+    3
+  ],
+  "15/classic": [
+    "H7 A8 P6 k4 b5 s3 H2 A1",
+    2
+  ],
+  "15/surge": [
+    "H7 R8 P6 k4 b5 s3 H2 A1",
+    2
+  ],
+  "15/tempest": [
+    "K7 P8 R6 k4 b5 E3 H2 A1",
+    2
+  ],
+  "16/classic": [
+    "H5 A2 Q4 P6 k9 b7 E1 s3 H8",
+    2
+  ],
+  "16/surge": [
+    "H5 A2 Q4 P6 k9 b7 E1 s3 H8",
+    2
+  ],
+  "16/tempest": [
+    "k5 A2 Q4 P6 k9 b7 E1 s3 H8",
+    2
+  ],
+  "17/classic": [
+    "B7 k5 B8 P2 A4 h3 e1 k6",
+    2
+  ],
+  "17/surge": [
+    "e7 k8 B5 P2 A4 h6 e1 k3",
+    2
+  ],
+  "17/tempest": [
+    "R7 k5 P8 P2 B4 h3 e6 k1",
+    2
+  ],
+  "22/classic": [
+    "b9 k5 P3 a2 E7 b6 k8",
+    2
+  ],
+  "22/surge": [
+    "D10 k9 P6 a3 E8 b1 k7",
+    2
+  ],
+  "22/tempest": [
+    "b10 k9 P6 a1 E5 b4 k7",
+    2
+  ],
+  "23/classic": [
+    "q4 e11 k8 P9 h1 p6 b5",
+    0
+  ],
+  "23/surge": [
+    "q4 e11 k8 P9 h1 p6 b5",
+    0
+  ],
+  "23/tempest": [
+    "b4 q11 P9 K8 e7 q2 E5",
+    0
+  ],
+  "8/classic": [
+    "H9 A7 Q4 P2 k3 b8 E6 s5 H10 A1",
+    2
+  ],
+  "8/surge": [
+    "H7 k6 e5 S9 P4 U3 H2 k8 e10 S1",
+    4
+  ],
+  "8/tempest": [
+    "D7 k5 k6 S9 P4 U3 H2 k8 e10 S1",
+    2
+  ],
+  "9/classic": [
+    "H4 Q3 P5 k1 b2",
+    2
+  ],
+  "9/surge": [
+    "B4 P5 k3 E1 H2",
+    2
+  ],
+  "9/tempest": [
+    "B4 p3 k1 E2 h5",
+    2
+  ]
+}

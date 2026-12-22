@@ -5,12 +5,27 @@ import {tmpdir} from 'node:os';
 import {chromium} from 'playwright';
 import {serve} from '../tools/serve.mjs';
 import {watchPage,compact,launchOptions,options} from './ui.mjs';
-import {initial,id,mode,keelPost,earlierId} from './score-keel-fixture.mjs';
-import {KEY,runKey} from '../docs/storage.js';
+import {initial,id,mode,earlierId} from './score-keel-fixture.mjs';
+import {trackFor} from '../docs/map-layout.js';
+import {KEY,LogBook,runKey} from '../docs/storage.js';
+import {normalScore} from '../docs/scores.js';
+import {currentCheckpoint} from './scenario.mjs';
+import {releaseOf} from './release-origin.mjs';
 import {strongArt,originalTracks} from './late-art-manifest.mjs';
 
-const prior=runKey(earlierId,mode,true),e=initial(),p=keelPost;
-const {server,url}=await serve();
+const historical=process.argv.includes('--historical'),archive=process.env.KELP_SCORE2_PINNED_DOCS;
+if(historical)assert.equal(await releaseOf(archive),'5cd91685fea45294','Exact previous renderer required');
+const prior=runKey(earlierId,mode,true),e=initial(true);
+const oldWatchKey=runKey(id,mode,false,2,e.g.s.layout),oldWatch=e.disk.getItem(oldWatchKey);
+const revision=historical?2:normalScore(mode),wave=historical?32:44;
+const game=historical?e.g:currentCheckpoint(id,wave,mode).game;
+if(!historical){
+ const keeper=new LogBook(e.disk,false,true);
+ assert(keeper.select(mode,true,revision));assert(keeper.checkpoint(game));
+ assert.equal(e.disk.getItem(oldWatchKey),oldWatch);
+}
+const p=historical?e.post:4,family=trackFor(id,game.s.layout);
+const {server,url}=await serve(0,historical?archive:undefined);
 const profile=await mkdtemp(join(tmpdir(),'kelp-strong-offline-'));
 const launch=()=>chromium.launchPersistentContext(profile,{...launchOptions,...options(compact,true)});
 let ctx;
@@ -81,12 +96,13 @@ try{
  const cash=await t.money();await t.issue(['sell',p]);await t.issue(['build',p,'keel']);
  await t.p.waitForFunction(()=>keelOffline.pictures.has('keel.webp'));
  for(const k of [0,1,1])await t.issue(['upgrade',p,k]);
- assert.equal(await t.money(),cash+e.g.refund(p)-825);
+ assert.equal(await t.money(),cash+game.refund(p)-825);
  await t.act('start');
  await t.p.waitForFunction(()=>new Set(keelOffline.outlets).size===2&&keelOffline.pictures.has('keelMax.webp'),null,{timeout:45000});
  await t.finishWave(true);
  const paid=await t.p.evaluate(k=>JSON.parse(localStorage.getItem(k)),KEY);
- assert.equal(paid.charts[mode].extended.receipt.wave,32);
+ assert.equal(paid.charts[mode][historical?'extended':'coastScore'][family?family+'Receipt':'receipt'].wave,wave);
+ if(!historical)assert.equal(await t.p.evaluate(k=>localStorage.getItem(k),oldWatchKey),oldWatch);
  assert.equal(paid.charts[mode].receipt.wave,12);
  assert.equal(await t.p.evaluate(k=>localStorage.getItem(k),prior),e.disk.getItem(prior));
  await t.screenshot('offline-paid-keel');

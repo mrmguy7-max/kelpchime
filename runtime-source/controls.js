@@ -5,7 +5,7 @@ import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam} from './tactics.js';
 import {preview} from './board.js';
 
-import {keelBuy,keelOutlets,keelDelay} from './keel.js';
+import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {control,minor,price,autoChoice} from './panels.js';
 
@@ -19,7 +19,7 @@ export function hud(g,prefs,editorSeconds=null,held=false) {
   const s=g.s,l=g.level;
   const heading=editorSeconds!==null?cancelAuto(editorSeconds,s.wave+1,held):`<span class="kicker">${s.free?'Freeplay':l.fixture?'Test':g.rules.name} ${number(l.ordinal)} · Wave ${s.wave+1}/${l.waves.length}</span>
     <h2${l.name.length>=15?' class="longTitle"':''}>${l.name}</h2>`;
-  return `<div class="heading">${heading}</div>
+  return `<div class="heading">${heading}<span class="bossReadout" hidden><b></b><small class="bossTell" hidden></small></span></div>
     <div class="assets">
       <span class="life" aria-label="${s.life} ${s.life===1?'heart':'hearts'}">${icon('heart')}<b id="life">${s.life}</b></span>
       <span class="wallet" aria-label="${s.money} shells">${icon('shell')}<b id="wallet">${s.money}</b></span>
@@ -33,7 +33,7 @@ export function situation(g,sel,prefs) {
   if(!l.id&&!s.wave&&s.mode==='plan'&&s.towers.some(Boolean)) text='Start the wave. Use Ring Bell to push swimmers back.';
   if(g.side){
     label=g.side.label+' · '+g.rules.name;
-    text=g.gates?(s.wave===4?'The short east channel needs cover.':'Jellypods west, Flick rush east.'):(g.side.hint||l.tip);
+    text=g.gates?g.side.advice[s.wave===4?0:1]:(g.side.hint||l.tip);
   }
   if(s.mode==='sail') {
     const profile=g.wave.queue.find(q=>Object.hasOwn(newBosses,q.kind));
@@ -73,8 +73,8 @@ export function waveForecast(g) {
     </button><span id="wave-details" hidden>Wave ${s.wave+1} forecast. Gates ${lanes}. ${label}</span>`;
 }
 export function summary(t,g,i,note=false){
- const a=stats(t),gold=g.gold.includes(i);
- const period=(Math.round(a.delay*(gold?.8:1))/HZ).toFixed(2);
+ const a=stats(t),pace=g.reloadScale(i),gold=pace<1;
+ const period=(Math.round(a.delay*pace)/HZ).toFixed(2);
  const extra=a.shots?'×'+a.shots:a.links?'×'+a.links:a.burn?' + burn':' hit';
  let hit=({buoy:'Relay',chorus:'Echo',urchin:a.spots+' traps',well:a.power+'/100',kiln:'Pressure',loom:a.power+' cut',shoal:a.visits+' visits'})[t.type]||a.power+extra;
  if(t.type==='keel'){
@@ -84,7 +84,7 @@ export function summary(t,g,i,note=false){
  }
  let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
  if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
- return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':''}</span>`
+ return `<span class="stats">${hit} · ${Math.round(reach(g.level,a))} reach${rest}${gold?' ★':pace>1&&t.type!=='loom'?' ▼':''}</span>`
 }
 function loomSummary(g,t,i) {
  const a=stats(t),aim=g.bearing(i,t),n=g.options(i,t).length;
@@ -163,14 +163,14 @@ export function controls(g,sel,prefs,seconds=null) {
   if(t)return {panel:workshop(g,t,i,sel)};
   let title=waveForecast(g);
   if(type) {
-    const k=gear[type],previewed=preview(g,sel);
-    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:g.gold.includes(i)?'Fast site '+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i,sel):summary({type,grade:0},g,i)}</div>`;
+    const k=gear[type],previewed=preview(g,sel),pace=g.reloadScale(i);
+    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:pace!==1?(pace>1?'Slow site ':'Fast site ')+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i,sel):summary({type,grade:0},g,i)}</div>`;
   }
   let action;
   if(i!=null) {
     const info=gear[type],low=info.cost>s.money,can=preview(g,sel).legal;
     const close=control('cancel','close','Cancel placement','minor closePick');
-    if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(s.mode!=='plan'?'Build between waves':s.towers.some(t=>t?.type==='keel')?'One Keel at a time':'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
+    if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(keelReason[keelRestriction(g)]||'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
     action=`${close}${price('build','<span data-build>'+(low?'Need '+(info.cost-s.money)+' more':'Build '+info.name)+'</span>',info.cost,s.money,'primary')}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
@@ -191,7 +191,7 @@ export function quickUpdate(g,sel) {
     hud.querySelector('.wallet').setAttribute('aria-label',s.money+' shells');
     for(const btn of document.querySelectorAll('.pick'))btn.classList.toggle('dim',gear[btn.dataset.type].cost>s.money);
   }
-  if(s.mode!=='sail'||sel.type||sel.index!=null)return;
+  if(s.mode!=='sail')return;
   const remain=g.wave.queue.length-s.next;
   const count=document.getElementById('count'),bar=document.getElementById('progress');
   const creatures=s.enemies.length;
@@ -199,6 +199,12 @@ export function quickUpdate(g,sel) {
   const txt=boss?creatures+' here':creatures+' here · '+remain+' next';
   const label=document.querySelector('.forecast .waveName');
   const title=boss?(boss.kind==='w'?'Soundless':beasts[boss.kind].name)+' '+Math.ceil(boss.hp*100/boss.max)+'%':'In water';
+  const fallback=hud.querySelector('.bossReadout');
+  if(fallback){
+    if(fallback.hidden===!!boss)fallback.hidden=!boss;
+    const name=fallback.firstElementChild;
+    if(boss&&name.textContent!==title)name.textContent=title;
+  }
   if(label&&label.textContent!==title)label.textContent=title;
   if(count&&count.textContent!==txt)count.textContent=txt;
   if(bar) {

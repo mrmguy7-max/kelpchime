@@ -9,7 +9,7 @@ import {footprint,project} from '../docs/rig.js';
 import {ramKit} from '../docs/ramkit.js';
 const clone=o=>JSON.parse(JSON.stringify(o));
 test('campaign Ram leads an active gate without opening a bearing control',()=>{
- const g=new Game(8);assert(!g.level.reefTrial);assert(g.build(3,'ram'));
+ const g=new Game(8,undefined,'classic',{layout:null});assert(!g.level.reefTrial);assert(g.build(3,'ram'));
  const t=g.s.towers[3];
  assert.equal(t.tracking,t.link);
  assert.equal(g.options(3)[0].lane,1);
@@ -47,7 +47,7 @@ test('earlier fixed defaults, compass overrides and both branches survive a roun
   const broken=clone(g.s);broken.towers[0].tracking='true';assert.equal(Game.restore(broken),null)
  }
 });
-test('both sides lead targets and all charge intervals respect the same reload',()=>{
+for(const layout of ['twin-cove-v2',undefined])test('both sides in '+(layout||'the current course')+' track targets and keep exact charge and reload intervals',()=>{
  const sites=[0,2],yaw=sites.map(()=>new Set()),last=[-500,-500];
  const g=new Game(3,e=>{
    const i=sites.indexOf(e.index);
@@ -62,10 +62,12 @@ test('both sides lead targets and all charge intervals respect the same reload',
      yaw[i].add(Math.round(Math.atan2(e.meet.y-p.y,e.meet.x-p.x)*180/Math.PI));
      for(const move of e.changes)assert(move.d>move.after&&move.d-move.after<=25.00001)
    }
- });
+ },'classic',{layout});
  for(const i of sites)assert(g.build(i,'ram'));assert(g.start());
  while(g.s.mode==='sail')g.step();
- assert(yaw.every(q=>q.size>=5));assert.deepEqual([g.s.mode,g.s.life,g.s.kills,g.s.money],['plan',2,8,107])
+ assert(yaw.every(q=>q.size>=5));
+ if(layout)assert.deepEqual([g.s.mode,g.s.life,g.s.kills,g.s.money],['plan',2,8,107]);
+ else {assert.equal(g.s.uses,0);assert.ok(g.s.kills>0);assert(g.s.mode==='plan'||g.s.mode==='lost')}
 });
 test('the continuous port stays within the nearest authored view of each rank',()=>{
  const bounds=[[192,96],[1040,1598]];

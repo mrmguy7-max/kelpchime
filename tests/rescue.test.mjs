@@ -4,6 +4,7 @@ import {Game} from '../docs/game.js';
 import {HZ} from '../docs/catalog.js';
 import {exercise,practiceBook,rescueWatch} from '../docs/practice.js';
 import {forecastView} from '../docs/panels.js';
+import {activityStore} from './earned-activities.mjs';
 
 function run(g,peal=0){
   assert(g.start());
@@ -20,6 +21,9 @@ test('the inherited watch is a valid Surge opening with a manual planning break'
   assert.deepEqual(events,[]);
   const {s}=g;
   assert.equal(s.id,19);assert.equal(s.difficulty,'surge');
+  const current=new Game(19,undefined,'surge');
+  assert.equal(g.level,current.level);assert.equal(s.layout,current.s.layout);
+  assert.deepEqual(g.level.waves,new Game(19,undefined,'surge',{layout:null}).level.waves);
   assert.equal(s.life,3);assert.equal(s.money,130);assert.equal(s.kills,7);
   assert.deepEqual(s.receipt,{wave:4,bounty:17,award:37,interest:0,balance:130});
   assert.equal(g.refund(0),115);assert.equal(g.refund(2),164);
@@ -37,20 +41,24 @@ test('the inherited watch is a valid Surge opening with a manual planning break'
 });
 test('unchanged west-only watch loses to the exposed gate, even with a single early or late peal',()=>{
   for(const delay of [0,3,6,9]){
-    const g=exercise('rescue');run(g,delay);
+    const g=exercise('rescue',undefined,activityStore());run(g,delay);
     assert.equal(g.s.mode,'lost');assert.equal(g.s.life,0);assert.equal(g.s.receipt,null);
     assert.equal(g.gates[1].leaks,3);assert.equal(g.gates[0].leaks,0);
-    if(!delay){assert.equal(g.s.kills-g.before,10);assert.equal(g.s.money,152)}
-    const retry=exercise('rescue');
+    const native=g.s.layout==='portrait-coast-v1';
+    if(!delay){assert.equal(g.s.kills-g.before,native?11:10);assert.equal(g.s.money,native?155:152)}
+    const retry=exercise('rescue',undefined,activityStore());
     assert.equal(retry.s.life,3);assert.equal(retry.refund(2),164);
     assert.equal(retry.freeRefit,false);
   }
 });
 for(const rebuild of [false,true])test('Rescue Watch · '+(rebuild?'relocate the Mortar investment':'keep both west towers'),()=>{
-  const g=exercise('rescue'),s=g.s;
+  const g=exercise('rescue',undefined,activityStore()),s=g.s;
   if(rebuild){
     assert(g.sell(2));assert.equal(s.money,294);
-    for(const [index,type] of [[9,'arc'],[2,'dart'],[4,'shoal'],[6,'arc']])assert(g.build(index,type))
+    // The exact new lane rewards relocating this Harpoon to the real
+    // deep-west stand; the old roster/cost/refund stay unchanged.
+    const west=g.s.layout==='portrait-coast-v1'?11:2;
+    for(const [index,type] of [[9,'arc'],[west,'dart'],[4,'shoal'],[6,'arc']])assert(g.build(index,type))
   }else{
     assert(g.build(8,'arc'));assert(g.upgrade(8,0))
   }

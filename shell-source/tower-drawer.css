@@ -1,0 +1,332 @@
+/* The control layer is a disclosure over the sea, not a row in its layout. */
+#battle #commands{display:flex;flex-direction:column;gap:6px}
+#watchForecast,#towerTray,#towerLauncher,#towerWorkshop,#waveBar{
+ background:linear-gradient(145deg,#104253ed,#082935f2);
+ border:1px solid #81bcc3a0;border-radius:14px;padding:5px 8px;min-width:0
+}
+#watchForecast{padding:1px 7px}
+#watchForecast .forecast{min-height:44px;border:0;padding:2px}
+#watchForecast .forecast .waveName{font-weight:700}
+#towerLauncher{width:100%;display:flex;justify-content:flex-start;gap:9px;min-height:46px;text-align:left;color:#fff2cf}
+#towerLauncher>span{display:grid;flex:1;min-width:0}
+#towerLauncher b,.trayHead b{font-size:15px}
+#towerLauncher small,.trayDetail small{font-size:11px;color:#c9e5e4;font-weight:700}
+#towerLauncher>.icon:first-child{width:26px;height:26px}
+.newTower{background:#ffe199;color:#352318;border-radius:9px;padding:2px 4px;font:bold 10px var(--face)}
+.pick .newTower{position:absolute;right:2px;top:2px}
+#towerLauncher .trayChevron{width:14px;color:var(--gold);transform:rotate(-90deg)}
+#towerTray .trayHead{display:flex;align-items:center;justify-content:space-between;padding-inline:4px;gap:6px}
+.trayHead b{color:var(--gold);letter-spacing:.065em}
+#towerTray .trayHead button{min-height:44px;padding:3px 11px;font-size:13px;box-shadow:none}
+#towerTray[data-open=false] .trayHead{display:none}
+.trayDetail{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-width:0;gap:6px;padding:4px 5px 5px}
+.trayDetail>div:first-child{min-width:0}
+.trayDetail b{font:700 16px var(--face);color:#fff2cd}
+.trayDetail p{color:#d7efec;font-size:11.5px;line-height:1.25;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.trayDetail .siteCue{flex:0 0 66px;font-size:12px;line-height:1.13;text-align:center;color:#adf9da}
+.trayDetail:has(.placeAction){grid-template-columns:minmax(0,1fr) minmax(96px,54%)}
+.trayDetail .placeAction{display:grid;grid-template-columns:44px minmax(0,1fr);width:100%;gap:3px;max-width:none}
+.placeAction .closePick{min-height:44px;min-width:44px;width:44px;padding:3px}
+.placeAction .primary{padding:3px 4px;font-size:12px;min-height:44px;min-width:0;line-height:1.12}
+.placeAction .primary .coins{font-size:11px}
+#towerTray .placeReadout .inspectRow{min-height:28px;border:0}
+#towerTray .placeReadout .inspectRow .minor{min-height:44px}
+#towerTray .placeReadout .inspectRow .stats{font-size:11px}
+#towerKit .kit{gap:5px;min-height:82px;margin:0 0 4px}
+#towerKit .kit .pick{padding:3px 4px 4px;min-height:74px;gap:1px}
+#towerKit .pick .sprite{width:30px;height:30px}
+#towerKit .pick .tier{line-height:1.05;gap:1px}
+#towerKit .kit .pick b{font-size:12px;white-space:normal;text-align:center;text-wrap:balance;color:#f9f5de}
+#towerKit .pick small{display:none}
+#towerKit .pick .coins{font-size:11.5px;white-space:nowrap}
+.keelStatus{color:#ffe0a3;font-size:10px;line-height:1.05}
+#towerKit .kit .browse{flex-basis:44px;min-width:44px;align-self:stretch;height:auto}
+#towerKit .kit.scrollable:after{bottom:-3px}
+#towerWorkshop{display:grid;gap:7px}
+#towerWorkshop .inspectRow{min-height:38px}
+#towerWorkshop .upgrades>*{min-height:44px}
+#towerWorkshop .orders{min-height:44px;margin-top:1px}
+#waveBar{gap:5px}
+#waveBar>*{min-height:44px}
+#waveBar .speed{width:auto;min-width:45px;padding:3px 6px;font-size:14px;gap:3px}
+#waveBar .pace{max-width:104px}
+#waveBar .primary{font-size:14px;padding:4px 6px;min-width:105px;white-space:nowrap}
+#posts .post[data-preview=legal]::after,#posts .post[data-preview=blocked]::after{
+ content:"";position:absolute;inset:12%;border-radius:50%;pointer-events:none
+}
+#posts .post[data-preview=legal]::after{border:2px solid #adffdc;box-shadow:0 0 0 2px #062d2e,0 0 8px #4ce6b698}
+#posts .post[data-preview=blocked]::after{border:1px dashed #e2a083a0}
+.contrast #watchForecast,.contrast #towerTray,.contrast #towerLauncher,.contrast #towerWorkshop,.contrast #waveBar{
+ background:#021e2b;border-color:#d2ece7
+}
+.contrast #posts .post[data-preview=legal]::after{border-width:3px;border-color:#fff}
+@media(orientation:portrait) {
+ #battle{position:relative;grid-template-rows:auto minmax(0,1fr)}
+ #battle #hud{box-shadow:none;border-bottom:0}
+ #stage.mapFirst #board,#stage.mapFirst #posts{height:var(--map-end)}
+ #battle #dock{position:absolute;z-index:3;inset:auto 0 0;background:none;border:0;box-shadow:none;pointer-events:none;
+   padding:4px calc(8px + var(--r)) calc(5px + var(--b)) calc(8px + var(--l))}
+ #battle #dock :is(#watchForecast,#towerTray,#towerLauncher,#towerWorkshop,#waveBar){pointer-events:auto}
+ #battle #dock #situation,#battle #dockLinks{display:none}
+ #watchForecast.trayPeek{display:none}
+ #stage #banner{bottom:calc(115px + var(--b))}
+ #towerTray .trayHead button{background:#134451}
+}
+@media(orientation:portrait) and (max-width:359px) {
+ #towerKit .kit{min-height:71px}
+ #towerKit .kit .pick{min-height:70px}
+ #towerKit .pick .sprite{width:24px;height:24px}
+ #towerKit .kit .pick b{font-size:11px}
+ #towerKit .browse .icon{width:18px}
+ #towerLauncher small{font-size:10px}
+ .trayDetail .siteCue{font-size:11px;flex-basis:58px}
+ .placeAction .primary{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:450px) {
+ #battle #dock{justify-content:flex-end}
+ #battle #situation,#battle #dockLinks{display:none}
+ #battle #commands{gap:4px}
+ #watchForecast.trayPeek{display:none}
+ #towerTray .trayHead button{padding-block:0}
+ #towerKit .kit{min-height:75px}
+ #towerKit .kit .pick{min-height:70px}
+ /* Keep both upgrades and their prices within the side pane, even
+    when the short horizontal branch layout would set a wider minimum. */
+ #towerWorkshop{grid-template-columns:minmax(0,1fr)}
+ #towerWorkshop .upgrades:has(.branch){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #towerWorkshop .branch{min-width:0;flex-direction:column;align-items:stretch;justify-content:space-between;gap:4px;padding:5px 6px;text-align:left;font-size:13px;line-height:1.12}
+ #towerWorkshop .branch small{max-width:none;font-size:11px;line-height:1.18}
+ #towerWorkshop .branch .coins{justify-content:flex-end;font-size:12px}
+ #towerWorkshop .orders.tools>*{min-width:44px;min-height:44px}
+ #towerWorkshop .orders.tools .minor{white-space:normal;padding-inline:4px;line-height:1.12}
+ #waveBar .primary{min-width:0}#waveBar .primary .icon{display:none}
+ #waveBar .pace{min-width:64px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #towerTray .trayDetail:has(.placeAction){grid-template-columns:minmax(0,1fr);gap:3px;padding:2px}
+ #towerTray .trayDetail:has(.placeAction)>div:first-child :is(p,small){display:none}
+ #towerTray .placeAction{gap:6px}
+ #towerTray .placeAction .primary{padding-inline:5px;gap:4px;white-space:nowrap}
+ #towerTray .placeReadout .inspectRow{min-height:24px}
+}
+@media(orientation:landscape) and (max-width:599px){
+ #battle #dock{min-height:0;justify-content:flex-start}
+ #battle #commands{margin-top:auto;min-height:0;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin}
+ #battle #commands>*{flex-shrink:0}
+ #towerTray:has(.kit.scrollable){position:relative}
+ #towerTray:has(.kit.scrollable) .trayHead{justify-content:flex-end}
+ #towerTray:has(.kit.scrollable) .trayHead b{display:none}
+ #towerKit .kit.scrollable{position:static}
+ #towerKit .kit.scrollable .browse{position:absolute;inset:5px auto auto 8px;width:44px;height:44px}
+ #towerKit .kit.scrollable .browse:last-child{left:56px}
+ #towerKit .kit.scrollable:after{left:9px;right:9px;bottom:2px}
+ #towerKit .kit .pick b{font-size:12px;overflow-wrap:normal}
+ #towerKit .pick .tier{max-width:100%}
+ #towerTray .trayDetail{grid-template-columns:minmax(0,1fr) minmax(0,65px);gap:3px;padding:2px}
+ #towerTray .trayDetail b{font-size:14px;line-height:1.12}
+ #towerTray .trayDetail p{margin:1px 0;-webkit-line-clamp:1}
+ #towerTray .trayDetail .siteCue{font-size:10px}
+ #towerTray .trayDetail small{display:none}
+ #towerTray .trayDetail:has(.placeAction){grid-template-columns:minmax(0,1fr)}
+}
+@media(orientation:portrait) and (max-width:420px) and (max-height:680px){
+ #commands[data-view=closed]{display:grid!important;grid-template-columns:minmax(0,1.27fr) minmax(0,1fr);grid-template-rows:auto auto}
+ #waveBar{grid-column:1/-1}
+ #towerLauncher{padding-inline:5px;gap:4px}
+ #towerLauncher>.icon:first-child{width:18px}
+ #towerLauncher small{display:none}
+ #towerTray{position:relative;display:flex;flex-direction:column}
+ #towerTray .trayHead{position:absolute;inset:5px auto auto 6px;padding:0}
+ #towerTray .trayHead b,.trayHideWord{display:none}
+ #towerTray .trayHead button{padding:2px;width:44px}
+ #towerKit{margin-left:45px;order:0}
+ #towerKit .kit{min-height:68px}
+ #towerKit .kit .pick{min-height:66px}
+ #towerKit .kit:not(.scrollable) .pick{flex-direction:column}
+ #buildCard{order:1}
+ #towerTray[data-placing=false] #buildCard{display:none}
+ #towerTray .trayDetail{min-height:43px;padding:2px 0}
+ #towerTray .trayDetail b{font-size:13px}
+ #towerTray .trayDetail p{font-size:10px;-webkit-line-clamp:1}
+ #towerTray .trayDetail small{display:none}
+ #towerTray[data-placing=true] #buildCard:has(.placeReadout button){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px}
+ #towerTray .placeReadout:has(button){min-height:44px}
+ #towerTray .placeReadout .inspectRow b,#towerTray .placeReadout .inspectRow .icon{display:none}
+ #towerTray .placeReadout .inspectRow button{min-width:44px;max-width:61px;padding:3px;font-size:10px;line-height:1.12}
+ #towerTray .placeReadout:not(:has(button)){display:none}
+}
+#hud [data-tray-before]{display:block;overflow:hidden;text-overflow:ellipsis}
+@media(orientation:portrait) and (max-width:420px) and (max-height:680px){
+ #towerWorkshop{gap:4px;padding:4px 6px}
+ #towerWorkshop .inspectRow{min-height:30px;font-size:12px}
+ #towerWorkshop .towerName .sprite{width:24px;height:24px}
+ #towerWorkshop .max{flex-direction:row;text-align:left;font-size:11.5px;line-height:1.16;gap:7px}
+ #towerWorkshop .max b{font-size:14px;white-space:nowrap}
+ #towerWorkshop .upgrades{gap:4px}
+ #towerWorkshop :is(.step,.branch){padding:2px 4px;font-size:13px;line-height:1.12;gap:3px}
+ #towerWorkshop :is(.step,.branch) small{font-size:11px;line-height:1.1}
+ #towerWorkshop .dial{grid-template-columns:minmax(0,83px) 1fr;align-items:center;font-size:11px;gap:6px}
+ #towerWorkshop .confirmSell .sprite{width:33px;height:33px}
+ #towerWorkshop .confirmSell span{font-size:13px}
+ #towerWorkshop .confirmSell small{font-size:11px}
+}
+
+/* The board is fixed; this calm sea below it has no lane or controls. */
+#stage.coveWater::before{content:"";position:absolute;inset:var(--map-end) 0 0;pointer-events:none;background:radial-gradient(85% 72% at 15% -12%,#298a8f80,transparent 73%),radial-gradient(90% 90% at 86% -27%,#258186,transparent 71%),linear-gradient(#206e78,#164f60 57%,#0a394c)}
+#stage.coveWater::after{content:"";position:absolute;inset:calc(var(--map-end) - 8px) 0 auto;height:8px;z-index:1;pointer-events:none;background:linear-gradient(transparent,#267b82)}
+
+/* Compact controls retain a real, labeled way into side-watch rules. */
+@media(max-width:799px){
+ #watchForecast .watchRules :is(.swimmers,.queueSize){display:none}
+ #watchForecast .watchRules .waveName{display:block}
+}
+
+/* On deep phone boards, move Hide beside the cards, not above the map. */
+@media(orientation:portrait) and (min-height:681px){
+ #battle:has(#stage.lowObjectives) #towerTray{position:relative;display:flex;flex-direction:column}
+ #battle:has(#stage.lowObjectives) .trayHead{position:absolute;inset:5px auto auto 6px;padding:0}
+ #battle:has(#stage.lowObjectives) .trayHead :is(b,.trayHideWord){display:none}
+ #battle:has(#stage.lowObjectives) .trayHead button{padding:2px;width:44px}
+ #battle:has(#stage.lowObjectives) #towerKit{margin-left:45px;order:0}
+ #battle:has(#stage.lowObjectives) #buildCard{order:1}
+}
+
+/* New portrait courses: full canvas behind a small, genuinely translucent dock. */
+@media(orientation:portrait){
+ #stage.portraitBoard #board,#stage.portraitBoard #posts{height:100%}
+ #battle:has(#stage.portraitBoard) #dock{padding-top:2px}
+ #battle:has(#stage.portraitBoard) #commands{gap:4px}
+ #battle:has(#stage.portraitBoard) #commands[data-view=closed]{
+   display:grid;grid-template-columns:minmax(0,1.42fr) minmax(0,1fr);grid-template-rows:auto auto
+ }
+ #battle:has(#stage.portraitBoard) #waveBar{grid-column:1/-1;min-height:48px}
+ #battle:has(#stage.portraitBoard) :is(#watchForecast,#towerLauncher,#towerTray,#towerWorkshop,#waveBar){
+   background:linear-gradient(145deg,#092e3bbd,#092531c7);
+   border-color:#9fced0b0;box-shadow:0 2px 6px #03121c51
+ }
+ #battle:has(#stage.portraitBoard) :is(#towerLauncher,#watchForecast){border-radius:13px}
+ #battle:has(#stage.portraitBoard) #towerLauncher{min-height:44px;padding:3px 7px}
+ #battle:has(#stage.portraitBoard) #towerLauncher small{display:none}
+ #battle:has(#stage.portraitBoard) #towerLauncher>.icon:first-child{width:20px;height:20px}
+ #battle:has(#stage.portraitBoard) .forecast .waveName{overflow:hidden;text-overflow:ellipsis}
+ #battle:has(#stage.portraitBoard) #towerTray[data-placing=true] #towerKit{display:none}
+ #battle:has(#stage.portraitBoard) #towerTray[data-placing=true] .trayHead{display:none}
+ #battle:has(#stage.portraitBoard) #towerTray[data-placing=true] #buildCard{margin:0}
+ .contrast #battle:has(#stage.portraitBoard) :is(#watchForecast,#towerLauncher,#towerTray,#towerWorkshop,#waveBar){
+   background:#021e2b;border-color:#d2ece7
+ }
+}
+@media(orientation:portrait){
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false]{padding:3px 6px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayHead{inset:4px auto auto 6px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #towerKit .kit{min-height:60px;margin-bottom:2px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick{min-height:58px;padding:2px 3px;font-size:12px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick .sprite{width:22px;height:22px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail{
+   padding:0 2px;min-height:22px;gap:4px
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail>div:first-child{
+   display:flex;align-items:center;gap:5px;min-width:0
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail b{font-size:13px;flex-shrink:0}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail p{-webkit-line-clamp:1;margin:0;font-size:10px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail small{display:none}
+}
+
+@media(orientation:portrait){
+ /* Keep the optional selection instructions accessible, but show the
+    full detail only when a specific site is being positioned. */
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #buildCard{
+   position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px
+ }
+ #battle:has(#stage.portraitBoard) #commands[data-view=open] #waveBar{padding:2px 6px;min-height:46px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #towerKit .kit{min-height:56px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick{min-height:54px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick .sprite{width:19px;height:19px}
+ #battle:has(#stage.portraitBoard) #watchForecast .forecast:has(#count) .gates{display:none}
+ #battle:has(#stage.portraitBoard) #watchForecast .forecast #count{white-space:nowrap}
+}
+
+/* A prepared build can switch towers without abandoning its highlighted site. */
+#towerTray .changeTower{display:grid;justify-content:stretch;justify-items:start;gap:1px;
+ width:100%;min-height:44px;padding:3px 6px;text-align:left;line-height:1.1;
+ border-color:#80b9be;box-shadow:none}
+#towerTray .changeTower b{font-size:13px;line-height:1.12;text-wrap:balance}
+#towerTray .changeTower small{display:block;color:#a4edd4;font-size:11px;white-space:nowrap}
+.contrast #towerTray .changeTower{border-color:#d2ece7}
+
+/* A short landscape pane also alternates confirming and browsing. The
+   change control keeps the pad selected without clipping a second roster. */
+@media(orientation:landscape) and (max-height:450px){
+ #commands[data-view=placing] #towerLauncher,
+ #towerTray[data-placing=true] :is(.trayHead,#towerKit){display:none}
+}
+
+/* Keep active Bell water visible when a low portrait course is being edited.
+   If long descriptions need more room, the body scrolls; actions stay put. */
+.workshopBody{display:contents}
+@media(orientation:portrait){
+ #battle:has(#stage.portraitBoard) #towerWorkshop{
+   max-height:var(--workshop-room,136px);grid-template-rows:minmax(0,1fr) auto;
+   gap:3px;padding-block:3px
+ }
+ #stage.portraitBoard~#dock .workshopBody{
+   display:grid;grid-auto-rows:max-content;align-content:start;gap:3px;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
+ }
+ #stage.portraitBoard~#dock #towerWorkshop .inspectRow{min-height:24px}
+ #stage.portraitBoard~#dock #towerWorkshop .loomStats{max-width:54%}
+ #stage.portraitBoard~#dock #towerWorkshop .loomStats small{display:block}
+ #stage.portraitBoard~#dock #towerWorkshop .towerName .sprite{width:21px;height:21px}
+ #stage.portraitBoard~#dock #towerWorkshop .orders{margin:0}
+ #stage.portraitBoard~#dock #towerWorkshop .orders>button{min-height:44px}
+ #stage.portraitBoard~#dock #towerWorkshop .branch{
+   display:grid;grid-template: "name cost" auto "description description" auto / minmax(0,1fr) auto;
+   align-content:center;column-gap:3px;row-gap:2px;padding:2px 4px;font-size:13px;text-align:left
+ }
+ #stage.portraitBoard~#dock #towerWorkshop .branch>span:first-child{display:contents}
+ #stage.portraitBoard~#dock #towerWorkshop .branch small{
+   grid-area:description;font-size:10px;line-height:1.17;margin:0
+ }
+ #stage.portraitBoard~#dock #towerWorkshop .branch .coins{grid-area:cost;font-size:12px;line-height:1;white-space:nowrap}
+}
+
+/* Ordinary counts need no extra "In water" label. Boss names and HP
+   must keep their space, including when a live phase tip is present. */
+@media(orientation:portrait) and (max-width:359px){
+ #watchForecast .forecast:not(.watchRules):has(#count):not(:has(#progress.boss)) .waveName{
+   position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%)
+ }
+}
+#watchForecast .forecast:has(#progress.boss) .waveName{
+ display:block;line-height:1.1;white-space:normal;text-overflow:clip
+}
+#watchForecast .forecast.withTip:has(#progress.boss){
+ display:grid;grid-template-columns:minmax(0,1fr) 19px;gap:0 4px
+}
+#watchForecast .forecast.withTip:has(#progress.boss) .gates{display:none}
+#watchForecast .forecast.withTip:has(#progress.boss) .inlineTip{
+ grid-area:2/1/3/-1;font-size:11px;line-height:1.12
+}
+#watchForecast .forecast.withTip:has(#progress.boss)>.icon{grid-area:1/2}
+@media(orientation:portrait) and (max-width:420px){
+ #watchForecast .forecast:has(#progress.boss) .waveName{font-size:12px}
+ #watchForecast .forecast:has(#progress.boss) .swimmers{
+   display:flex;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+ }
+}
+
+
+/* The existing two HUD lines carry a live boss when the dock is occupied.
+   Positioned inside the header, this does not move the board or touch sites. */
+#hud .heading{position:relative}
+#hud .bossReadout{display:none;position:absolute;inset:0;pointer-events:none;color:#ffccad;line-height:1.13}
+#hud.bossPeek .bossReadout:not([hidden]){display:flex;flex-direction:column;justify-content:space-between}
+#hud.bossPeek .heading:has(.bossReadout:not([hidden])) .kicker,
+#hud.bossPeek .heading:has(.bossReadout:not([hidden]) .bossTell:not([hidden])) h2{opacity:0}
+#hud .bossReadout b{font-size:11px}
+#hud .bossTell{font-size:clamp(10px,8.8cqi,13px);font-weight:700;color:#fff0cc;margin-bottom:2px}
+#towerLauncher:has(.newTower){gap:4px}
+#towerLauncher .newTower{flex:none}
+@media(orientation:portrait) and (max-width:359px),(orientation:landscape) and (max-width:599px){
+ #towerLauncher:has(.newTower) .trayChevron{display:none}
+}

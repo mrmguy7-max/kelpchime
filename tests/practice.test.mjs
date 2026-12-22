@@ -55,9 +55,11 @@ test('the practice book has no storage or progression capability and settings ar
   assert.equal(b.prefs.contrast,false);
 });
 test('same posts and budget can surface a real branch trade-off across presets',()=>{
-  const stops=(preset,branch)=>{
-    const g=makePracticeGame(preset);
-    for(const i of [4,6]){
+  const stops=(preset,branch,stock=false)=>{
+    const g=stock?new Game(8,undefined,'classic',{layout:null}):makePracticeGame(preset);
+    if(stock){g.s.wave=preset.wave-1;g.s.money=preset.bank}
+    const sites=g.s.layout==='portrait-coast-v1'?[7,8]:[4,6];
+    for(const i of sites){
       assert(g.build(i,'dart'));
       for(const upgrade of [0,branch,branch])assert(g.upgrade(i,upgrade));
     }
@@ -69,7 +71,11 @@ test('same posts and budget can surface a real branch trade-off across presets',
     assert.equal(g.s.mode,'lost');
     return g.s.kills;
   };
-  assert.deepEqual(presets.slice(1).map(p=>[stops(p,0),stops(p,1)]),[[11,15],[66,50]]);
+  const compare=stock=>presets.slice(1).map(p=>[stops(p,0,stock),stops(p,1,stock)]);
+  assert.deepEqual(compare(true),[[11,15],[66,50]],'preserve the exact original-layout lesson');
+  const portrait=makePracticeGame(presets[1]).s.layout;
+  assert.ok(portrait==null||portrait==='portrait-coast-v1','register a certificate for any new teaching geometry');
+  assert.deepEqual(compare(false),portrait?[[14,17],[68,33]]:[[11,15],[66,50]],'separate exact canonical lesson: Longshaft favors armor, alternate branch handles the swarm');
 });
 
 test('practice identifies the standard roster without implying Keel can be built',()=>{

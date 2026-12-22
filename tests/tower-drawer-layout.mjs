@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {levels} from '../docs/levels.js';
-import {checkpoint,loadWatch} from './scenario.mjs';
+import {currentCheckpoint,loadWatch} from './scenario.mjs';
 import {preview} from '../docs/board.js';
+import {paintedPads} from './controls.mjs';
 
 const origin=await serve(),browser=await launch();
 const profiles={compact:[320,568],phone:[390,844],landscape:[740,360]};
@@ -41,7 +42,7 @@ async function directed(){
  const c=await contextFor(browser,{width:320,height:568});
  try{
   const t=await watchPage(c,origin.url,'drawer-short-editors'),p=t.p;
-  const {game,state}=checkpoint(17,12);
+  const {game,state}=currentCheckpoint(17,12);
   await loadWatch(t,state,{contrast:true,reduced:true});await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
   const closed=await rects(p);
   await t.act('trayOpen');
@@ -102,7 +103,12 @@ async function shortLandscapeEdges(){
     if(opened!==(drawer==='open'))await t.act(opened?'trayClose':'trayOpen');
     const button=t.button('site','[data-id="'+index+'"]'),b=await button.boundingBox();
     assert(b.width>=44&&b.height>=44,drawer+' shortened a pad target');
-    await t.p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2+dy);
+    if(levels[19].portrait){
+     const sites=await paintedPads(t,19),a=sites[index],other=sites[index===2?3:2];
+     const dir=a.map((v,k)=>v-other[k]),n=Math.hypot(...dir);
+     assert(n<44,'the expected neighboring real targets still overlap');
+     await t.p.touchscreen.tap(...a.map((v,k)=>(v+other[k])/2+dir[k]/n*1.4));
+    }else await t.p.touchscreen.tap(b.x+b.width/2,b.y+b.height/2+dy);
     assert.equal(await button.getAttribute('aria-pressed'),'true',drawer+' adjacent pad stole the edge');
     assert.deepEqual((await rects(t.p)).camera,camera,drawer+' pad selection moved the map');
     if(process.env.KELP_SHOTS==='1')await snap(t,'shared-edge-'+drawer+'-'+index);

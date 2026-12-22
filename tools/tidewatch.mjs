@@ -28,7 +28,7 @@ export function stock(backend='parts'){
  return {files,data:{files:Object.keys(files),rows,decoded,backend}}
 }
 export function shield(Game){
- const g=new Game(8);
+ const g=new Game(8,undefined,'classic',{layout:null});
  assert(g.level.reefTrial);
  let queue=[];
  for(const [i,type,b] of [[3,'dart',1],[0,'ram',0],[2,'ram',1],[4,'dart',0]]){

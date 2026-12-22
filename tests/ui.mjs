@@ -7,7 +7,8 @@ import {trial} from './plans.mjs';
 import {runKey} from '../docs/storage.js';
 import {trackFor} from '../docs/map-layout.js';
 import {journey,finaleId} from '../docs/navigation.js';
-import {gear} from '../docs/catalog.js';
+import {gear,beasts} from '../docs/catalog.js';
+import {COAST_SCORE,normalScore} from '../docs/scores.js';
 export const phone={width:390,height:844};
 export const desktop={width:1366,height:768};
 export const compact={width:320,height:568};
@@ -69,7 +70,10 @@ export class Player {
   async act(key,attr='') {
     const b=this.button(key,attr);
     try {
-      if(key==='pick'&&!await b.count()&&await this.button('trayOpen').count())await this.act('trayOpen');
+      if(key==='pick'&&!await b.count()) {
+        if(await this.button('changeTower').count())await this.act('changeTower');
+        else if(await this.button('trayOpen').count())await this.act('trayOpen');
+      }
       // Reach offscreen towers with the same visible buttons as a player.
       if(key==='pick')for(let i=0;i<15;i++){
         const dir=await b.evaluate(e=>{
@@ -92,7 +96,8 @@ export class Player {
   async state(id=0,mode,free=false,revision) {
     const selected=await this.log();
     const which=mode||selected.selected;
-    const current=revision??(which===selected.selected?selected.scoreRevision??1:which==='classic'?1:2);
+    const active=selected.scoreRevision??1;
+    const current=revision??(which===selected.selected?active:active===COAST_SCORE?normalScore(which):which==='classic'?1:2);
     const original=runKey(id,which,free,current);
     const revised=runKey(id,which,free,current,levels[id]?.layout);
     const keys=revised===original?[original]:[revised,original];
@@ -102,11 +107,11 @@ export class Player {
     },keys);
   }
   async log(){
-    return this.p.evaluate(()=>{
+    return this.p.evaluate(coast=>{
       const book=JSON.parse(localStorage.getItem('kelpchime.v3.keeper'));
-      const root=book.charts[book.selected]||{},picked=book.scoreRevision===2?root.extended||{}:root;
+      const root=book.charts[book.selected]||{},picked=book.scoreRevision===coast?root.coastScore||{}:book.scoreRevision===2?root.extended||{}:root;
       return {...book,...picked};
-    });
+    },COAST_SCORE);
   }
   // Used by layout and focused late-map tests only. Never called from campaign.mjs.
   async unlock(id,mode='classic'){
@@ -119,7 +124,7 @@ export class Player {
     await this.p.evaluate(([id,selected,chart])=>localStorage.setItem('kelpchime.v3.keeper',JSON.stringify({
       schema:3,selected,charts:{[selected]:chart},prefs:{muted:true}
     })),[id,mode,chart]);
-    await this.p.reload();await this.ready();
+    await this.p.reload({waitUntil:'domcontentloaded',timeout:45000});await this.ready();
   }
   autoChoice(){
     return this.p.locator('#sheet[open] select[data-key="autoNext"], body:not(:has(#sheet[open])) .screen:not([hidden]) select[data-key="autoNext"]')
@@ -197,8 +202,9 @@ export class Player {
       if(settings.beforeWave)await settings.beforeWave(i,wave,this);
       await this.act('start');
       await this.button('ring').waitFor();
-      if(id===finaleId&&final&&settings.boss!==false){
-        const kind=revision===2?'unmooredB':'w',tick=l.waves.at(-1).queue.find(q=>q.kind===kind).tick;
+      const kind=id===finaleId&&final?(revision===COAST_SCORE?l.waves.at(-1).queue.find(q=>beasts[q.kind]?.boss)?.kind:revision===2?'unmooredB':'w'):null;
+      if(kind&&settings.boss!==false){
+        const tick=l.waves.at(-1).queue.find(q=>q.kind===kind).tick;
         const slot=this.prefix?this.prefix+mode+'.watch.'+id:runKey(id,mode,false,revision,l.layout);
         await p.waitForFunction(({slot,kind})=>JSON.parse(localStorage.getItem(slot))?.state?.enemies.some(e=>e.kind===kind),{slot,kind},{timeout:20000+tick*1000/90});
         await this.screenshot(title+'-boss');

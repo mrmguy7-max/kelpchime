@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {readdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve,relative,join} from 'node:path';
-import {nonAudioLimit as limit} from '../tools/offline-budget.mjs';
+import {nonAudioLimit as limit,coreLimit,isCoreAsset as core} from '../tools/offline-budget.mjs';
 const root=resolve('docs'),source=process.env.KELP_ART_BASELINE;
 assert(source,'Set KELP_ART_BASELINE to the frozen code-only docs folder');
 const predecessor=process.env.KELP_TROPHY_BASELINE;
 const old=process.env.KELP_PREVIOUS_RELEASE;
-const coreLimit=600*1024,possible=6.5*1024*1024;
+const possible=6.5*1024*1024;
 async function inventory(dir){
  const files=(await readdir(dir,{recursive:true,withFileTypes:true})).filter(p=>p.isFile())
    .map(p=>relative(dir,join(p.parentPath,p.name))).filter(p=>!p.startsWith('.')&&p!=='sw.js').sort();
@@ -17,7 +17,6 @@ async function inventory(dir){
 }
 const digest=(buffer,format='hex')=>createHash('sha256').update(buffer).digest(format);
 const total=(r,keep=()=>true)=>Object.entries(r).reduce((sum,[f,b])=>sum+(keep(f)?b.length:0),0);
-const core=p=>!/\.(webp|mp3)$/.test(p);
 const audio=p=>p.endsWith('.mp3');
 async function metrics(r){
  const workerBody=await readFile('tools/worker.js');

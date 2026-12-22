@@ -6,6 +6,7 @@ export function portFor(level,lane){
    return {...old,y:level.transform.y(old.y),end:level.routes[lane].samples.at(-1)}
  }
  const end=level.routes[lane].samples.at(-1),{id,region}=level;
+ if(level.portrait?.ports[lane])return {...level.portrait.ports[lane],end,lane};
  let family,x=end.x,y=end.y,sx=1,sy=1,trim=false;
  if(region===0){
    family='wharf';sx=1.6;sy=1.38;y+=7;
@@ -66,7 +67,7 @@ export function gatesFor(level){
    // A side mouth at the edge of the Arch opens into the dark shelf
    // under its rear jamb. Keep that return in front as well, otherwise
    // a lure or a tail can resurface on the far side of the same post.
-   if(level.id===22){
+   if(level.id===22&&!level.portrait){
      const facing=lane===0?1:-1;
      // On compact or wide screens drape() extends the sea past the
      // painting. Carry the back of the arch into that visible margin

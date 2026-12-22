@@ -3,15 +3,16 @@
 import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,phone,options} from './ui.mjs';
-import {checkpoint,clone,loadWatch,openWatch} from './scenario.mjs';
+import {currentCheckpoint,currentRecipe,clone,loadWatch,openWatch} from './scenario.mjs';
 import {KEY,LogBook,runKey} from '../docs/storage.js';
+import {normalScore} from '../docs/scores.js';
 import {levels} from '../docs/levels.js';
 import {gear} from '../docs/catalog.js';
 import {trial} from './plans.mjs';
 import {KEEL_WAVE} from '../docs/keel.js';
 import {trackFor} from '../docs/map-layout.js';
 
-const {server,url}=await serve(),browser=await launch();
+const {server,url}=await serve(),browser=await launch(process.env.KELP_ENGINE||'chromium');
 const seen='kelpchime.drawer.keel',id=3;
 const keyFor=s=>runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout);
 const raw=(t,k)=>t.p.evaluate(key=>localStorage.getItem(key),k);
@@ -22,7 +23,7 @@ const cardBadge=t=>card(t).locator('.newTower:visible');
 const ready=t=>t.p.locator('#seabed').waitFor({state:'hidden'});
 const open=async t=>{await t.act('trayOpen');await t.button('trayClose').waitFor()};
 const previous=()=>{
- const {game}=checkpoint(id,KEEL_WAVE);
+ const {game}=currentCheckpoint(id,KEEL_WAVE);
  assert(game.start());let frames=[];
  while(game.s.mode==='sail'){frames.push(clone(game.s));game.step()}
  assert.equal(game.s.wave,KEEL_WAVE);
@@ -102,10 +103,10 @@ async function autoplay(){
 async function freeAndSide(){
  const c=await contextFor(browser,phone);
  try{
-  const win=trial(0,'classic').game.s;assert.equal(win.mode,'won');win.runId='guide-approved-example';
+  const revision=normalScore('classic'),win=trial(0,'classic',currentRecipe(0).slice(0,2),{revision}).game.s;assert.equal(win.mode,'won');win.runId='guide-approved-example';
   const track=trackFor(0,win.layout);
   const chart={stars:levels.map(l=>l.id===0?3:0),[track?track+'Wins':'wins']:{0:win},last:0};
-  const data=new Map([[KEY,JSON.stringify({schema:3,selected:'classic',charts:{classic:chart},prefs:{muted:true}})]]);
+  const data=new Map([[KEY,JSON.stringify({schema:3,selected:'classic',scoreRevision:revision,charts:{classic:{coastScore:chart}},prefs:{muted:true}})]]);
   const disk={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   const encore=new LogBook(disk).freeWatch(0);
   assert.equal(encore.s.wave,0);assert.ok(encore.s.free);
@@ -115,10 +116,24 @@ async function freeAndSide(){
   // Closing/reopening without ever choosing Keel leaves the discrete badge.
   await t.act('trayClose');await badge(t).waitFor();
   await t.act('pause');await t.act('home');
-  await t.act('activities');await t.act('practice');await t.act('drill','[data-key="armor"]');await ready(t);
+  // The focused side fixture supplies the recognized Classic credits, not
+  // a sold or cleared ranking in the old compatibility shelf.
+  await t.p.evaluate(({key,revision})=>{
+   const v=JSON.parse(localStorage.getItem(key)),active=v.charts.classic.coastScore;
+   if(v.scoreRevision!==revision||!Array.isArray(active?.stars)||active.stars.length!==24)throw Error('Expected current Classic star vector');
+   active.stars=Array.from(active.stars,n=>Math.max(n||0,1));
+   localStorage.setItem(key,JSON.stringify(v));
+  },{key:KEY,revision});
+  // Reopen the profile so the application reads the changed fixture credit.
+  await t.p.reload({waitUntil:'domcontentloaded'});await t.ready();await t.offlineReady();
+  const saved=await raw(t,KEY),free=await raw(t,keyFor(encore.s));assert(free);
+  await t.act('activities');
+  assert.equal(await t.button('practice').isDisabled(),false);
+  await t.act('practice');await t.act('drill','[data-key="armor"]');await ready(t);
   assert.match(await t.button('start').innerText(),/wave 12/i);
   assert.equal(await badge(t).count(),0);await open(t);
   assert.equal(await card(t).count(),0);
+  assert.equal(await raw(t,KEY),saved);assert.equal(await raw(t,keyFor(encore.s)),free);
   t.noErrors();console.log('Genuine Freeplay W1 shows the marker immediately; side Practice W12 does not disclose Keel at all.')
  }finally{await c.close()}
 }

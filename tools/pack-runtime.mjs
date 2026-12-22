@@ -1,21 +1,26 @@
-// Keep editable sources outside the offline shell. Preserve operators,
-// control flow, exports and every art/audio file. Only the audited illustration
-// modules get lexical symbol shortening; property/method names never change.
+// Keep editable sources outside the offline shell. Use pinned Terser with
+// conservative transforms; do not rename properties or change art and audio.
 import {readFile,readdir,writeFile} from 'node:fs/promises';
-import {minify} from 'terser';
+import {packRuntimeSource} from './runtime-codec.mjs';
+import {packCoast} from './pack-coast.mjs';
+import {compactCss} from './min-css.mjs';
+const check=process.argv.includes('--check');
+await packCoast(check);
+for(const file of ['style.css','tower-drawer.css','trophy-stage.private.css']){
+ const before=await readFile(new URL('../shell-source/'+file,import.meta.url),'utf8');
+ const out=new URL('../docs/'+file,import.meta.url),after=compactCss(before);
+ if(check){if(await readFile(out,'utf8')!==after)throw Error('Stale stylesheet: '+file)}
+ else await writeFile(out,after)
+}
 
 const source=new URL('../runtime-source/',import.meta.url), output=new URL('../docs/',import.meta.url);
-const illustration=new Set(['wake.js','moorings.js','terrain.js','mechanisms.js','poster.js','sprites.js','ink.js','artwork.js','survey.js','loom-preview.js']);
 let saved=0;
 for(const file of (await readdir(source)).sort()){
  if(!/^[a-z][\w-]*(?:\.private)?\.js$/.test(file))throw Error('Unexpected runtime source: '+file);
  const original=await readFile(new URL(file,source),'utf8'),where=new URL(file,output);
- const r=await minify(original,{module:true,compress:false,mangle:illustration.has(file)?{toplevel:true}:false,
-   format:{comments:/@license|@preserve|copyright|^!/i}});
- if(!r.code)throw Error('Empty runtime output: '+file);
- const bytes='// Generated from runtime-source/'+file+' by npm run pack:runtime.\n'+r.code+'\n';
+ const bytes=await packRuntimeSource(file,original);
  saved+=Buffer.byteLength(original)-Buffer.byteLength(bytes);
- if(process.argv.includes('--check')){
+ if(check){
   if(await readFile(where,'utf8')!==bytes)throw Error('Stale runtime shell: '+file);
  }else await writeFile(where,bytes);
 }

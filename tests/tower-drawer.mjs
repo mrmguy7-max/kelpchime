@@ -4,15 +4,17 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {accessibility,hit} from './controls.mjs';
-import {checkpoint,clone,loadWatch} from './scenario.mjs';
+import {currentCheckpoint,clone,loadWatch} from './scenario.mjs';
 import {gear} from '../docs/catalog.js';
+import {normalScore} from '../docs/scores.js';
+import {levels} from '../docs/levels.js';
 import {runKey} from '../docs/storage.js';
 
 const views={compact:[320,568],phone:[390,844],landscape:[740,360],desktop:[1280,720]};
 const {server,url}=await serve(0,process.env.KELP_TRAY_DOCS);
-const engine=await launch();
+const engine=await launch(process.env.KELP_TOWER_DRAWER_ENGINE);
 const island=3;
-const realSlot=runKey(island,'classic');
+const realSlot=runKey(island,'classic',false,normalScore('classic'),levels[island].layout);
 const delay=(p,n=2)=>p.evaluate(n=>new Promise(r=>{function f(){if(--n)requestAnimationFrame(f);else r()}requestAnimationFrame(f)}),n);
 const current=t=>t.p.evaluate(()=>{
  const s=window.trayProbe.game.s;
@@ -131,7 +133,7 @@ async function countdown(){
  const c=await contextFor(engine,{width:390,height:844});
  try{
   const t=await watchPage(c,url,'floating-tray-countdown'),p=t.p;
-  const {game}=checkpoint(island,1);
+  const {game}=currentCheckpoint(island,1);
   assert(game.start());let before;
   while(game.s.mode==='sail'){before=clone(game.s);game.step()}
   assert.equal(game.s.mode,'plan');
@@ -165,7 +167,7 @@ async function fullNames(name){
  const [width,height]=name==='short'?[568,320]:views[name],c=await contextFor(engine,{width,height},name!=='desktop');
  try{
   const t=await watchPage(c,url,'floating-tray-all-names-'+name),p=t.p;
-  const {state}=checkpoint(17,12);
+  const {state}=currentCheckpoint(17,12);
   await loadWatch(t,state,{contrast:true,reduced:true});await hook(t);await t.act('go');
   await p.locator('#seabed').waitFor({state:'hidden'});await trayOpen(t);
   const typeNames=await p.locator('.towerStrip .pick').evaluateAll(xs=>xs.map(x=>[x.dataset.type,x.querySelector('b').textContent]));
@@ -173,6 +175,9 @@ async function fullNames(name){
   assert.deepEqual(typeNames.map(([x])=>gear[x].name),typeNames.map(([,y])=>y));
   const site=state.towers.findIndex(tower=>!tower)+1;assert(site);
   const active=name==='short'||name==='landscape';
+  // Native portrait intentionally reveals the placement details for a
+  // tapped pad, keeping the deep Bell visible while only browsing.
+  const placement=name==='compact'||name==='phone'||active;
   if(active){
    await t.act('start');await t.button('ring').waitFor();
   }
@@ -181,9 +186,9 @@ async function fullNames(name){
    const card=t.button('pick','[data-type="'+key+'"]');
    await t.act('pick','[data-type="'+key+'"]');
    await unclipped(card.locator('b'),name+' card '+n);
-   if(name==='compact'||active){
+   if(placement){
     // With the short side dock, verify actual valid placement where possible.
-    const actualSite=name==='compact'?site:await p.evaluate(async type=>{
+    const actualSite=!active?site:await p.evaluate(async type=>{
      const {preview}=await import('./board.js'),g=window.trayProbe.game;
      return 1+g.s.towers.findIndex((tower,i)=>!tower&&preview(g,{index:i,type})?.legal);
     },key)||site;
@@ -203,7 +208,7 @@ async function fullNames(name){
      paintedActions++;
     }
    }
-   if(name==='compact'||active)await t.act('cancel');
+   if(placement)await t.act('cancel');
   }
   if(active)assert(paintedActions>=6,'Exercise actual enabled or costed placement, not just labels');
   if(name==='phone')await accessibility(t,'16 canonical drawer names at high contrast and reduced motion');
@@ -215,16 +220,48 @@ async function bossTell(){
  const c=await contextFor(engine,{width:390,height:844});
  try{
   const t=await watchPage(c,url,'floating-tray-boss-tell'),p=t.p;
-  const {state}=checkpoint(17,25);
-  await loadWatch(t,state);await hook(t);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});await trayOpen(t);
-  await t.act('start');
-  await p.locator('#hud .kicker').filter({hasText:/Soundless approaches/}).waitFor();
+  const {state}=currentCheckpoint(17,40,'surge');
+  await loadWatch(t,state,{speed:1});await hook(t);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});await trayOpen(t);
+  const board=await p.locator('#board').boundingBox();
+  async function bossReadout(expected,timeout){
+   const result=await p.waitForFunction(cue=>{
+    const hud=document.querySelector('#hud'),name=hud.querySelector('.bossReadout b'),tip=hud.querySelector('.bossTell');
+    const enemy=window.trayProbe.game.s.enemies.find(s=>s.kind==='unmooredB');
+    if(!enemy||!hud.classList.contains('bossPeek')||tip.textContent!==cue)return false;
+    const limits=hud.getBoundingClientRect(),wallet=hud.querySelector('.assets').getBoundingClientRect();
+    const painted=e=>{
+     const style=getComputedStyle(e),r=e.getBoundingClientRect(),range=document.createRange();
+     range.selectNodeContents(e);const text=range.getBoundingClientRect();
+     return style.visibility==='visible'&&Number(style.opacity)>.9&&r.width>0&&r.height>0&&
+       text.width>0&&text.left>=r.left-1&&text.right<=r.right+1&&text.top>=limits.top&&text.bottom<=limits.bottom&&
+       (Math.min(text.right,wallet.right)-Math.max(text.left,wallet.left)<=1||
+        Math.min(text.bottom,wallet.bottom)-Math.max(text.top,wallet.top)<=1);
+    };
+    const label='The Unmoored '+Math.ceil(enemy.hp*100/enemy.max)+'%';
+    if(name.textContent!==label||!painted(name)||!painted(tip))return false;
+    return {hp:enemy.hp,max:enemy.max,label,signal:tip.textContent};
+   },expected,{timeout});
+   try{return await result.jsonValue()}finally{await result.dispose()}
+  }
+  // The initial warning lasts only 1.6 seconds. Begin observing before the
+  // actual tap; require real geometry, full name, live HP and a visible cue.
+  const [entry]=await Promise.all([bossReadout('Boss approaching',8000),t.act('start')]);
   assert.equal(await t.button('trayClose').count(),1);
-  await p.locator('#hud .kicker').filter({hasText:/Wave 25\/25/}).waitFor();
-  t.noErrors();console.log('A real Soundless warning stayed visible while the phone drawer replaced the regular forecast.')
+  const phase=await bossReadout('Undertow incoming',27000);
+  assert.equal(phase.max,entry.max);assert(phase.hp<entry.hp,'Real health must fall between arrival and Undertow');
+  assert.equal(await t.button('trayClose').count(),1);
+  assert.deepEqual(await p.locator('#board').boundingBox(),board);
+  await t.screenshot('open-real-undertow',true);
+  await p.waitForFunction(()=>{
+   const hud=document.querySelector('#hud'),kicker=hud.querySelector('.kicker'),s=window.trayProbe.game.s;
+   return s.mode==='sail'&&!s.enemies.some(e=>e.kind==='unmooredB')&&
+     hud.querySelector('.bossReadout').hidden&&getComputedStyle(kicker).opacity==='1'&&/Wave 40\/40/.test(kicker.textContent);
+  },null,{timeout:27000});
+  assert.equal(await t.button('trayClose').count(),1);
+  t.noErrors();console.log('Real open-drawer Unmoored arrival and Undertow:',entry.label,'→',phase.label,'then ordinary Wave 40/40 returned.')
  }finally{await c.close()}
 }
 try{
  const names=process.argv.length>2?process.argv.slice(2):[...Object.keys(views),'countdown','names','boss'];
- for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','short','landscape','desktop'])await fullNames(v);else if(n==='short-names')for(const v of ['short','landscape'])await fullNames(v);else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
+ for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','short','landscape','desktop'])await fullNames(v);else if(n==='short-names')for(const v of ['short','landscape'])await fullNames(v);else if(n==='phone-names')await fullNames('phone');else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
 }finally{await engine.close();server.close()}

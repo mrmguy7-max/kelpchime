@@ -7,8 +7,8 @@ import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs';
 import {fits,accessibility} from './controls.mjs';
 import {levels} from '../docs/levels.js';
-import {campaigns} from './plans.mjs';
-import {registeredPlans} from './registered-plans.mjs';
+import {normalScore} from '../docs/scores.js';
+import {currentRecipe} from './scenario.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {runKey} from '../docs/storage.js';
@@ -96,7 +96,7 @@ async function shortcutSemantics(t,id,fire){
  assert.equal(await t.money(),shells-gear.bomb.cost);
  assert.equal((await t.state(id)).towers[0].type,'bomb');
  await fire('start');await t.button('ring').waitFor();
- const before=await t.state(id),key=runKey(id,'classic',false,1,before.layout);
+ const before=await t.state(id),key=runKey(id,'classic',false,before.scoreRevision??1,before.layout);
  await p.keyboard.press('1');await holdMortar();
  assert.equal(await t.p.locator('dialog[open]').count(),0,'hotkey did not pause battle');
  await p.waitForFunction(({key,tick})=>{
@@ -269,9 +269,9 @@ async function modes(t,ctx){
   await t.act('start');await t.site(1);
   assert.match(await t.button('sell').innerText(),/22/);await t.act('cancel');
   await t.act('pause');await t.act('restart');await t.act('replay');
-  await t.island(0,campaigns.tempest[0]);await t.act('chart');await t.act('home');
+  await t.island(0,currentRecipe(0,'tempest').slice(0,2));await t.act('chart');await t.act('home');
   await chooseMode(t,'classic');
-  assert.equal((await t.log()).stars[0],0);assert.equal((await t.log()).charts.tempest.extended.stars[0],3);
+  assert.equal((await t.log()).stars[0],0);assert.equal((await t.log()).charts.tempest.coastScore.stars[0],3);
   await t.act('chart');await t.act('island','[data-id="1"]');
   assert.equal(await t.button('sail').isEnabled(),false);
   await t.act('home');await chooseMode(t,'tempest');await t.p.reload();await t.ready();
@@ -317,9 +317,10 @@ async function run(name){
   if(name==='ferry')return await ferry(t,ctx);
   if(name==='finale'){
     await t.unlock(17,'classic');await t.offlineReady();
-    await t.act('go');await t.island(17,registeredPlans(17,'classic',1)[0]);
+    await t.act('go');assert.equal((await t.state(17)).scoreRevision,normalScore('classic'));
+    await t.island(17,currentRecipe(17,'classic').slice(0,2));
     await fits(t,'finale');await accessibility(t,'finale');
-    console.log(name,'The Last Peal complete with a restored boss and verified final receipt');return
+    console.log(name,'The Last Peal Classic complete: all 30 ranked waves and verified final receipt; the separate Surge boss test checks live reload');return
   }
   await familyWalk(t,name==='keys'?'desktop':name);console.log(name,browser.version(),'30 earned masteries, 15 aim/role inspections, both supports, refunds, offline reload and insufficient funds passed')
  }catch(e){if(t)await t.screenshot('error',true);throw e}

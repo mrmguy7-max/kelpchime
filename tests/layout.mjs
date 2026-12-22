@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,phone} from './ui.mjs';
-import {fits,hit,accessibility} from './controls.mjs';
+import {fits,hit,accessibility,paintedPads} from './controls.mjs';
 import {levels} from '../docs/levels.js';
 import {finaleId} from '../docs/navigation.js';
-import {WIDTH,HEIGHT} from '../docs/routes.js';
 
 const profiles=[
   [320,568],[360,740],[375,667],[390,844,47,34,0],[430,932,59,34,0],
@@ -19,18 +18,22 @@ const settle=()=>p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requ
 let centers=0,taps=0;
 async function verify(id,frame) {
   await settle();await fits(t,frame+' map '+(id+1));
-  const result=await p.evaluate(({pads,width,height,apron})=>{
+  const result=await p.evaluate((points)=>{
     const board=document.getElementById('board').getBoundingClientRect();
-    const zoom=Math.min(board.width/(width+apron*2),board.height/height);
     const errors=[];
-    pads.forEach(({x,y},i)=>{
-      const left=board.x+(board.width-width*zoom)/2+x*zoom;
-      const top=board.y+(board.height-height*zoom)/2+y*zoom;
+    points.forEach(([left,top],i)=>{
       const post=document.querySelector('.post[data-id="'+i+'"]'),r=post.getBoundingClientRect();
       if(Math.hypot(r.x+r.width/2-left,r.y+r.height/2-top)>1.5)errors.push('shifted site '+(i+1));
       if(r.width<44||r.height<44||r.x<board.x-1||r.y<board.y-1||r.right>board.right+1||r.bottom>board.bottom+1)errors.push('clipped site '+(i+1));
       for(const [dx,dy] of [[0,0],[-20,0],[20,0],[0,-20],[0,20]]) {
-        if(document.elementFromPoint(left+dx,top+dy)!==post)errors.push('blocked site '+(i+1)+' '+dx+'/'+dy);
+        // Sample both sides of the real near-center partition. Offsets
+        // can legitimately cross a neighbor in very short landscape.
+        const sample=[left+dx,top+dy],dist=points.map(([x,y])=>Math.hypot(x-sample[0],y-sample[1]));
+        const actual=document.elementFromPoint(...sample);
+        const match=Number(actual?.dataset.id);
+        if(!actual?.matches('#posts .post')||dist[match]>Math.min(...dist)+.8)
+          errors.push('blocked or misrouted site '+(i+1)+' '+dx+'/'+dy);
+        if(!dx&&!dy&&actual!==post)errors.push('blocked center '+(i+1));
       }
     });
     const banner=document.getElementById('banner');
@@ -41,7 +44,7 @@ async function verify(id,frame) {
     const controls=document.querySelectorAll('#hud h2,#battle .kicker,#commands .orders button,#commands .inspectRow,#commands .inlineTip');
     for(const e of controls)if(e.clientHeight&&(e.scrollHeight>e.clientHeight+2||e.scrollWidth>e.clientWidth+2))errors.push('text does not fit '+e.innerText);
     return errors;
-  },{pads:levels[id].pads,width:WIDTH,height:levels[id].height||HEIGHT,apron:id===23?16:0});
+  },await paintedPads(t,id));
   assert.deepEqual(result,[],frame+' · '+levels[id].name);
   centers+=levels[id].pads.length;
 }

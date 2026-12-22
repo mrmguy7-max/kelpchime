@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,phone,desktop} from './ui.mjs';
 import {fits,hit,accessibility} from './controls.mjs';
+import {levels} from '../docs/levels.js';
+import {installEarnedActivities} from './earned-activities.mjs';
 
 const {server,url}=await serve(),browser=await launch();
 const snapshot=p=>p.evaluate(()=>Object.entries(localStorage).sort());
 const settled=t=>t.p.locator('#seabed').waitFor({state:'hidden'});
+async function newKitewater(t){await t.act('chart');await t.act('sea','[data-id="0"]');await t.act('island','[data-id="0"]');await t.act('sail');await settled(t)}
 const waitReport=async(t,id='result')=>{
   const sheet=t.panel(id);
   await sheet.waitFor({timeout:35000});
@@ -14,7 +17,37 @@ const waitReport=async(t,id='result')=>{
   t.noErrors();
   return sheet.innerText()
 };
+// Observe real canvas drawing in the actual player, not a coordinate
+// helper in isolation. The marked route follows every plotted sample and
+// stops just inside the physical Bell approach, with no old fixed oval.
+async function rescueGuide(t){
+ const route=levels[19].routes[1],last=route.samples.at(-1);
+ const geometry=await t.p.evaluate(async goal=>{
+   const c=document.querySelector('#board').getContext('2d'),points=[],old={},ghost=[];
+   for(const name of ['moveTo','lineTo','ellipse']){
+    old[name]=c[name];
+    c[name]=function(...a){
+     if(name==='ellipse'){
+      if(a[0]>388&&Math.abs(a[1]-goal.y)<12&&a[2]>20&&a[3]>20)ghost.push(a.slice(0,4))
+     } else if(this.getLineDash().join()=== '4,7')points.push(a.slice(0,2));
+     return old[name].apply(this,a)
+    }
+   }
+   try{await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))}
+   finally{for(const name of Object.keys(old))delete c[name]}
+   return {points,ghost}
+ },last);
+ const expected=route.samples.filter((p,i)=>i>=14&&i<=route.length-8&&(i-14)%3===0).map(({x,y})=>[x,y]);
+ assert(geometry.points.length>=expected.length,'marked Gate B route is visible');
+ assert.deepEqual(geometry.points.slice(0,expected.length),expected,'each visible guide segment follows the playable route');
+ assert.deepEqual(geometry.ghost,[],'no legacy target ring over the east cliff');
+ assert(Math.hypot(expected.at(-1)[0]-last.x,expected.at(-1)[1]-last.y)<11,'guide enters the correct Bell mouth');
+ await t.act('forecast');
+ assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),/from Gate B to the right Bell/);
+ await t.act('dismiss');
+}
 async function rescue(t,rebuild){
+  const native=levels[19].layout==='portrait-coast-v1';
   await t.act('activities');await t.act('rescue');
   assert.match(await t.panel('rescue').innerText(),/Gate B is exposed/);
   await t.act('takeWatch');await settled(t);
@@ -24,14 +57,15 @@ async function rescue(t,rebuild){
     assert.match(await t.button('start').innerText(),/wave 5/i);
     assert.equal(await t.autoChoice().count(),0);
   };
-  await initial();await t.speed(3);
+  await initial();await rescueGuide(t);await t.speed(3);
   if(!rebuild){
     await t.act('start');
     const loss=await waitReport(t);
     assert.match(loss,/No clear pay/);assert.match(loss,/East.*3 escaped/);
-    assert.equal(await t.life(),0);assert.equal(await t.money(),152);
+    const remaining=native?155:152;
+    assert.equal(await t.life(),0);assert.equal(await t.money(),remaining);
     assert.equal(await t.panel('result').getByRole('img',{name:'0 hearts'}).count(),1);
-    assert.equal(await t.panel('result').getByRole('img',{name:'152 shells'}).count(),1);
+    assert.equal(await t.panel('result').getByRole('img',{name:remaining+' shells'}).count(),1);
     await t.screenshot('loss');
     await t.act('reset');await settled(t);await initial();
     await hit(t,19,9);await t.act('pick','[data-type="arc"]');await t.act('build');
@@ -40,7 +74,7 @@ async function rescue(t,rebuild){
     await t.site(3);await t.act('sell');
     assert.match(await t.button('confirmSell').innerText(),/164/);
     await t.act('confirmSell');assert.equal(await t.money(),294);
-    for(const [n,key] of [[10,'arc'],[3,'dart'],[5,'shoal'],[7,'arc']])await t.issue(['build',n-1,key]);
+    for(const [n,key] of [[10,'arc'],[native?12:3,'dart'],[5,'shoal'],[7,'arc']])await t.issue(['build',n-1,key]);
   }
   assert.equal(await t.money(),rebuild?44:5);
   await t.act('start');
@@ -96,6 +130,7 @@ async function practice(t){
 async function run(size){
   const c=await contextFor(browser,size),label='side-'+size.width;
   try{
+    await installEarnedActivities(c);
     const t=await watchPage(c,url,label),p=t.p;
     await t.offlineReady();await c.setOffline(true);await fits(t,'home');
     if(size===desktop){
@@ -123,7 +158,7 @@ async function run(size){
     }else{
       if(size===phone){
         await t.pace('instant');
-        await t.act('go');await settled(t);await t.issue(['build',1,'dart']);
+        await newKitewater(t);await t.issue(['build',1,'dart']);
         await t.act('start');await p.waitForTimeout(400);await t.act('pause');await t.act('home');await t.ready();
       }else await t.pace('delay');
       const before=await snapshot(p);
@@ -144,7 +179,7 @@ async function run(size){
       assert.deepEqual(await snapshot(p),before);
       await t.act('activities');await t.act('practice');await accessibility(t,'practice');
       await t.act('drill','[data-key="opening"]');await settled(t);
-      await p.reload();await t.ready();await t.offlineReady();
+      await p.reload({waitUntil:'domcontentloaded',timeout:45000});await t.ready();await t.offlineReady();
       assert.deepEqual(await snapshot(p),before);
       if(size===phone){
         await t.act('go');await t.panel('pause').waitFor();
@@ -160,6 +195,7 @@ async function run(size){
 async function practiceClose(size){
   const c=await contextFor(browser,size,true);
   try{
+    await installEarnedActivities(c);
     const t=await watchPage(c,url,'practice-close-'+size.width),p=t.p;
     await t.act('activities');await t.act('practice');
     const sheet=t.panel('practice'),close=sheet.getByRole('button',{name:'Close',exact:true});

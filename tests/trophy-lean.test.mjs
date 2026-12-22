@@ -5,10 +5,12 @@ import {chapters} from '../docs/navigation.js';
 import {KEY} from '../docs/storage.js';
 import {gear} from '../docs/catalog.js';
 
-function progress({fully=true,abyss=3}={}){
+function progress({fully=true,abyss=3,allTempest=fully}={}){
  const surge=Array(24).fill(fully?1:0),tempest=surge.slice();
  for(const m of chapters.at(-1).ids)tempest[m]=3;
  tempest[17]=abyss;
+ if(allTempest)for(let i=0;i<tempest.length;i++)if(!tempest[i])tempest[i]=1;
+ if(!allTempest)tempest[0]=0;
  const book={schema:3,selected:'classic',charts:{surge:{stars:surge},tempest:{stars:tempest}}};
  return {getItem:key=>key===KEY?JSON.stringify(book):null};
 }
@@ -30,8 +32,9 @@ function play(g){
 const matchWave=(a,b)=>assert.deepEqual(a.level.waves[a.s.wave],b.level.waves[b.s.wave]);
 test('guards are independent, malformed or old duplicate events do not launch, real earned rank stays mandatory',()=>{
  for(const key of ['surge','tempest'])assert.equal(trophyTrial('reward:'+key+':shore',null,progress({fully:false})),undefined);
- assert.ok(trophyTrial('reward:lean:shore',undefined,progress({fully:false})));
- assert.equal(trophyTrial('reward:lean:shore',null,progress({abyss:2})),undefined);
+ assert.equal(trophyTrial('reward:lean:shore',undefined,progress({fully:false})),undefined);
+ assert.ok(trophyTrial('reward:lean:shore',undefined,progress({abyss:2})));
+ assert.equal(trophyTrial('reward:lean:shore',null,progress({allTempest:false})),undefined);
  for(const key of ['reward:custom:shore:mute','reward:lean:not-a-region','reward:surge:shore:','reward:lean:reef:overrule','reward:constructor:shore']){
   assert.equal(trophyTrial(key,undefined,progress()),undefined,key);
  }

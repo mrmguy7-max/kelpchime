@@ -12,9 +12,9 @@ async function check(t,previous){
   const q=(x,y)=>[r.left+b.dx+x*b.zoom,r.top+b.dy+y*b.zoom];
   const id=b.game.s.id,y=id===8?676:523;
   const l=b.game.level;
-  const sample=id===8?[[67,y],[354,y],[67,640],[354,640]]:id===23?[[327,y],[326,495]]:
+  const sample=!l.portrait&&id===8?[[67,y],[354,y],[67,640],[354,640]]:!l.portrait&&id===23?[[327,y],[326,495]]:
    l.routes.flatMap((route,i)=>{
-    const p=portFor(l,i),rim=Math.min(l.height-1,p.y+22*p.sy);
+    const p=portFor(l,i),rim=l.portrait?.bellBottom??Math.min(l.height-1,p.y+22*p.sy);
     return [[p.x,rim],[Math.max(1,p.x-15*p.sx),rim],[Math.min(419,p.x+15*p.sx),rim],[p.end.x,p.end.y]]
    });
   const controls=[...document.querySelectorAll('#commands button, #commands select')].filter(e=>e.offsetWidth&&e.offsetHeight);

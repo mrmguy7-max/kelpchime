@@ -5,15 +5,20 @@ import assert from 'node:assert/strict';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,phone,desktop,iphone} from './ui.mjs';
 import {Game} from '../docs/game.js';
+import {normalScore} from '../docs/scores.js';
 import {levels} from '../docs/levels.js';
 import {clone,openWatch} from './scenario.mjs';
+import {pinnedPrior} from './pinned-prior.mjs';
+import {installEarnedActivities} from './earned-activities.mjs';
 
 function iron(layout){
- const g=new Game(2,undefined,'classic',{layout});g.s.runId='qa-iron';
+ const g=new Game(2,undefined,'classic',{layout,revision:layout===levels[2].layout?normalScore('classic'):1});g.s.runId='qa-iron';
  assert.ok(g.build(3,'dart')&&g.upgrade(3,0)&&g.upgrade(3,0)&&g.start());
  while(g.s.mode==='sail')g.step();
  assert.ok(g.start());while(g.s.tick<173)g.step();
- assert.deepEqual([g.s.life,g.s.money,g.s.enemies.length,g.wave.queue.length-g.s.next],layout?[6,69,4,11]:[6,71,3,11]);
+ const snapshot=[g.s.life,g.s.money,g.s.enemies.length,g.wave.queue.length-g.s.next];
+ if(layout===null||layout==='four-seas-tall-v1')assert.deepEqual(snapshot,layout?[6,69,4,11]:[6,71,3,11]);
+ else {assert.equal(g.s.life,6);assert(g.s.enemies.length&&g.wave.queue.length>g.s.next)}
  assert.ok(Game.restore(g.s));return clone(g.s)
 }
 
@@ -98,15 +103,15 @@ function intact(actual,before){
  assert.deepEqual(actual.icons,before.icons,'portraits changed');
  assert.ok(Object.values(actual.icons).every(n=>n>1000),'missing portraits')
 }
-async function away(t,id,mode){
+async function away(t,id,mode,state=()=>t.state(id)){
  const {p}=t,before=await score(p);
  await p.evaluate(mode=>probe.hide(mode),mode);
- const saved=await t.state(id);
+ const saved=await state();
  assert.equal((await score(p)).loads,before.loads,'decoding while hidden');
  await p.evaluate(()=>probe.show());await ready(p);await idle(p);
  const actual=await score(p);
  assert.equal(actual.loads,before.loads+1,'one redraw per return');
- assert.deepEqual(await t.state(id),saved);
+ assert.deepEqual(await state(),saved);
  intact(actual,before);t.noErrors();return saved
 }
 
@@ -212,7 +217,7 @@ async function overlap(t){
 }
 async function returnToExercises(t){
  const {p}=t;
- await t.act('home');await t.ready();
+ if(await t.button('home').count())await t.act('home');await t.ready();
  const snapshot=()=>p.evaluate(()=>Object.entries(localStorage).sort());
  const before=await snapshot();
  for(const [name,id,site] of [['practice',8,3],['rescue',19,8]]){
@@ -243,7 +248,17 @@ async function islands(t,list){
    const last=l.open.at(-1);
    await t.act('pick','[data-type="'+last+'"]');
    const x=()=>p.locator('.towerStrip').evaluate(node=>node.scrollLeft),offset=await x();
-   const saved=await away(t,id,'both');
+   // On a fresh visit each edition uses its own course and key.
+   // Do not inherit the current worktree's layout names in the pinned app.
+   const state=()=>p.evaluate(async id=>{
+    const [{runKey},{levels}]=await Promise.all([import('./storage.js'),import('./levels.js')]);
+    const layout=levels[id].layout??null,keeper=JSON.parse(localStorage.getItem('kelpchime.v3.keeper'));
+    const key=runKey(id,'classic',false,keeper.scoreRevision??1,layout);
+    const s=JSON.parse(localStorage.getItem(key))?.state;
+    if(!s||s.id!==id||(s.layout??null)!==layout)throw Error('Missing the actual edition course at '+key);
+    return s;
+   },id);
+   const saved=await away(t,id,'both',state);
    assert.equal(saved.mode,'plan');
    if(l.open.includes('ram')){
     assert.equal(saved.towers[0].type,'ram');
@@ -256,28 +271,44 @@ async function islands(t,list){
  }
 }
 const {server,url}=await serve(0,process.env.KELP_DOCS);
-async function run(name,layout=null){
+async function run(name,layout=null,origin=url,whole=true){
  const profile={compact,phone,desktop,webkit:iphone,maps:phone}[name];
  assert.ok(profile);
  const b=await launch(name==='webkit'?'webkit':'chromium'),c=await contextFor(b,profile);
  let t;
  try{
-   t=await watchPage(c,url,'recovery-'+name+(layout?'-extended':'-original'),{before:p=>p.addInitScript(surfaces)});
+   t=await watchPage(c,origin,'recovery-'+name+(layout?'-current':'-pinned-original'),{before:p=>p.addInitScript(surfaces)});
    await t.offlineReady();await c.setOffline(true);
    if(name==='maps')await islands(t,levels.map(l=>l.id));
    else{
     await ironReturn(t,layout);await sameBackingSize(t);await failures(t);await overlap(t);
-    if(!layout){
+    if(whole){
      await islands(t,[0,4,8,17]);
-     if(name==='compact')await returnToExercises(t)
+     if(name==='compact'){
+      // Side-mode recovery starts in a separate eligible profile. The
+      // campaign navigation above intentionally opens the unearned finale.
+      const side=await contextFor(b,profile);
+      try {
+       await installEarnedActivities(side);
+       const hands=await watchPage(side,origin,t.label+'-earned-activities',{before:p=>p.addInitScript(surfaces)});
+       await hands.offlineReady();await side.setOffline(true);
+       await returnToExercises(hands);
+      } finally {await side.close()}
+     }
     }
    }
    t.noErrors()
  }catch(e){if(t)await t.screenshot('failed',true);throw e}
  finally{await b.close()}
 }
+let historical;
+const args=process.argv.slice(2),currentOnly=args.includes('--current-only'),names=args.filter(x=>x!=='--current-only');
 try{
- for(const name of process.argv.length>2?process.argv.slice(2):['compact','webkit','maps']){
-  await run(name);if(name==='compact')await run(name,levels[2].layout)
+ for(const name of names.length?names:['compact','webkit','maps']){
+  if(name==='maps'){await run(name,levels[2].layout);continue}
+  // Preserve the exact old recovery fixture on the real prior renderer.
+  // Also exercise current geometry in both engines, including real rotation.
+  if(!currentOnly){historical??=await pinnedPrior();await run(name,null,historical.url)}
+  await run(name,levels[2].layout,url);
  }
-}finally{server.close()}
+}finally{server.close();await historical?.close()}

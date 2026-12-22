@@ -237,7 +237,7 @@ test('two outlets have bounded per-tick work and sustain the hard recharge limit
 });
 
 for(const [source,games,Class] of [['stock',levels,Game],['latest',latest,LiveGame]])test(source+' true whole-wave balance: equal mechanics on all 24 finales, no other tower or bell',()=>{
- const budgetStart=performance.now(),found=[[],[],[]],wins=[0,0,0],known=[0,0,0],counts=[0,0,0],exempt=[0,0,0],bossFree=[0,0,0],bossFreeWins=[0,0,0],bossFreePads=[0,0,0];
+ const budgetStart=performance.now(),found=[[],[],[]],wins=[0,0,0],known=[0,0,0],counts=[0,0,0],exempt=[0,0,0],bossFree=[0,0,0],bossFreeWins=[0,0,0],bossFreePads=[0,0,0],noOutlet=[0,0,0],bossFreeNoOutlet=[0,0,0];
  for(const l of games){
   if(l.fixture)continue;
   const results=[];
@@ -249,7 +249,12 @@ for(const [source,games,Class] of [['stock',levels,Game],['latest',latest,LiveGa
     const g=new Class(l.id,undefined,mode);
     g.s.wave=g.level.waves.length-1;
     g.s.money=cost;
-    if(!keelBuy(g,i))continue;
+    if(!keelBuy(g,i)){
+     assert.deepEqual(keelOutlets(g,i,{grade:0}),[],'otherwise-eligible stand must have a physical outlet');
+     if(!regionEnds.has(l.id))noOutlet[modeIndex]++;
+     if(!g.level.waves.at(-1).queue.some(q=>beasts[q.kind].boss))bossFreeNoOutlet[modeIndex]++;
+     continue
+    }
     depth(g,i);pads++;
     assert.equal(g.s.money,0);
     sail(g);
@@ -267,14 +272,29 @@ for(const [source,games,Class] of [['stock',levels,Game],['latest',latest,LiveGa
    if(win)found[modeIndex].push(l.name);
    results.push(won+'/'+pads);
   }
+  // The new Breakwater creates a few genuinely strong outlets on its
+  // deeper routes, not a global power change or a free purchase.
+  if(source==='latest'&&l.id===19&&l.layout==='portrait-coast-v1')
+   assert.deepEqual(results,['5/13','3/13','0/13']);
   console.log(l.name.padEnd(20),...results);
  }
- assert.deepEqual(known,[163,163,163]);
+ // Keep the exact archived proof, but count the actual authored current
+ // sites (Gullhook and Drydock added legal pads). This still requires all of
+ // those sites to have been exercised, as well as the win mix below.
+ const byMode=fn=>modes.map(mode=>games.filter(l=>!l.fixture&&fn(l,mode)).reduce((n,l)=>n+l.pads.length,0));
+ if(source==='stock')assert.deepEqual(known,[163,163,163]);
+ else {
+  assert.deepEqual(known.map((n,i)=>n+noOutlet[i]),byMode(l=>!regionEnds.has(l.id)));
+  assert(known.every((n,i)=>n>Math.floor((n+noOutlet[i])*.9)),'qualified outlets must retain coverage across the campaign')
+ }
  if(source==='stock')assert.deepEqual(wins,[112,53,0]);
- assert.deepEqual(counts,[20,10,0]);
+ const nativeBreakwater=source==='latest'&&games[19].layout==='portrait-coast-v1';
+ assert.deepEqual(counts,[20,nativeBreakwater?11:10,0]);
  assert.deepEqual(exempt,[3,2,0]);
  assert.deepEqual(bossFree,[4,4,0]);
- assert.deepEqual(bossFreePads,[29,29,29]);
+ if(source==='stock')assert.deepEqual(bossFreePads,[29,29,29]);
+ else assert.deepEqual(bossFreePads.map((n,i)=>n+bossFreeNoOutlet[i]),byMode((l,mode)=>
+   !new Class(l.id,undefined,mode).level.waves.at(-1).queue.some(q=>beasts[q.kind].boss)));
  if(source==='stock')assert.deepEqual(bossFreeWins,[27,18,0]);
- console.log(JSON.stringify({ordinary:counts,placementWins:wins,examined:known,regional:exempt,bossFree,bossFreeWins,bossFreePads,elapsedMs:Math.round(performance.now()-budgetStart)}))
+ console.log(JSON.stringify({ordinary:counts,placementWins:wins,examined:known,noOutlet,regional:exempt,bossFree,bossFreeWins,bossFreePads,elapsedMs:Math.round(performance.now()-budgetStart)}))
 });
