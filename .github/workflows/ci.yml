@@ -100,6 +100,8 @@ jobs:
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
       - name: Keep selected sites visible on all 24 compact Master’s Watch maps
         run: node tests/master-editor-pan-browser.mjs "${{ matrix.browser }}"
+      - name: Settle a complete Master’s Watch without changing campaign saves
+        run: node tests/master-result-browser.mjs "${{ matrix.browser }}"
       - name: Keep all four live boss warnings and health readable with the roster open
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}

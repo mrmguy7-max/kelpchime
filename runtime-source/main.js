@@ -564,8 +564,9 @@ function closePanels() {
   if(game)game.paused=false;
   clock.suspend();lastDraw=performance.now();
 }
+const masterSiteActive=()=>stack.at(-1)==='masterSites'&&master?.site!=null;
 function dismiss() {
-  if(stack.at(-1)==='masterSites'&&master&&master.site!==null){const site=master.site;master.selectSite(null);master.actions.focus('[data-do=masterSite][data-id="'+site+'"]');return}
+  if(masterSiteActive()){const site=master.site;master.selectSite(null);master.actions.focus('[data-do=masterSite][data-id="'+site+'"]');return}
   if(['report','result','failedArt'].includes(stack.at(-1)))return;
   const closed=stack.pop();
   if(stack.length)panelBody();
@@ -949,7 +950,9 @@ window.addEventListener('keydown',e=>{
   if(e.target.tagName==='SELECT')return;
   if(e.target.tagName==='INPUT'&&e.key!=='Escape'&&e.key.toLowerCase()!=='p')return;
   if(sheet.open) {
-    if(e.key.toLowerCase()==='p'&&stack.at(-1)==='pause')handle('resume',{});
+    // This is a nested Back action, not a request to close the native dialog.
+    if(e.key==='Escape'&&masterSiteActive()){e.preventDefault();dismiss()}
+    else if(e.key.toLowerCase()==='p'&&stack.at(-1)==='pause')handle('resume',{});
     return;
   }
   if(screen==='chart'){

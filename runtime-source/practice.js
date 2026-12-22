@@ -108,8 +108,8 @@ export function sidePause(g){
     ${(g.gates||g.side.reward||g.side.master)?'':startPractice()}${exit()}</section>`
 }
 export function sideReport(g){
-  const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.wave;
-  const next=!fail&&(g.gates&&wave===5||g.side.master&&wave<g.side.wave);
+  const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.receipt.wave;
+  const next=s.mode==='plan'&&(g.gates&&wave===5||g.side.master&&wave<g.side.wave);
   const label=g.side.reward||g.side.master?g.side.label:g.gates?'Rescue Watch':'Practice';
   const title=fail?'Bell tower breached':next?'Wave '+wave+' defended':g.gates?'Both towers saved':g.side.master?'Master’s Watch cleared':g.side.reward?'Unranked watch cleared':'Practice wave cleared';
   const gates=g.gates?.map(({stops,leaks},i)=>

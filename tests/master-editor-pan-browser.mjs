@@ -35,6 +35,7 @@ function observeControls(){
    control:control?.dataset.do,id:control?.dataset.id,before:state()};
   events.push(row);
   queueMicrotask(()=>{row.prevented=e.defaultPrevented;row.after=state()});
+  if(type==='keydown')setTimeout(()=>{row.finalPrevented=e.defaultPrevented},0);
  },true);
  window.masterPanControlProof={events,state};
 }
@@ -108,12 +109,21 @@ async function profile(width,height,maps){
     const after=await p.evaluate(()=>{const q=window.masterPanControlProof;return {state:q.state(),events:q.events}});
     console.error('Master site return diagnostic',notice(),JSON.stringify({method,escapes,previous,after}));throw err;
    }
+   if(method==='Escape'){
+    const events=await p.evaluate(()=>window.masterPanControlProof.events);
+    assert(events.some(e=>e.type==='keydown'&&e.key==='Escape'&&e.trusted&&e.finalPrevented)&&!events.some(e=>e.type==='close'),
+     notice()+' trusted Escape must take the inner Back action without closing its dialog '+JSON.stringify(events));
+   }
    const back=await point();
    assert(back.hit&&back.active&&!back.inert&&back.translate===0&&back.effect==='slow',notice()+' Back restores the same focus and click target');
    for(const key of ['board','pad'])assert(back[key].every((v,j)=>Math.abs(v-first[key][j])<=.2),notice()+' Back retains unpanned '+key);
    await t.act('masterDone');await setup.waitFor();
   }
   assert(compact?moved>0:moved===0,name+' exercises the intended preview mode');
+  // Escape on the unselected overview or setup must still work as before.
+  await t.act('masterSites');await editor.locator('.masterSiteInfo[data-open=false]').waitFor();
+  await p.keyboard.press('Escape');await setup.waitFor();
+  await p.keyboard.press('Escape');await p.locator('#sheet').waitFor({state:'hidden'});await t.ready();
   assert.deepEqual(await storage(),before,'preview edits, Escape and Back do not write any progress or named slots');
   await assertWorker(t,seal);t.noErrors();
   console.log(engine,seal,name,maps.length+' real islands; '+moved+' selected previews panned; markers, effects, focus and offline isolation passed');

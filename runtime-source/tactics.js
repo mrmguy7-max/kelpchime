@@ -273,7 +273,7 @@ function resetTraps(g,i,t,full) {
   t.traps=Array.from({length:a.spots},(_,j)=>({
     d:Math.max(6,Math.min(route.length-8,q.d+21*(j-(a.spots-1)/2))),lane:q.lane,armed:full
   }));
-  t.stock=full?a.stock:0;const r=g.reloadScale(i);t.reload=r>1?Math.round(a.delay*r):a.delay;t.deploy=0;
+  t.stock=full?a.stock:0;t.reload=reload(g,i,a.delay);t.deploy=0;
 }
 export function resetGear(g,t,i){
   if(t.type==='keel')delete t.crest;
@@ -519,7 +519,7 @@ export function fire(t,index,units) {
       break;
     }
     case 'hook': {
-      const end=along(origin,center,radius);
+      const end=along(origin,center,radius*(projection?relay.reach:1));
       if(flight(g,t,index,a.trip,origin,end,{back:false,power,relay:info.relay}))event(g,t,index,[end],{...info,duration:2*a.trip});
       break;
     }
