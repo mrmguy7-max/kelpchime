@@ -289,8 +289,10 @@ function renderWatch() {
   }
   const held=s.mode==='sail'&&editing(sel)&&prefs.pauseEdit;
   if(game.side){
-    const phase=game.gates?'Rescue':game.side.key==='opening'?'Drill':'Experiment';
-    $('hud').querySelector('.kicker').textContent=phase+' · W'+(game.gates?s.wave+1:game.side.wave)+(held?' · Hold':'');
+    const phase=game.side.reward?game.side.label:game.gates?'Rescue':game.side.key==='opening'?'Drill':'Experiment';
+    const kicker=$('hud').querySelector('.kicker');
+    kicker.textContent=phase+' · W'+(game.gates?s.wave+1:game.side.wave);
+    if(held)kicker.insertAdjacentHTML('beforeend','<span class="watchHoldWords" aria-hidden="true"> · Hold</span>'+icon('pause','watchHoldGlyph')+'<span class="sr"> · Wave on hold</span>');
   }else if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
   layoutBanner();
   quickUpdate(game,sel);
@@ -350,10 +352,12 @@ function enterExercise(key) {
   if(!book.side)useBook(practiceBook(campaign.prefs,!!trial.gates));
   game=trial;picker=null;acknowledged=false;
   mount();
+  return true
 }
+document.addEventListener('trophy-watch',e=>{if((screen==='home'||screen==='chart')&&enterExercise(e.detail)){e.preventDefault();queueMicrotask(()=>$('board').focus({preventScroll:true}))}});
 function mount(state){
   const l=game.level;
-  $('board').setAttribute('aria-label','Swimmers follow arrows from lettered gates. Defend '+l.defense+'. Each escape costs hearts. Tab to a site to build. Space starts a wave or uses Ring Bell to push swimmers back.');
+  $('board').setAttribute('aria-label','Swimmers follow arrows from lettered gates. Defend '+l.defense+'. Each escape costs hearts. Tab to a site to build. '+(game.noBell?'Space starts a wave. The Bell is disabled in this watch.':'Space starts a wave or uses Ring Bell to push swimmers back.'));
   $('posts').innerHTML=l.pads.map((_,i)=>`<button type="button" class="post" data-do="site" data-id="${i}"></button>`).join('');
   board.selection=sel;
   board.bind(game);renderWatch();
@@ -523,8 +527,10 @@ function handle(key,data) {
     case 'reset':if(game?.side)enterExercise(game.side.key);break;
     case 'exercises':switchScreen('home');openPanel('practice');break;
     case 'home':{
-      const back=game?.side&&(game.gates?'rescue':'practice');
+      const rewardExit=game?.side?.reward;
+      const back=game?.side&&!rewardExit&&(game.gates?'rescue':'practice');
       switchScreen('home');
+      if(rewardExit)queueMicrotask(()=>document.querySelector('[data-trophy-open=home]')?.focus({preventScroll:true}));
       if(back)$('menu').querySelector('[data-do="'+back+'"]').focus({preventScroll:true});
       break
     }
@@ -774,7 +780,7 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(e.key.toLowerCase()==='p') {handle('pause',{});return}
-  if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&!sel.type&&sel.index==null) {
+  if(e.code==='Space'&&e.target.tagName!=='BUTTON'&&!sel.type&&sel.index==null&&(!game.noBell||game.s.mode==='plan')) {
     e.preventDefault();handle(game.s.mode==='plan'?'start':'ring',{});
   }
   const slot=hotkeys.indexOf(e.key.toUpperCase());
