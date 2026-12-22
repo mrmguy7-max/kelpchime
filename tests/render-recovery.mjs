@@ -251,8 +251,15 @@ async function islands(t,list,current){
    await t.act('sea','[data-id="'+l.chapter+'"]');await t.act('island','[data-id="'+id+'"]');await t.act('sail');
    await ready(p);
    if(l.open.includes('ram'))await t.issue(['build',0,'ram']);
-   const last=roster.at(-1);
+   // Cumulative Ferry ends with Ram, just built above. A second real
+   // tap on the same active card would intentionally clear the choice.
+   const selected=current?await p.locator('.kit button[data-do=pick][aria-pressed="true"]')
+    .evaluateAll(buttons=>buttons.map(b=>b.dataset.type)):[];
+   assert(selected.length<=1,'one prior focused tower at most');
+   const last=current?roster.toReversed().find(key=>key!==selected[0]):roster.at(-1);
+   assert.ok(last&&roster.includes(last),'a distinct legal near-end card');
    await t.act('pick','[data-type="'+last+'"]');
+   assert.equal(await t.button('pick','[aria-pressed="true"]').getAttribute('data-type'),last,'the real choice exists before loss/restore');
    const x=()=>p.locator('.towerStrip').evaluate(node=>node.scrollLeft),offset=await x();
    // On a fresh visit each edition uses its own course and key.
    // Do not inherit the current worktree's layout names in the pinned app.

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {serve} from '../tools/serve.mjs';
+import {revealWorkshop,workshopGlyphs} from './workshop-native.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
 import {openWatch,clone} from './scenario.mjs';
 import {keelOutlets,pressureQuote} from '../docs/keel.js';
@@ -14,6 +15,10 @@ const outletText=/Wave 14 (?:Leviathan )?Keel: A \/ B → no outlets/;
 const id=n=>'[data-id="'+n+'"]';
 const cov=t=>t.p.locator('#pressureTerms');
 const branch=(t,b=1)=>t.button('upgrade',id(b));
+const turnBranch=async(t,b=1)=>{
+ const button=branch(t,b);await revealWorkshop(button);await workshopGlyphs(button);
+ return t.act('upgrade',id(b))
+};
 const read=t=>t.state(8,'classic',false,3);
 const shot=(t,name)=>t.p.screenshot({path:resolve(dir,name+'.png'),animations:'disabled'});
 const close=t=>t.act('cancel');
@@ -85,11 +90,11 @@ async function planning(t,size,keelBranch){
  assert(closed.valid,'closed dock overlaps HUD: '+JSON.stringify(closed));
  await t.act('site',id(kilnSite));
  const risky=branch(t);
- await risky.scrollIntoViewIfNeeded();
+ await revealWorkshop(risky);await workshopGlyphs(risky);
  assert.match(await risky.innerText(),outletText);
  assert.equal(await risky.getAttribute('data-price'),'95');
  const risk=await geometry(risky,true);
- await t.act('upgrade',id(1));
+ await turnBranch(t,1);
  await cov(t).waitFor();
  assert.match(await cov(t).innerText(),outletText);
  assert.match(await cov(t).innerText(),/Quick vent keeps coverage/);
@@ -108,13 +113,13 @@ async function planning(t,size,keelBranch){
  assert.equal(await t.money(),133);
  assert.equal((await read(t)).towers[kilnSite].grade,1);
  if(keelBranch===0){
-  await t.act('upgrade',id(1));await t.act('confirmPressure');
+  await turnBranch(t,1);await t.act('confirmPressure');
   assert.equal(await t.money(),38);
   assert.equal((await read(t)).towers[kilnSite].grade,3);
   await close(t);await t.act('site',id(keelSite));
   assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/No active outlet/);
  }else{
-  await t.act('upgrade',id(0));
+  await turnBranch(t,0);
   assert.equal(await t.money(),38);
   assert.equal((await read(t)).towers[kilnSite].grade,2);
   await close(t);await t.act('site',id(keelSite));
@@ -129,7 +134,7 @@ async function live(t){
  await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:true,autoDelay:0,speed:1});
  await t.panel('pause').waitFor();await t.act('resume');
  await t.act('site',id(kilnSite));
- await t.act('upgrade',id(1));
+ await turnBranch(t,1);
  await cov(t).waitFor();
  assert.match(await cov(t).innerText(),outletText);
  assert.match(await cov(t).innerText(),/This wave is unchanged/);
@@ -159,7 +164,7 @@ async function live(t){
 async function recovery(t){
  const g=paidLace();
  await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:false,speed:3});
- await t.act('site',id(kilnSite));await t.act('upgrade',id(1));await t.act('confirmPressure');
+ await t.act('site',id(kilnSite));await turnBranch(t,1);await t.act('confirmPressure');
  await close(t);await t.act('start');
  await t.panel('report').waitFor({timeout:55000});
  assert.equal((await read(t)).mode,'lost');assert.equal(await t.life(),0);

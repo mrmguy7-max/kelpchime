@@ -50,7 +50,34 @@ async function hook(p){
  });
 }
 async function loadFromHome(t,seal){
- await t.offlineReady();await t.p.context().setOffline(true);
+ const p=t.p,c=p.context(),diagnose=process.env.KELP_VISUAL_SETUP_DIAGNOSTICS==='1',requests=[];
+ const failed=r=>{
+  if(requests.length>=32)return;
+  const u=new URL(r.url());
+  if(u.origin!==new URL(p.url()).origin)return;
+  requests.push({path:u.pathname,error:r.failure()?.errorText});
+ };
+ if(diagnose)c.on('requestfailed',failed);
+ try{await t.offlineReady()}
+ catch(e){
+  if(diagnose){
+   let diagnostic,timer;
+   try{
+    diagnostic=await Promise.race([p.evaluate(async()=>{
+     const sw=navigator.serviceWorker,local=window.harbor?.status?.(),s=w=>w&&({state:w.state,path:new URL(w.scriptURL).pathname});
+     const registration=await sw?.getRegistration();
+     return {cached:local?.cached??null,update:local?.update??null,online:navigator.onLine,
+      controller:s(sw?.controller),active:s(registration?.active),waiting:s(registration?.waiting),installing:s(registration?.installing),
+      caches:await Promise.all((await caches.keys()).map(async key=>({key,resources:(await (await caches.open(key)).keys()).length})))};
+    }),new Promise(done=>{timer=setTimeout(()=>done({diagnosticTimeout:true}),1600)})]);
+   }catch(x){diagnostic={error:String(x)}}finally{clearTimeout(timer)}
+   const receipt={seal,label:t.label,diagnostic,requests};
+   await writeFile(join(evidence,t.label+'-offline-ready-FAILED.json'),JSON.stringify(receipt,null,2)).catch(()=>{});
+   console.error('Initial isolated offline setup '+JSON.stringify(receipt));
+  }
+  throw e
+ }finally{if(diagnose)c.off('requestfailed',failed)}
+ await c.setOffline(true);
  await assertWorker(t,seal);
  await hook(t.p);await t.act('go');
  await t.p.waitForFunction(()=>globalThis.coastReview?.board?.bg&&document.querySelector('#seabed').hidden);

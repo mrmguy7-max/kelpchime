@@ -57,6 +57,14 @@ jobs:
       - name: Detection checks in disposable copies
         if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:mutations
+      - name: Retain native Chromium Hold rail evidence
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-hold-rail-chromium
+          path: test-results/trophy-hold-chromium/
+          retention-days: 3
+          if-no-files-found: warn
   campaign-ui:
     name: Ranked and tower browser checks
     needs: release-hygiene
@@ -152,6 +160,9 @@ jobs:
       - name: Settle a complete Master’s Watch without changing campaign saves
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-result-browser.mjs "${{ matrix.browser }}"
+      - name: Verify the WebKit Hold rail without altering ranked progress
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' && matrix.browser == 'webkit' }}
+        run: node tests/trophy-hold.mjs webkit
       - name: Keep all four live boss warnings and health readable with the roster open
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
@@ -177,6 +188,8 @@ jobs:
             test-results/boss-roster-${{ matrix.browser }}-320-*-open-phase.png
             test-results/boss-roster-${{ matrix.browser }}-568-*-open-phase.png
             test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
+            test-results/boss-ordinary-${{ matrix.browser }}-*
+            test-results/trophy-hold-${{ matrix.browser }}/
           retention-days: 3
           if-no-files-found: warn
           compression-level: 0
@@ -391,6 +404,7 @@ jobs:
             test-results/targeting/*/${{ matrix.browser }}/568-*-both-paid-branches.png
             test-results/targeting/*/${{ matrix.browser }}/320-*-ranked-workshop-III-*.png
             test-results/targeting/*/${{ matrix.browser }}/568-*-ranked-workshop-III-*.png
+            test-results/targeting/*/${{ matrix.browser }}/568-keel-rank-IV-identity-*.png
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-planning-cost.png
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-live-cost.png
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-after-cycle.png

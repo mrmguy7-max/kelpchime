@@ -14,17 +14,22 @@ import {ramDialNote} from '../docs/controls.js';
 import {KEY,runKey} from '../docs/storage.js';
 import {launch,options,watchPage,compact,phone,desktop} from './ui.mjs';
 import {hit} from './controls.mjs';
+import {revealWorkshop,stickyWorkshop,tabToWorkshop,workshopDisclosure,workshopIdentity} from './workshop-native.mjs';
 import {clone,loadWatch,openWatch} from './scenario.mjs';
 import {assertWorker,releaseOf} from './release-origin.mjs';
 import {placedFixture} from './placed-target-fixture.mjs';
 import {finalApproach} from './save-controls-fixture.mjs';
 
 const engine=process.argv.includes('webkit')?'webkit':'chromium';
-const record=process.argv.includes('record');
+const record=process.argv.includes('record'),preview=process.argv.includes('preview');
 const docs=resolve(process.env.KELP_TARGETING_DOCS||'docs');
 const release=await releaseOf(docs);
 const digest=createHash('sha256').update(await readFile(join(docs,'sw.js'))).digest('hex');
 const output=resolve('test-results','targeting',release,engine);
+if(preview){
+ const expected=process.env.KELP_WORKSHOP_WORKER_SHA256;
+ assert(expected&&digest===expected.toLowerCase(),'confirm exact hosted workshop preview worker');
+}
 await mkdir(output,{recursive:true});
 const meta={release,workerSha256:digest,engine,device:'automated browser with touch or keyboard; not physical hardware',cases:[],failures:[]};
 const session=await serve(0,docs),browser=await launch(engine);
@@ -51,8 +56,9 @@ const camera=p=>p.locator('#board').evaluate(c=>{
 });
 const prefs={pauseEdit:false,autoNext:false,music:false,reduced:true};
 
-async function physical(t,control,{min=true,scroll=true,records=null}={}){
- if(scroll)await control.scrollIntoViewIfNeeded();
+async function physical(t,control,{min=true,scroll=true,records=null,method='wheel'}={}){
+ const revealed=await revealWorkshop(control,{method});
+ if(!revealed&&scroll)await control.scrollIntoViewIfNeeded();
  return control.evaluate((b,min)=>{
   const r=b.getBoundingClientRect(),issues=[],outside=g=>g.width>1&&g.height>1&&
    (g.left<r.left-1||g.right>r.right+1||g.top<r.top-1||g.bottom>r.bottom+1);
@@ -86,7 +92,7 @@ async function physical(t,control,{min=true,scroll=true,records=null}={}){
   }
   if([...b.querySelectorAll('svg.icon')].some(e=>outside(e.getBoundingClientRect())))issues.push('clipped icon');
   return {text:b.innerText,issues,at:[r.x,r.y,r.width,r.height],glyphs,limits,clippers}
- },min).then(result=>{if(records)records.push(result);assert.deepEqual(result.issues,[],t.label+' '+JSON.stringify(result));return result});
+ },min).then(result=>{if(revealed)result.scroll=revealed;if(records)records.push(result);assert.deepEqual(result.issues,[],t.label+' '+JSON.stringify(result));return result});
 }
 async function glyphDiscrimination(t,sell,refund){
  assert.equal(await sell.getAttribute('aria-label'),'Sell '+refund+' shells');
@@ -96,10 +102,15 @@ async function glyphDiscrimination(t,sell,refund){
    else {node.setAttribute('aria-hidden','true');node.style.cssText='position:absolute;left:-22px;top:12px;white-space:nowrap'}
    b.append(node)
  },readOnly);
- try{await probe(true);await physical(t,sell);}
+ const original=await stickyWorkshop(t.p);
+ try{await probe(true);await physical(t,sell);assert.deepEqual(await stickyWorkshop(t.p),original);}
  finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
- try{await probe(false);await assert.rejects(physical(t,sell),/clipped visible content: deliberate overflowing label/)}
- finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
+ try{
+  await probe(false);
+  await assert.rejects(physical(t,sell),/clipped visible content: deliberate overflowing label/);
+  await assert.rejects(stickyWorkshop(t.p),/fully legible.*deliberate overflowing label/);
+ }finally{await sell.locator('[data-glyph-probe]').evaluate(n=>n.remove())}
+ assert.deepEqual(await stickyWorkshop(t.p),original);
 }
 async function action(t,do_,attr=''){
  const a=t.button(do_,attr);await a.waitFor();await physical(t,a);
@@ -107,13 +118,17 @@ async function action(t,do_,attr=''){
  else{await a.focus();await t.p.keyboard.press('Enter')}
  await frames(t.p);t.noErrors()
 }
-async function openPlaced(t,g,i){
+async function openPlaced(t,g,i,expected=rank(g.s.towers[i])){
  const before=await camera(t.p);await hit(t,g.s.id,i+1);await row(t).waitFor();await frames(t.p);
  assert.equal(await workshop(t).locator('select').count(),0,'targeting is deliberately not a drop-down');
  await nativeTargetName(t);
  assert.deepEqual(await camera(t.p),before,'workshop cannot move the camera or the paths');
  const title=await workshop(t).locator('.towerName').textContent();
- assert.ok(title.includes(titleOf(g.s.towers[i])),title);assert.match(title,new RegExp('Rank '+['I','II','III','IV'][rank(g.s.towers[i])-1]+'$'));
+ const owned=(await gameState(t,g.s)).towers[i];
+ assert.equal(rank(owned),expected,'native paid state matches the expected rank');
+ assert.ok(title.includes(titleOf(owned)),title);
+ assert.match(title,new RegExp('Rank '+['I','II','III','IV'][expected-1]+'$'));
+ await workshopIdentity(t.p);await workshopDisclosure(t.p);
  return before
 }
 async function away(t){
@@ -240,16 +255,20 @@ async function review(t,type,sample){
  if(!record){
   await openPlaced(t,g,i);await action(t,'upgrade');
   assert.equal((await gameState(t,g.s)).towers[i].grade,1);
+  sample.identityII=await workshopIdentity(t.p);assert.equal(sample.identityII.rank,'Rank II');
   assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
   await workshop(t).locator('.branch').first().waitFor();
+  const footerBefore=await stickyWorkshop(t.p);
   const inspectBranches=async branchRects=>{
   const checkedStart=await camera(t.p);
   await workshop(t).locator('.branch').first().waitFor();
   const checked=await t.button('upgrade').all();assert.equal(checked.length,2);
-  // Use both native choices, complete visible strings and the price glyph,
-  // without scrolling a failing viewport into a superficially passing one.
+  // Each whole choice must fit inside the one intended native scrollport
+  // and remain hittable after actual wheel/keyboard input. Never scroll the map.
   for(const [branch,b] of checked.entries()){
-   const {text,glyphs}=await physical(t,b,{scroll:false,records:branchRects});
+   const method=type==='dart'&&sample.viewport.width===320&&branch===1?'keyboard':'wheel';
+   const {text,glyphs,scroll}=await physical(t,b,{scroll:false,records:branchRects,method});
+   if(method==='keyboard')assert(scroll&&scroll.steps&&scroll.method==='keyboard','use actual keyboard scroll to reach a full second branch');
    const label=gear[type].branches[branch],price=String(gear[type].price[1]);
    assert.equal(await b.getAttribute('data-price'),price);
    assert(glyphs.some(r=>r.text===label)&&glyphs.some(r=>r.text===price),text);
@@ -261,6 +280,7 @@ async function review(t,type,sample){
   await physical(t,t.button('cancel'),{scroll:false,records:branchRects});
   if(await t.button('sell').count())await physical(t,t.button('sell'),{scroll:false,records:branchRects});
   assert.deepEqual(await camera(t.p),checkedStart);
+  assert.deepEqual(await stickyWorkshop(t.p),footerBefore);
   };
   await inspectBranches(sample.branches=[]);
   if(type==='ram'&&sample.viewport.width<=568){
@@ -281,12 +301,15 @@ async function review(t,type,sample){
   for(const branch of [0,1]){
    if(branch){
     await action(t,'cancel');await openWatch(t,rankTwo,prefs);
-    await openPlaced(t,g,i);
+    await openPlaced(t,g,i,2);
    }
    const data={branch,crown:[],maximum:[]};sample.finishes.push(data);
    const ids='[data-id="'+branch+'"]',initial=await t.money(),char=gear[type];
-   await action(t,'upgrade',ids);
+   if(type==='dart'&&sample.viewport.width===320&&branch===1){
+    data.tabs=await tabToWorkshop(t.button('upgrade',ids));await t.p.keyboard.press('Enter');
+   }else await action(t,'upgrade',ids);
    assert.equal((await gameState(t,g.s)).towers[i].grade,2+branch);
+   data.identityIII=await workshopIdentity(t.p);assert.equal(data.identityIII.rank,'Rank III');
    assert.equal(await t.money(),initial-char.price[1]);
    const crown=t.button('upgrade',ids),stamp=await camera(t.p),note=crown.locator('small');
    assert.equal(await t.button('upgrade').count(),1);
@@ -306,6 +329,10 @@ async function review(t,type,sample){
     await t.p.screenshot({path:join(output,sample.name+'-ranked-workshop-III-'+branch+'.png')});
    await action(t,'upgrade',ids);
    assert.equal((await gameState(t,g.s)).towers[i].grade,4+branch);
+   const revealIdentity=type==='keel'&&sample.viewport.width===568;
+   data.identityIV=await workshopIdentity(t.p,{reveal:revealIdentity});assert.equal(data.identityIV.rank,'Rank IV');
+   if(revealIdentity)await t.p.screenshot({path:join(output,sample.name+'-rank-IV-identity-'+branch+'.png')});
+   data.disclosureIV=await workshopDisclosure(t.p);
    assert.equal(await t.money(),initial-char.price[1]-char.price[2]);
    assert.equal(await t.button('upgrade').count(),0);
    const max=workshop(t).locator('.max'),summary=await physical(t,max,{min:false,scroll:false,records:data.maximum});
@@ -410,6 +437,12 @@ try{
  if(record){
   for(const [type,size,name] of [['dart',phone,'390-auto-priorities'],['ram',phone,'390-ram-auto-fixed'],
    ['loom',compact,'320-loom-post-cycle'],['urchin',compact,'320-urchin-bend-cycle'],['kelp',compact,'320-kelp-passive-and-dismiss']])await profile(size,name,type);
+ }else if(preview){
+  const wide={width:568,height:320};
+  for(const [size,tower] of [[compact,'dart'],[compact,'chorus'],[compact,'keel'],
+   [phone,'well'],[phone,'keel'],[wide,'dart'],[wide,'ram'],[wide,'keel']])
+   await profile(size,size.width+'-'+tower,tower);
+  await live(true);await realRamBusy();
  }else{
   await urchinLiveCost();
   for(const size of [compact,phone,{width:568,height:320}]){

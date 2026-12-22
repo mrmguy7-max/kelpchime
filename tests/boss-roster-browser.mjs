@@ -146,6 +146,72 @@ async function run(engine,b,id,width,height){
   await writeFile('test-results/'+label+'-bounds.json',JSON.stringify(record,null,2));
  }
 }
+// Paid ordinary fights, no boss. Check the full title (including long island
+// names), wave/heart/shell ink and real buttons at both rail allocations.
+const railCases={
+ 0:{title:'Kitewater Reach',wave:12,mode:'classic',minCash:0},
+ 16:{title:'Stormwall',wave:30,mode:'classic',minCash:1000},
+ 22:{title:'Countercurrent Arch',wave:44,mode:'tempest',minCash:1000}
+};
+async function ordinary(engine,b,width,height,id){
+ const c=await b.newContext({...options({width,height},true),deviceScaleFactor:2});
+ let t;
+ const {title,wave,mode,minCash}=railCases[id],record={engine,id,width,height,title,wave,mode},
+  label='boss-ordinary-'+engine+'-'+width+'-'+id;
+ try{
+  t=await watchPage(c,server.url,label);await t.offlineReady();await c.setOffline(true);
+  const p=t.p,{state}=currentCheckpoint(id,wave,mode);
+  assert.equal(state.mode,'plan');assert.equal(state.wave,wave-1);assert(state.money>=minCash);
+  const slot=state.towers.findIndex(Boolean);assert(slot>=0);
+  await loadWatch(t,state);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
+  const rect=()=>p.locator('#board').evaluate(c=>{
+   const q=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();
+   return [q.x,q.y,q.width,q.height,m.a,m.d,m.e,m.f]
+  });
+  const rail=()=>p.evaluate(()=>{
+   const hud=document.querySelector('#hud'),range=e=>{
+    const r=document.createRange();r.selectNodeContents(e);
+    return [...r.getClientRects()].filter(q=>q.width>0&&q.height>0);
+   },a=e=>e.getBoundingClientRect(),box=a(hud),heading=hud.querySelector('.heading'),k=heading.querySelector('.kicker'),
+      title=heading.querySelector('h2'),wave=k.querySelector('.waveOrdinal'),life=hud.querySelector('.life'),cash=hud.querySelector('.wallet'),
+      controls=[...hud.querySelectorAll('button:not([hidden])')],counter=[a(life),a(cash)],lines=[...range(k),...range(title)];
+   const i=(u,v)=>Math.min(u.right,v.right)-Math.max(u.left,v.left)>1&&Math.min(u.bottom,v.bottom)-Math.max(u.top,v.top)>1;
+   const inside=(q,p)=>q.top>=p.top-.5&&q.bottom<=p.bottom+.5&&q.left>=p.left-.5&&q.right<=p.right+.5;
+   const buttons=controls.map(e=>{const r=a(e);return {name:e.dataset.do,rect:r.toJSON(),
+    hit:r.width>=43.9&&r.height>=43.9&&inside(r,box)&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}});
+   return {title:title.textContent,wave:wave.textContent,life:life.textContent,cash:cash.textContent,buttons,
+    noOverlap:lines.every(q=>inside(q,box)&&[...counter,...controls.map(a)].every(r=>!i(q,r)))&&
+      range(k).every(q=>range(title).every(r=>!i(q,r))),
+    fullTitle:title.scrollWidth<=title.clientWidth&&range(title).every(q=>q.left>=a(title).left-.5&&q.right<=a(title).right+.5),
+    moneyClear:!i(...counter)&&counter.every(q=>inside(q,box)&&controls.every(e=>!i(q,a(e)))),
+    ordinary:!hud.querySelector('.bossPeek .bossReadout:not([hidden])'),
+    bounds:{hud:box.toJSON(),heading:a(heading).toJSON(),text:lines.map(q=>q.toJSON()),life:counter[0].toJSON(),cash:counter[1].toJSON()}};
+  });
+  const check=(m,open)=>{
+   assert.equal(m.title,title);assert.equal(m.wave,'Wave '+wave+'/'+wave);
+   assert.equal(+m.life,state.life);assert.equal(+m.cash,state.money);
+   assert.deepEqual(m.buttons.map(b=>b.name),open?['forecast','pause']:['pause']);
+   assert(m.noOverlap&&m.fullTitle&&m.moneyClear&&m.ordinary&&m.buttons.every(b=>b.hit),
+    JSON.stringify(m)+' ordinary rail must keep all real ink and action centers visible');
+  };
+  const board=record.board=await rect();record.closed=await rail();
+  await t.screenshot('before-workshop',true);check(record.closed,false);
+  await t.site(slot+1);
+  await p.locator('#towerWorkshop').waitFor();await p.locator('#hud .hudForecast').waitFor();
+  record.open=await rail();record.boardOpen=await rect();
+  await t.screenshot('ordinary-workshop',true);
+  check(record.open,true);assert.deepEqual(record.boardOpen,board,'opening ordinary workshop shifted board geometry');
+  await t.act('cancel');record.after=await rail();check(record.after,false);
+  assert.deepEqual(await rect(),board,'closing ordinary workshop shifted board geometry');
+  t.noErrors();console.log(engine,width,title,'Wave '+wave+'/'+wave+', full title, health and '+state.money+' shells stay visible; board preserved.');
+ }catch(e){
+  if(t)await t.screenshot('ordinary-failure',true);
+  record.failure=e.message;throw e;
+ }finally{
+  await c.close();await mkdir('test-results',{recursive:true});
+  await writeFile('test-results/'+label+'-bounds.json',JSON.stringify(record,null,2));
+ }
+}
 const failures=[];
 try{
  for(const engine of engines){
@@ -154,6 +220,10 @@ try{
    for(const [w,h] of profiles)if(widths.includes(w))for(const id of ids){
     try{await run(engine,b,id,w,h)}
     catch(error){failures.push({engine,width:w,height:h,id,error:error.message});console.error(engine,w,h,id,error)}
+   }
+   for(const [w,h] of profiles)if(widths.includes(w)&&[320,568].includes(w))for(const id of w===320?[16,0,22]:[16]){
+    try{await ordinary(engine,b,w,h,id)}
+    catch(error){failures.push({engine,width:w,height:h,id:'ordinary-'+id,error:error.message});console.error(engine,w,h,'ordinary',id,error)}
    }
   }finally{await b.close()}
  }

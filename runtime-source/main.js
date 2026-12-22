@@ -362,6 +362,25 @@ function reselectTower(show){
  $('towerTray').querySelector(show?'[data-do=pick][aria-pressed=true]':'[data-do=changeTower]')?.focus({preventScroll:true});
  announce(show?'Choose a tower for site '+(index+1)+'. No tower placed.':'Site '+(index+1)+' · '+gear[sel.type].name);
 }
+const workshopSizer=new ResizeObserver(()=>workshopCue($('towerWorkshop')));
+function workshopCue(work,observe){
+ const body=work.querySelector('.placedWorkshop'),cue=work.querySelector('.workshopScrollCue');
+ if(observe){
+  workshopSizer.disconnect();
+  if(body)for(const el of [body,...body.children])workshopSizer.observe(el)
+ }
+ if(body&&cue)cue.toggleAttribute('data-overflow',body.scrollHeight>body.clientHeight+1)
+}
+function workshopFocus(target){
+ if(!target)return;
+ target.focus({preventScroll:true});
+ const body=target.closest('.placedWorkshop');
+ if(!body)return;
+ const box=body.getBoundingClientRect(),r=target.getBoundingClientRect(),top=box.top+body.clientTop;
+ const bottom=top+body.clientHeight;
+ if(r.bottom>bottom)body.scrollTop+=r.bottom-bottom;
+ else if(r.top<top)body.scrollTop+=r.top-top
+}
 function renderCommands(){
   const view=editing(sel)?controls(game,sel,prefs,nextWave.countdown):{},kit=$('towerKit'),area=$('towerTray');
   const work=$('towerWorkshop'),launch=$('towerLauncher'),peek=$('watchForecast'),bar=$('waveBar');
@@ -391,7 +410,7 @@ function renderCommands(){
    work.dataset.site=sel.index;
    // The compact purchase warning is not scrolled tower details.
    if(!sel.pressure){
-    let body=work.querySelector('.targetTrades');
+    let body=work.querySelector('.placedWorkshop');
     if(!body){
      body=document.createElement('div');body.className='workshopBody';
      while(work.children.length>1)body.append(work.firstElementChild);
@@ -401,6 +420,7 @@ function renderCommands(){
    }
    decorate(work);
   }
+  workshopCue(work,true);
   if(!area.hidden){
     $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
        '<div><b>Pick a tower</b><p>Swipe for more. Tap a card to see what it does.</p></div>'}
@@ -442,7 +462,7 @@ function renderWatch() {
   quickUpdate(game,sel);
   if(focus&&document.activeElement===document.body){
     const direct=matchingControl($('commands'),focus);
-    (direct?.offsetHeight?direct:focus.do==='forecast'?$('hud').querySelector('.hudForecast:not([hidden])'):null)?.focus({preventScroll:true})
+    workshopFocus(direct?.offsetHeight?direct:focus.do==='forecast'?$('hud').querySelector('.hudForecast:not([hidden])'):null)
   }
   board.draw(0);
   if(!tray.keelWarned&&s.mode==='sail'&&!sheet.open&&prefs.autoNext&&prefs.autoDelay===0&&!keelOffered(game)&&keelOffered(game,s.wave+1)){
@@ -965,7 +985,7 @@ function handle(key,data) {
       if(!writeWatch())break;
       renderWatch();
       const work=$('towerWorkshop'),next=work.querySelector('[data-do="upgrade"]:enabled')||work.querySelector('[data-do="cancel"]');
-      next?.focus({preventScroll:true});
+      workshopFocus(next);
       announce(titleOf(tower)+' upgraded to rank '+rank(tower)+(game.side?.sandbox?'.':'. '+s.money+' shells left.'));
       break
     }
@@ -1206,7 +1226,7 @@ function resize() {
   cancelAnimationFrame(redraw);
   redraw=requestAnimationFrame(()=>{
     if(screen==='chart')plot($('chartSurface'),$('seaChart'),book,selected);
-    if(screen==='battle'&&game) {stageScenery($('stage'),game.level);board.resize();layoutBanner();picker?.layout()}
+    if(screen==='battle'&&game) {stageScenery($('stage'),game.level);board.resize();layoutBanner();picker?.layout();workshopCue($('towerWorkshop'))}
   });
 }
 const observer=new ResizeObserver(resize);

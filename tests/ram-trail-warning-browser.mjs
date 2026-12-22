@@ -10,6 +10,7 @@ import {gear} from '../docs/catalog.js';
 import {levels} from '../docs/levels.js';
 import {launch,options,watchPage} from './ui.mjs';
 import {hit,paintedPads} from './controls.mjs';
+import {revealWorkshop,workshopGlyphs} from './workshop-native.mjs';
 import {currentCheckpoint,openWatch} from './scenario.mjs';
 import {releaseOf,assertWorker} from './release-origin.mjs';
 
@@ -37,6 +38,7 @@ const reel=async(t,angle)=>{
 };
 async function visible(t,what,attr=''){
  const b=t.button(what,attr);await b.waitFor();
+ if(await revealWorkshop(b))await workshopGlyphs(b);
  assert(await b.evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=43.8&&r.height>=43.8&&
   r.x>=-.6&&r.y>=-.6&&r.right<=innerWidth+.6&&r.bottom<=innerHeight+.6&&
   e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),`${t.label}: ${what}${attr} must remain exposed`);
@@ -95,26 +97,28 @@ async function one(size,spec){
     for(const [j,name] of gear.ram.branches.entries()){
      const b=await visible(t,'upgrade','[data-id="'+j+'"]');
      assert(await b.isEnabled());assert((await b.innerText()).includes(name));assert((await b.innerText()).includes(String(gear.ram.price[1])));
-     // Both prices and full visible text fit simultaneously at the actual
-     // default scroll position while the dry warning is still displayed.
+     // Verify each complete card and price after real user scroll, without
+     // moving or rewriting the stored fixed angle or Bell/board footprint.
      assert(await b.evaluate(e=>{
       const bounds=e.getBoundingClientRect(),r=document.createRange();r.selectNodeContents(e);
       return [...r.getClientRects()].filter(q=>q.width>1&&q.height>1).every(q=>q.left>=bounds.left-1&&q.right<=bounds.right+1&&q.top>=bounds.top-1&&q.bottom<=bounds.bottom+1)
      }),`${t.label}: clipped text for ${name}`);
+     await t.p.screenshot({path:join(out,label+'-dry-branch-'+j+'.png')});
     }
     await t.p.screenshot({path:join(out,label+'-dry-both-branches.png')});
-    await t.act('point');assert.deepEqual(await t.state(id,'classic',false,3),s,'reopening a fixed dial writes nothing');
+    await visible(t,'point');await t.act('point');assert.deepEqual(await t.state(id,'classic',false,3),s,'reopening a fixed dial writes nothing');
     await t.act('aimDone');assert.deepEqual(await t.state(id,'classic',false,3),s);
-    const branch=size.width===320?0:1;await t.act('upgrade','[data-id="'+branch+'"]');
+    const branch=size.width===320?0:1,key='[data-id="'+branch+'"]';
+    await visible(t,'upgrade',key);await t.act('upgrade',key);
     const after=await t.state(id,'classic',false,3);
     assert.equal(after.towers[i].grade,2+branch);assert.equal(after.money,paid-gear.ram.price[1]);
     assert.equal(after.runId,s.runId);assert.equal(after.towers[i].azimuth,s.towers[i].azimuth);
     continue
    }
    await t.p.screenshot({path:join(out,label+'-'+angle+'-placed.png')});
-   await t.act('point');
+   await visible(t,'point');await t.act('point');
   }
-  await t.act('trackRam');assert.match(await t.p.locator('[data-target-value]').textContent(),/Auto.*Intercept/);
+  await visible(t,'trackRam');await t.act('trackRam');assert.match(await t.p.locator('[data-target-value]').textContent(),/Auto.*Intercept/);
   assert.doesNotMatch(await t.p.locator('#targetNote').innerText(),/quiet|No trail/);
   t.noErrors();proof.push({viewport:size,map:spec.map,site:spec.site,wave:spec.wave,angles:spec.angles});
  }catch(e){if(t)await t.screenshot('ram-trail-failure',true);throw e}
