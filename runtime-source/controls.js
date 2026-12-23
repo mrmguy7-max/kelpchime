@@ -23,10 +23,16 @@ function routeDistances(level,i) {
  })
 }
 function outletStatus(g,i,t) {
- const groups=keelOutlets(g,i,t).map(p=>p.lanes.map(letter).join('+'));
- return groups.length
-  ?{count:groups.length+' outlet'+(groups.length>1?'s':''),gates:groups.join(' / ')}
-  :{count:'No active outlet',gates:''}
+ const paths=keelOutlets(g,i,t),groups=paths.map(p=>p.lanes.map(letter).join('+'));
+ return {paths,count:groups.length?groups.length+' outlet'+(groups.length>1?'s':''):'No active outlet',gates:groups.join(' / ')}
+}
+function keelNote(g,paths){
+ const open=g.wave.lanes,quiet=g.level.routes.flatMap((_,i)=>open.includes(i)?[]:[letter(i)]);
+ const unserved=open.filter(i=>!paths.some(p=>p.lanes.includes(i))).map(letter);
+ const names=a=>a.join('+');
+ return (paths.length?'Arrows show the crest moving toward the Bell.':'No reachable channel this wave.')+
+  (unserved.length&&paths.length?' Not covered: '+names(unserved)+'.':'')+
+  (quiet.length?' Not scheduled: '+names(quiet)+'.':'')
 }
 export function placementNotice(g,{i,t,type,aim,legal}) {
  if(!legal)return '';
@@ -120,8 +126,8 @@ export function summary(t,g,i,note=false){
  let hit=({buoy:'Relay',chorus:'Echo',urchin:a.spots+' traps',well:a.power+'/100',kiln:'Pressure',loom:a.power+' cut',shoal:a.visits+' visits'})[t.type]||a.power+extra;
  if(t.type==='keel'){
   if(note)return a.power+' damage · '+a.cap+' per crest';
-  const paths=keelOutlets(g,i,t),d=keelDelay(g,t)/HZ,detail=paths.map((q,j)=>(j+1)+' · Gate '+q.lanes.map(letter).join('+')).join(' / ');
-  return `<span class="stats keelStats" id="keelCoverage">${i==null?'One at a time':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small></span>`;
+  const {paths}=outletStatus(g,i,t),d=keelDelay(g,t)/HZ,detail=paths.map((q,j)=>(j+1)+' · Gate '+q.lanes.map(letter).join('+')).join(' / ');
+  return `<span class="stats keelStats" id="keelCoverage">${i==null?'One at a time':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small>${t.uid?'<small class="keelNote">'+keelNote(g,paths)+'</small>':''}</span>`;
  }
  let rest=t.type==='loom'?'':t.type==='urchin'?' · '+a.stock+' stock':' · '+period+'s';
  if(note)return hit+' · '+Math.round(reach(g.level,a))+' reach';
@@ -210,7 +216,8 @@ function placedTarget(g,t,i){
  }
  if(type==='keel'){
   const {count,gates}=outletStatus(g,i,t);
-  return '<div class="targeting targetRead keelDuty"><small>Automatic channels</small><span><b data-target-value>'+count+'</b>'+(gates?' · Gates '+gates:'')+'</span></div>'
+  return '<div class="targeting targetRead keelDuty"><small>Automatic · '+(g.s.mode==='sail'?'locked this wave':'updates each wave')+'</small>'+
+    '<span><b data-target-value>'+count+'</b>'+(gates?' · Gates '+gates:'')+'</span></div>'
  }
  if(type==='kelp'||type==='kiln'){
   const note=placementNotice(g,{i,t,type,legal:true});

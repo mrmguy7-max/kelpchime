@@ -144,9 +144,11 @@ export function lateEffect(ctx,e,level,motion,contrast){
   oval(x,y,a,a,null,'#322440',3.1);oval(x,y,a,a,null,light,1.6)
  }else if(e.kind==='crest'){
   at(x,y,1,()=>{
-    const d='M-5 -3Q-1 -1 4 0M-4 -1Q0 1 3 2';
-    line(d,dark,2.45);line(d,light,1.25);
-    if(motion)oval(4+2*u,.8,1.12,.78,ice)
+    // The housing powers an outlet, but doesn't launch a projectile.
+    // A symmetric charge glint leaves travel direction to the live crest.
+    const r=2+2*u;
+    oval(0,0,r,r*.78,null,dark,2.4);oval(0,0,r,r*.78,null,light,1.2);
+    oval(0,0,1.35,1.35,light)
   })
  }else{
   const r=7+4*u;
