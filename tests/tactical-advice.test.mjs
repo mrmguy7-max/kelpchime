@@ -7,7 +7,7 @@ import {gear,beasts} from '../docs/catalog.js';
 import {forecastView,guideView} from '../docs/panels.js';
 import {waveForecast,hud} from '../docs/controls.js';
 const modes=['classic','surge','tempest'];
-const session=(id,mode='classic',free=false,localRoster=false)=>new Game(id,undefined,mode,{revision:normalScore(mode),free,seed:7,localRoster});
+const session=(id,mode='classic',free=false,localRoster=false,pressureV1=undefined)=>new Game(id,undefined,mode,{revision:normalScore(mode),free,seed:7,localRoster,pressureV1});
 const visible=html=>html.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
 const tactics=html=>[
  ...html.matchAll(/<article class="entry">([\s\S]*?)<\/article>/g),
@@ -20,13 +20,13 @@ const cards=html=>[...html.matchAll(/<article class="entry">[\s\S]*?<h3>([^<]*)<
 const originalKeys=['b','f','s','c','r','o','unmooredB'];
 const availableTypes=g=>new Set(g.open);
 const adviceByName=Object.fromEntries(Object.entries(beasts).map(([k,b])=>[b.name,k]));
-function audit(localRoster){
+function audit(localRoster,pressureV1){
  let counted=0,removed=0,retained=0;const perTier={};
  for(const mode of modes){
   perTier[mode]=0;
   for(const l of levels){
    if(l.fixture)continue;
-   const game=session(l.id,mode,false,localRoster);
+   const game=session(l.id,mode,false,localRoster,pressureV1);
    for(const [wave,w] of game.level.waves.entries()){
     game.s.wave=wave;
     const before=JSON.stringify(game.s),available=availableTypes(game);
@@ -54,7 +54,8 @@ function audit(localRoster){
 }
 test('ranked and local-roster forecasts both name only tools actually available over 2,232 waves',()=>{
  const reviewedLocal=audit(true),ranked=audit(false);
- assert.equal(reviewedLocal.removed,840,'retain the original restricted-roster negative-control coverage');
+ assert.equal(audit(true,false).removed,840,'retain the original restricted-roster negative-control coverage');
+ assert.equal(reviewedLocal.removed,843,'three new late Pearlback forecasts need the same safe local-roster advice');
  assert(ranked.removed<reviewedLocal.removed&&ranked.retained>reviewedLocal.retained);
  console.log('ranked and reviewed local advice',JSON.stringify({ranked,reviewedLocal}))
 });

@@ -1,6 +1,7 @@
 import {levelFor,levels} from './levels.js';
 import {hasLayout} from './map-layout.js';
 import {scoreAllowed} from './scores.js';
+import {pressurePilot} from './coast-scores.js';
 import {bossTick,bossMotion,bossResolve,validBossState} from './bosses.js';
 import {at} from './routes.js';
 import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove,priorityOf} from './tactics.js';
@@ -64,9 +65,9 @@ function changeCourse(game,level){
 }
 
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false,loomAtlas=null}={}) {
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false,loomAtlas=null,pressureV1=pressurePilot(id,difficulty,revision,free)}={}) {
     if(!safeKey(difficulties,difficulty))throw new RangeError('Unknown difficulty');
-    this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster);
+    this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster,pressureV1);
     if(!this.level)throw new RangeError('Unknown course');
     this.loomExperiment=loomAtlas;
     this.rules=difficulties[difficulty];
@@ -77,6 +78,7 @@ export class Game {
       towers:this.level.pads.map(()=>null), enemies:[], checkpoint:null, rewound:false, bounty:0, receipt:null
     };
     if(revision>1)this.s.scoreRevision=revision;
+    if(pressureV1&&pressurePilot(id,difficulty,revision,free))this.s.pressureV1=1;
     if(this.level.reefTrial)this.s.reefCourse=1;
     if(this.level.fixture)this.s.fixture=this.level.fixture;
     if(this.level.layout)this.s.layout=this.level.layout;
@@ -326,12 +328,12 @@ export class Game {
     if(!s||!validInt(s.id,0,levels.length-1)||!['plan','sail','lost','won'].includes(s.mode))return null;
     if(!safeKey(difficulties,s.difficulty)||expected!==s.difficulty||typeof s.free!=='boolean'||!validInt(s.seed,0,4294967295))return null;
     const revision=s.scoreRevision??1;
-    if(!scoreAllowed(expected,revision))return null;
+    if(!scoreAllowed(expected,revision)||s.pressureV1!==undefined&&(s.pressureV1!==1||!pressurePilot(s.id,expected,revision,s.free)))return null;
     // A missing geometry marker is the original complete geometry, even for
     // the expanded score. Do not reinterpret saved swimmers or tower IDs.
     const layout=hasLayout(s.id)?s.layout??null:levels[s.id].layout;
     let game;
-    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout,loomAtlas})}catch{return null}
+    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout,loomAtlas,pressureV1:s.pressureV1===1})}catch{return null}
     const current=game.level;
     const retired=revision===1&&current.retiredRoutes&&s.layout===undefined;
     if(!retired&&s.layout!==current.layout)return null;

@@ -120,6 +120,19 @@ export const shoreSurface=Object.fromEntries(Object.entries(programme).map(([k,c
  
  [classic,surge,tempest].forEach((rows,tier)=>alternateRows(id,tier,rows));
  if([3,7].includes(id)){surge[surgeEnd]=boss(id,false);tempest[tempestEnd]=boss(id,true)}
+ // Opening Shore Tempest keeps the tutorial waves and later, already demanding
+ // routes unchanged. Paid playtests showed overbuilt early defenses flatten
+ // these three non-boss finales; only Kitewater needs a late health ramp.
+ if([0,1,18].includes(id)){
+   if(id===0)for(let i=12;i<tempest.length;i++){
+     const row=typeof tempest[i]==='string'?{notation:tempest[i]}:tempest[i];
+     tempest[i]={...row,pressure:1+.12*(i-11)/(tempest.length-12)};
+   }
+   if(id===0)tempest[29]={...tempest[29],pressureName:'A second screen',pressureCue:'A second formation follows the first; keep a reserve line.',echoTicks:145};
+   const escorts=id===0?3:2;
+   tempest[tempestEnd]={...tempest[tempestEnd],pressureName:'Pearled vanguard',pressureCue:'Hold a second coverage window for escorted Pearlbacks and Menders.',
+      reinforcements:[['o',0,escorts,95,95],['m',0,id===0?2:1,120,115]]};
+ }
  return [id,[{campaign:classic,free:phase(id,bump,6,1,classic.length)},{campaign:surge,free:phase(id,b,6,2,surge.length)},{campaign:tempest,free:phase(id,c,6,3,tempest.length)}]]
 }));
 

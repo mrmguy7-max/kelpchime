@@ -5,6 +5,7 @@ import {shoreSurface} from './score3-shore-surface.js';
 import {reefAbyss} from './score3-reef-abyss.js';
 
 export const COAST_SCORE=3;
+export const pressurePilot=(id,mode,revision,free)=>revision===COAST_SCORE&&mode==="tempest"&&!free&&[0,1,18].includes(id);
 export const coastLength=(chapter,mode)=>12+6*chapter+10*['classic','surge','tempest'].indexOf(mode);
 const data={...shoreSurface,...reefAbyss};
 const encoreNames=['First echo','Crossing tide','Wide wake','Shifting current','Close company','Far horizon'];
@@ -15,7 +16,7 @@ const shuffleDelay=(seed,id,i,lane)=>((Math.imul(seed^Math.imul(id+1,1664525)^(i
 
 // Scheduling and pay are the only new inputs. The callers supply the exact
 // registered board, and the prior stock score supplies the old health curve.
-export function coastWaves(l,stock,mode,free,seed,movement){
+export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
  const tier=['classic','surge','tempest'].indexOf(mode),spec=data[l.id]?.[tier];
  if(!spec)return null;
  const count=coastLength(l.chapter,mode),old=stock.waves.length,source=free?spec.free:spec.campaign;
@@ -25,10 +26,11 @@ export function coastWaves(l,stock,mode,free,seed,movement){
  const ramp=i=>i<old?stock.waves[i].scale:previous*(1+.11*(i+1-old)/Math.max(1,count-old));
  const end=spec.campaign.at(-1).scale??ramp(count-1);
  return source.map((value,i)=>{
-  const row=typeof value==='string'?{notation:value}:value;
+  let row=typeof value==='string'?{notation:value}:value;
+  if(!pressureV1&&row){const {pressure,echoTicks,reinforcements,pressureName,pressureCue,...legacy}=row;row=legacy}
   if(!row||!!row.notation===!!row.voices)fail(i,'expected exactly one notation or voice list');
-  const {notation,voices,pace=1,pay,name,cue}=row;
-  const scale=round(row.scale??(free?end*(.95+.036*i):ramp(i)));
+  const {notation,voices,pace=1,pay,name,cue,pressure=1,echoTicks=0,reinforcements=[],pressureName,pressureCue}=row;
+  const scale=round(round(row.scale??(free?end*(.95+.036*i):ramp(i)))*pressure);
   if(!finite(scale,.45,previous*1.5)||!finite(pace,.8,1.2)||name!==undefined&&!text(name)||cue!==undefined&&!text(cue))fail(i,'invalid scale, timing or copy');
   if(pay!==undefined&&(!Number.isInteger(pay)||!finite(pay,0,145)||l.contract&&pay!==l.stipend))fail(i,'invalid clear pay');
   let w,queue;
@@ -44,6 +46,13 @@ export function coastWaves(l,stock,mode,free,seed,movement){
     for(let j=0;j<n;j++)queue.push({kind,lane,tick:Math.round((at+j*gap)*HZ*pace)});
    }
   }
+  if(!finite(pressure,1,1.12)||!Number.isInteger(echoTicks)||!finite(echoTicks,0,300)||!Array.isArray(reinforcements)||reinforcements.length>4||
+    (free||tier!==2)&&(pressure!==1||echoTicks||reinforcements.length))fail(i,'invalid late pressure');
+  if(echoTicks)queue.push(...queue.map(q=>({...q,tick:q.tick+echoTicks})));
+  for(const [kind,lane,n,at,gap] of reinforcements){
+    if(!Object.hasOwn(beasts,kind)||beasts[kind].boss||!l.routes[lane]||!Number.isInteger(n)||!finite(n,1,8)||!Number.isInteger(at)||!finite(at,0,1800)||!Number.isInteger(gap)||!finite(gap,0,300))fail(i,'invalid escorted reinforcement');
+    for(let j=0;j<n;j++)queue.push({kind,lane,tick:at+j*gap});
+  }
   if(queue.length<3||queue.length>128||queue.some(q=>q.tick>3600||q.tick<0))fail(i,'wave exceeds playable bounds');
   for(const q of queue)q.tick+=(l.entryDelay?.[q.lane]||0)+(free?shuffleDelay(seed,l.id,i,q.lane):0);
   queue.sort((a,b)=>a.tick-b.tick);
@@ -51,8 +60,8 @@ export function coastWaves(l,stock,mode,free,seed,movement){
   const expected=!free&&tier>0&&i===count-1&&l.id===chapters[l.chapter].ids.at(-1)?finalBoss[l.chapter]:null;
   if(expected?boss.length!==1||boss[0].kind!==expected:boss.length>0)fail(i,'boss outside its higher-tier region finale');
   if(expected==='skiffB'&&(lanes.length!==2||boss[0].lane!==0))fail(i,'Skiff requires both physical gates and starts at Gate A');
-  return {name:expected?newBosses[expected].name:name??(free?encoreNames[i]:w?.name??'Changing currents'),
-   cue:cue??(expected?newBosses[expected].info:w?.cue??l.tip),queue,lanes,scale,
+  return {name:expected?newBosses[expected].name:pressureName??name??(free?encoreNames[i]:w?.name??'Changing currents'),
+   cue:pressureCue??cue??(expected?newBosses[expected].info:w?.cue??l.tip),queue,lanes,scale,
    ...(expected?{alert:newBosses[expected].name+' · Boss'}:{}),...(pay===undefined?{}:{pay})};
  });
 }
