@@ -10,7 +10,7 @@ import {fits,accessibility} from './controls.mjs';
 import {levelFor,levels} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
 import {currentRecipe} from './scenario.mjs';
-import {effectiveLoomWatch,effectiveLoomSlot,finishLoomQuote} from './loom-shared-qualification.mjs';
+import {effectiveLoomWatch,effectiveLoomSlot,finishLoomQuote,ordinaryWatch} from './loom-shared-qualification.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {runKey} from '../docs/storage.js';
@@ -134,7 +134,9 @@ async function shortcutSemantics(t,id,fire){
 }
 async function familyWalk(t,name){
  if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
- const id=17,l=levelFor(id,'classic',normalScore('classic')),p=t.p,keyboard=name==='desktop';
+ const id=17,revision=normalScore('classic'),l=levelFor(id,'classic',revision),p=t.p,keyboard=name==='desktop';
+ const keyOf=runKey(id,'classic',false,revision,l.layout),current=()=>effectiveLoomWatch(t,keyOf);
+ let frozenOrdinary=null;
  assert.equal(l.open.length,15);assert.equal(hotkeys,keys+'Y');
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);
  await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
@@ -179,8 +181,7 @@ async function familyWalk(t,name){
    await fire('build');await site();
    let spent=info.cost;
    assert.equal(await t.money(),432-spent);
-   const keyOf=runKey(id,'classic',false,normalScore('classic'),l.layout);
-   const tower=async()=> (await effectiveLoomWatch(t,keyOf)).towers[0];
+   const tower=async()=> (await current()).towers[0];
    assert.equal((await tower()).type,key);
    if(key==='ram'&&branch===1)assert.equal((await tower()).azimuth,0);
    await check(t,tag+' I');
@@ -228,7 +229,14 @@ async function familyWalk(t,name){
     if(j===2)assert.ok((await button.innerText()).includes(info.crowns[branch]));
     await fire('upgrade','[data-id="'+pick+'"]');spent+=info.price[j];
     const wide=key==='loom'&&branch===1&&j>0;
-    if(wide)await finishLoomQuote(t,fire,keyOf,branch,j===2);
+    if(wide){
+     if(j===1){
+      frozenOrdinary=await ordinaryWatch(t,keyOf);
+      const old=JSON.parse(frozenOrdinary)?.state?.towers[0];
+      assert.equal(old?.type,'loom');assert.equal(old?.grade,1);assert(Number.isInteger(old.link));
+     }
+     await finishLoomQuote(t,fire,keyOf,branch,j===2);
+    }
     assert.equal(await t.money(),432-spent);
     assert.equal((await tower()).grade,j===0?1:j===1?2+branch:4+branch);
     assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),'0');
@@ -243,14 +251,22 @@ async function familyWalk(t,name){
    if((key==='urchin'||key==='ram'||key==='lens'||key==='well')&&inspect)await t.screenshot(key+'-'+branch,true);
    await fire('sell');assert.equal(await tower(),null);assert.equal(await t.money(),432)
  }
- assert.equal(labels.size,30);assert.equal((await t.state(id)).mode,'plan');
+ assert.equal(labels.size,30);assert.equal((await current()).mode,'plan');
+ assert(frozenOrdinary,'real ranked custom upgrade preserved an actual integer-post watch');
+ assert.equal(await ordinaryWatch(t,keyOf),frozenOrdinary,'custom tower sale must preserve the old integer-post bytes');
  // Two nearby attackers and both kinds of support. Cycle every link.
  await t.issue(['build',0,'dart']);await t.issue(['build',2,'bomb']);
  for(const k of ['buoy','chorus']){
    await t.issue(['build',1,k]);await t.site(2);
-   const selected=async()=> (await t.state(id)).towers[1].link;
-   const first=await selected();await fire('turn');assert.notEqual(await selected(),first);
-   await fire('turn');assert.equal(await selected(),first);await fire('sell')
+   const selected=async()=>{
+    const row=(await current()).towers[1];assert.equal(row?.type,k,'paid support belongs to the current watch');
+    return row.link
+   };
+   const target=p.locator('#towerWorkshop .targeting [data-target-value]');
+   const first=await selected(),firstLabel=await target.innerText();
+   await fire('turn');assert.notEqual(await selected(),first);assert.notEqual(await target.innerText(),firstLabel);
+   await fire('turn');assert.equal(await selected(),first);assert.equal(await target.innerText(),firstLabel);
+   await fire('sell')
  }
  await t.issue(['sell',0]);await t.issue(['sell',2]);
  await t.issue(['build',0,'lens']);await t.issue(['upgrade',0,0]);
@@ -258,8 +274,17 @@ async function familyWalk(t,name){
  assert.equal(await t.money(),17);
  await t.site(2);const low=t.button('build');assert.ok(await low.isDisabled());assert.match(await low.innerText(),/Need/);
  await t.act('cancel');await t.act('pause');await t.act('home');
+ const fresh=(await current()).towers[0];assert.equal(fresh?.type,'lens');assert.equal(fresh?.grade,5);
+ assert.equal(await ordinaryWatch(t,keyOf),frozenOrdinary,'refits do not rewrite the preserved old watch');
+ assert.equal(await p.evaluate(()=>navigator.onLine),false,'reopen must be cold offline');
  await p.reload();await t.ready();await t.offlineReady();await t.act('go');
- assert.equal((await t.state(id)).towers[0].grade,5);
+ await p.locator('#seabed').waitFor({state:'hidden'});await t.site(1);
+ const identity=p.locator('#towerWorkshop .towerName');
+ assert.equal(await identity.locator('b').innerText(),gear.lens.crowns[1],'real reopened UI shows the new Prism mastery, not the old Loom');
+ assert.equal(await identity.locator('small').innerText(),'Rank IV');
+ const replay=(await current()).towers[0];
+ assert.equal(replay?.uid,fresh.uid);assert.equal(replay?.type,'lens');assert.equal(replay?.grade,5);
+ assert.equal(await ordinaryWatch(t,keyOf),frozenOrdinary,'offline reopen retains exact old bytes');
  assert.equal(await t.money(),17);t.noErrors()
 }
 // Preserve the checkout's existing CI entry points across the four-sea expansion.

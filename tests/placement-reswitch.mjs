@@ -9,14 +9,24 @@ try{
    const label='switch-'+engine+'-'+width,context=await contextFor(browser,{width,height},touch);
    try{
     const t=await watchPage(context,server.url,label);
-    await t.unlock(3);
-    await t.p.evaluate(async()=>{
-      const {Board}=await import('./board.js'),bind=Board.prototype.bind;
-      Board.prototype.bind=function(...args){globalThis.placementBoard=this;return bind.apply(this,args)}
-    });
-    await t.act('go');await t.p.waitForFunction(()=>globalThis.placementBoard?.bg&&document.querySelector('#seabed').hidden);
+    // unlock reloads the page: install this observer in each new realm, before Go binds its Board.
+    const openIsland=async(id)=>{
+      await t.unlock(id);
+      await t.p.evaluate(async()=>{
+        const {Board}=await import('./board.js'),bind=Board.prototype.bind;
+        Board.prototype.bind=function(...args){globalThis.placementBoard=this;return bind.apply(this,args)}
+      });
+      await t.act('go');
+      await t.p.waitForFunction(expected=>{
+        const b=globalThis.placementBoard;
+        return !!b?.bg&&b.game?.level.id===expected&&document.querySelector('#seabed').hidden
+      },id);
+    };
+    await openIsland(3);
     const frame=()=>t.p.evaluate(()=>{
-      const b=globalThis.placementBoard,g=b.game;
+      const b=globalThis.placementBoard;
+      if(!b?.game||!b.bg)throw Error('Placement frame needs its initialized Board in this page realm');
+      const g=b.game;
       return {map:[b.w,b.h,b.dx,b.dy,b.zoom],tick:g.s.tick,money:g.s.money,count:g.s.towers.filter(Boolean).length,
         at:b.selection.index,type:b.selection.type,view:document.querySelector('#commands').dataset.view,
         focus:document.activeElement?.dataset.do,phase:g.s.mode};
@@ -77,9 +87,9 @@ try{
     await t.screenshot('kept-pad');t.noErrors();
     // Glass Bell, Site 6 has no fixed post. A crossing can be bought only
     // after a real independently validated custom anchor and explicit Apply.
-    await t.unlock(13);await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
+    await openIsland(13);
     await t.site(6);await change();await which('loom');
-    const kept=await frame();assert.equal(kept.at,5);assert.equal(kept.type,'loom');
+    const kept=await frame();assert.equal(kept.at,5);assert.equal(kept.type,'loom');assert.equal(kept.phase,'plan');
     assert.equal(await t.button('build').count(),0,'no direct purchase without a fixed post');
     assert.match(await t.p.locator('#towerTray').innerText(),/No fixed post here/);
     const steady=({at,type,money,count,phase,map,tick})=>({at,type,money,count,phase,map,tick});
