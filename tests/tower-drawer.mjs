@@ -39,6 +39,7 @@ async function geometry(p){
   };
   const interactive=[...document.querySelectorAll('#commands button,#commands select')].filter(e=>e.getClientRects().length&&!e.closest('.towerStrip'));
   return {board:bounds(document.getElementById('board')),pads:pads.map(bounds),hits:pads.every(under),
+   overlaySafe:pads.every(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e.contains(hit)||!!hit?.closest('#towerTray:not([hidden])')}) ,
    controls:interactive.every(e=>{const [x,y,w,h]=bounds(e);return x>=-.51&&y>=-.51&&x+w<=innerWidth+.51&&y+h<=innerHeight+.51&&h>=43.9})}
  })
 }
@@ -77,14 +78,14 @@ async function testView(name,[width,height]){
   assert(a.controls&&a.hits,'collapsed controls and world touch targets');
   await trayOpen(t);await delay(p);
   const b=await geometry(p);
-  assert(b.controls&&b.hits,'expanded controls and world touch targets');
+  assert(b.controls&&b.overlaySafe,'expanded controls and only deliberate ordinary roster overlay');await trayClose(t);await delay(p);assert((await geometry(p)).hits);await trayOpen(t);
   assert.deepEqual([a.board,a.pads],[b.board,b.pads],'disclosure never shifts world rectangles');
   assert.equal(await raw(t),opening);
   await t.act('pick','[data-type="dart"]');
   assert.equal(await t.button('build').count(),0);
   assert.equal(await p.locator('#posts [data-preview="legal"]').count(),initial.towers.length);
   assert.deepEqual(await current(t),initial);
-  if(t.touch)await naturalSwipe(t);
+  if(t.touch){if(await t.button('changeTower').count())await t.act('changeTower');await naturalSwipe(t);}
   else{
     await t.button('pick','[data-type="dart"]').focus();
     await p.keyboard.press('End');await delay(p);
@@ -100,7 +101,7 @@ async function testView(name,[width,height]){
   if(['compact','landscape'].includes(name))await accessibility(t,'floating tower drawer');
   await hit(t,island,8);await t.button('build').waitFor();
   assert.equal(await raw(t),opening,'even an empty pad is only a placement preview');
-  const buying=await geometry(p);assert(buying.controls&&buying.hits,'edge placement controls fully fit');
+  const buying=await geometry(p);assert(buying.controls&&buying.overlaySafe,'edge placement controls fully fit');
   await t.act('build');assert.equal((await current(t)).cash,initial.cash-gear.dart.cost);
   assert.deepEqual((await current(t)).towers.at(-1),['dart',0]);assert.equal((await current(t)).mode,'plan');
   await t.act('start');await p.waitForFunction(()=>window.trayProbe.game.s.tick>=8);
@@ -124,7 +125,7 @@ async function testView(name,[width,height]){
   await t.act('go');await t.panel('pause').waitFor();
   assert.equal(await raw(t),paused);
   await t.act('resume');await trayOpen(t);
-  await p.locator('.pick[data-type=bomb][aria-pressed=true]').waitFor();
+  assert.equal(await p.locator('.pick[aria-pressed=true]').count(),0,'no stale pending tower restored after offline reload');
   t.noErrors();console.log(name,'real controls, scrolling, stable pads, legal preview, buy/upgrade guard, continuous sailing, and exact offline pause passed');
  }catch(e){await t?.screenshot('failed-tray',true);throw e}
  finally{await ctx.close()}
@@ -153,7 +154,7 @@ async function unclipped(label,type){
  const painted=await label.evaluate(e=>{
   const range=document.createRange();range.selectNodeContents(e);
   const lines=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
-  const host=(e.closest('.pick')??e.parentElement).getBoundingClientRect();
+  const host=(e.closest('.pick,.previewCopy')??e.parentElement).getBoundingClientRect();
   const viewport=e.closest('.towerStrip')?.getBoundingClientRect();
   return lines.length>0&&lines.every(r=>r.left>=Math.max(0,host.left,viewport?.left??0)-.5&&
    r.right<=Math.min(innerWidth,host.right,viewport?.right??innerWidth)+.5&&
@@ -184,8 +185,14 @@ async function fullNames(name){
   let paintedActions=0;
   for(const [key,n] of typeNames){
    const card=t.button('pick','[data-type="'+key+'"]');
+   if(!await card.count()){if(await t.button('changeTower').count())await t.act('changeTower');else await trayOpen(t)}
+   for(let i=0;i<16;i++){
+    const dir=await card.evaluate(e=>{const a=e.getBoundingClientRect(),r=e.closest('.towerStrip').getBoundingClientRect();return a.left<r.left-.51?-1:a.right>r.right+.51?1:0});
+    if(!dir)break;await t.act('browse','[data-id="'+dir+'"]')
+   }
+   const shown=t.button('pick','[data-type="'+key+'"]');
+   await unclipped(shown.locator('b'),name+' card '+n);
    await t.act('pick','[data-type="'+key+'"]');
-   await unclipped(card.locator('b'),name+' card '+n);
    if(placement){
     // With the short side dock, verify actual valid placement where possible.
     const actualSite=!active?site:await p.evaluate(async type=>{
@@ -200,7 +207,7 @@ async function fullNames(name){
    if(active){
     const build=t.button('build'),cancel=t.button('cancel'),exit=await cancel.boundingBox();
     assert(exit.width>=43.9&&exit.height>=43.9,name+' '+n+': Cancel remains touch-sized '+JSON.stringify(exit));
-    const g=await geometry(p);assert(g.controls&&g.hits,name+' active placement remains within the side dock');
+    const g=await geometry(p);assert(g.controls&&g.overlaySafe,name+' active placement remains within the side dock');
     if(await build.count()){
      const c=await build.boundingBox();assert(c.width>=44&&c.height>=44&&c.x>=exit.x+exit.width);
      await unclipped(build.locator('[data-build]'),name+' Build '+n);

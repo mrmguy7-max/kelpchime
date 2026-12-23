@@ -42,10 +42,9 @@ try{
       if(touch)await t.act('pick','[data-type="'+type+'"]');else{await card.focus();await t.p.keyboard.press('Enter')}
     };
     await t.site(2);
-    const drafted=await frame();assert.equal(drafted.at,1);
-    await change();
-    assert.equal((await frame()).at,1);
-    assert.equal((await frame()).focus,'pick');
+    const drafted=await frame();assert.equal(drafted.at,1);assert.equal(drafted.type,undefined);
+    assert.equal(await t.button('changeTower').count(),0,'empty site opens the roster directly');
+    assert.equal(await t.button('build').count(),0);assert(await t.button('pick').count()>0);
     await which('kelp');
     assert.equal((await frame()).type,'kelp');assert.equal((await frame()).at,1);
     assert.equal((await frame()).focus,'changeTower');
@@ -75,7 +74,7 @@ try{
       assert.match(await t.button('forecast').ariaSnapshot(),/In water/,'spoken wave context is retained');
       await t.screenshot('live-forecast');
     }
-    await t.site(8);await change();
+    await t.site(8);assert.equal((await frame()).type,undefined);
     const before=await frame();assert.equal(before.phase,'sail');assert.equal(before.at,7);
     assert.equal(await t.button('build').count(),0,'reselection must not quietly buy');
     await t.p.waitForFunction(tick=>globalThis.placementBoard.game.s.tick>=tick+5,before.tick);
@@ -88,7 +87,7 @@ try{
     // Glass Bell, Site 6 has no fixed post. A crossing can be bought only
     // after a real independently validated custom anchor and explicit Apply.
     await openIsland(13);
-    await t.site(6);await change();await which('loom');
+    await t.site(6);assert.equal((await frame()).type,undefined);await which('loom');
     const kept=await frame();assert.equal(kept.at,5);assert.equal(kept.type,'loom');assert.equal(kept.phase,'plan');
     assert.equal(await t.button('build').count(),0,'no direct purchase without a fixed post');
     assert.match(await t.p.locator('#towerTray').innerText(),/No fixed post here/);

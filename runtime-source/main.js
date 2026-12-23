@@ -11,7 +11,7 @@ import {plot} from './chart.js';
 import {chapters,stop,preceding,following,finaleId} from './navigation.js';
 import {poster,coda} from './poster.js';
 import {portrait} from './moorings.js';
-import {icon,number,ratingStars} from './icons.js';
+import {icon,number,ratingStars,sprite} from './icons.js';
 import {Sound} from './sound.js';
 import {KEY,openBook,progressResetKey,runKey} from './storage.js';
 import {practiceBook,exercise,practiceMenu,rescueBrief,sidePause,sideReport,sandboxPractice,clampSandbox,sandboxWaveChoices} from './practice.js';
@@ -391,24 +391,27 @@ function renderCommands(){
   const view=editing(sel)?controls(game,sel,prefs,nextWave.countdown):{},kit=$('towerKit'),area=$('towerTray');
   const work=$('towerWorkshop'),launch=$('towerLauncher'),peek=$('watchForecast'),bar=$('waveBar');
   const available=game.open,keel=available.includes('keel'),limit=keel?keelRestriction(game):'';
-  const newKeel=keel&&!game.side?.sandbox&&!tray.seen&&limit!=='cap',editor=!!view.panel,placement=sel.index!=null&&!editor&&!sel.reselect;
+  const newKeel=keel&&!game.side?.sandbox&&!tray.seen&&limit!=='cap',editor=!!view.panel,
+    placement=sel.index!=null&&!!sel.type&&!editor&&!sel.reselect,choosingPad=sel.index!=null&&!sel.type&&!editor;
   if(!picker||picker.count!==available.length){
     rememberTray();picker?.root.remove();
     picker=towerPicker(available,tray.anchor,!!game.side?.sandbox);kit.replaceChildren(picker.root);decorate(picker.root)
   }
-  const activeType=sel.type||(available.includes(tray.type)?tray.type:null),item=gear[activeType];
-  const showing=tray.show&&!editor,wasVisible=!kit.hidden&&!area.hidden;
+  const activeType=sel.type||(sel.index==null&&tray.pending&&available.includes(tray.type)?tray.type:null),item=sel.reselect||tray.browseOnly?null:gear[activeType];
+  const showing=tray.show&&!editor&&!placement,wasVisible=!kit.hidden&&!area.hidden;
   area.hidden=editor||!showing&&!placement;
-  area.dataset.open=String(showing);area.dataset.placing=String(placement);
-  area.querySelector('[data-do=trayClose]').setAttribute('aria-label',sel.reselect?'Back to site '+(sel.index+1):'Hide tower roster');
+  area.dataset.open=String(showing);area.dataset.placing=String(placement);area.dataset.selecting=String(choosingPad);area.dataset.previewing=String(!placement&&sel.index==null&&!!item);
+  const close=area.querySelector('[data-do=trayClose]');
+  close.setAttribute('aria-label',sel.reselect?'Back to site '+(sel.index+1):choosingPad?'Cancel tower placement':'Hide tower roster');
+  close.querySelector('.trayHideWord').textContent=sel.reselect?'Back':choosingPad?'Cancel':'Hide';
   $('commands').dataset.view=editor?'editor':placement?'placing':showing?'open':'closed';
-  kit.hidden=!showing;work.hidden=!editor;launch.hidden=editor||showing;
+  kit.hidden=!showing;work.hidden=!editor;launch.hidden=editor||showing||placement;
   launch.setAttribute('aria-expanded',String(showing));
   launch.innerHTML=icon('book')+'<span><b>Towers</b><small>'+ (activeType&&!placement?gear[activeType].name+' selected':'Open the tower roster')+'</small></span>'+
     (newKeel?'<i class="newTower">New<span class="sr"> tower: Leviathan Keel</span></i>':'')+icon('chevron','trayChevron');
   peek.classList.toggle('trayPeek',showing||editor||placement);
   peek.innerHTML=waveForecast(game);decorate(peek);
-  bar.hidden=editor||placement;
+  bar.hidden=editor||placement||choosingPad;
   bar.innerHTML=waveActions(game,prefs,nextWave.countdown);
   const site=String(sel.index),loom=String(draft);
   const prev=work.dataset.site===site&&work.dataset.loom===loom?work.querySelector('.workshopBody')?.scrollTop||0:0;
@@ -429,8 +432,8 @@ function renderCommands(){
   }
   workshopCue(work,true);
   if(!area.hidden){
-    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
-       '<div><b>Pick a tower</b><p>Preview a tower.</p></div>'}
+    $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div class="previewCopy">${placement?`<div class="previewHeading">${sprite(activeType)}<b>${item.name}</b><button type="button" class="changeTower minor" data-do="changeTower" aria-label="Back to towers at site ${sel.index+1}">${icon('left')} Towers</button></div>`:`<div class="previewHeading shortPreviewHeading">${sprite(activeType)}<b>${item.name}</b><button type="button" class="changeTower minor" data-do="changeTower" aria-label="Back to towers">${icon('left')} Towers</button></div>`}<p class="towerDescription">${item.info}</p>${placement&&view.notice?`<p id="placeCoverage" class="coverageNotice">${view.notice}</p>`:''}${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
+       (choosingPad||sel.reselect)?`<div><b>Site ${sel.index+1}</b><p>Choose which tower to build.</p></div>`:'<div><b>Pick a tower</b><p>Preview a tower.</p></div>'}
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
     decorate($('buildCard'))
@@ -449,7 +452,7 @@ function renderWatch() {
   set('dockLinks',minor('guide','book','Guide')+soundControl(prefs)+control('settings','options','Settings'));
   for(let i=0;i<l.pads.length;i++) {
     const t=s.towers[i],post=$('posts').children[i];
-    const type=sel.type||(tray.show&&sel.index==null&&game.open.includes(tray.type)?tray.type:null);
+    const type=sel.type||(tray.pending&&sel.index==null&&game.open.includes(tray.type)?tray.type:null);
     const allowed=!t&&type?preview(game,{index:i,type})?.legal:null;
     if(allowed==null)delete post.dataset.preview;else post.dataset.preview=allowed?'legal':'blocked';
     const pace=game.reloadScale(i),label='Site '+(i+1)+(pace>1?', slow reload':pace<1?', fast reload':'')+(t?', '+titleOf(t)+', rank '+rank(t):
@@ -964,8 +967,8 @@ function handle(key,data) {
     case 'pause':pause();break;
     case 'stopAuto':if(nextWave.claim)stopNext();else renderWatch();break;
     case 'trayOpen':toggleTray(true);break;
-    case 'trayClose':if(sel.reselect)reselectTower(false);else toggleTray(false);break;
-    case 'changeTower':reselectTower(true);break;
+    case 'trayClose':if(sel.reselect)reselectTower(false);else if(sel.index!=null&&!sel.type){tray.show=false;choose();rememberTray();$('towerLauncher').focus({preventScroll:true})}else toggleTray(false);break;
+    case 'changeTower':if(i==null){tray.browseOnly=true;renderWatch();$('towerKit').querySelector('.pick[aria-pressed=true]')?.focus({preventScroll:true})}else reselectTower(true);break;
     case 'browse':picker.browse(id);rememberTray();break;
     case 'loomMove':case 'loomBuild':
       boardLabelForLoom=$('board').getAttribute('aria-label')||boardLabelForLoom;
@@ -990,12 +993,14 @@ function handle(key,data) {
     case 'launch':closePanels();start();break;
     case 'ring':if(game.ring()&&writeWatch()) {renderWatch();announce(s.bell?'Ring Bell has one charge left.':'Ring Bell is out of charges.')}break;
     case 'site':
-      if(i===id)choose();
-      else if(s.towers[id])choose({index:id});
+      if(i===id){tray.show=false;tray.pending=false;choose()}
+      else if(s.towers[id]){tray.pending=false;choose({index:id})}
       else {
         tray.show=true;
-        const type=sel.type||(game.open.includes(tray.type)?tray.type:game.open[0]);
-        choose({index:id,type});picker.reveal(type)
+        const type=tray.pending&&game.open.includes(tray.type)?tray.type:null;
+        tray.pending=false;tray.browseOnly=false;
+        choose(type?{index:id,type}:{index:id});
+        if(type)picker.reveal(type)
       }
       break;
     case 'pick':
@@ -1005,10 +1010,10 @@ function handle(key,data) {
         // A number/letter shortcut always selects its named tower; clicking
         // the selected card again still clears an unplaced choice.
         const restriction=data.type==='keel'&&keelRestriction(game);
-        const already=!restriction&&!data.shortcut&&tray.type===data.type&&i==null;
-        tray.type=already?null:data.type;
+        const already=!restriction&&!data.shortcut&&tray.pending&&tray.type===data.type&&i==null;
+        tray.type=already?null:data.type;tray.pending=i==null&&!already;tray.browseOnly=false;
         if(i!=null&&!s.towers[i]){
-          const returnFocus=!!sel.reselect;
+          const returnFocus=true;
           choose({index:i,type:data.type});
           if(returnFocus)$('towerTray').querySelector('[data-do=changeTower]')?.focus({preventScroll:true})
         }else if(i==null)renderWatch();
@@ -1016,9 +1021,10 @@ function handle(key,data) {
         if(restriction)announce(keelReason[restriction]);
       }
       break;
-    case 'cancel':choose();break;
+    case 'cancel':if(sel.index!=null&&!s.towers[sel.index]){tray.show=false;tray.pending=false;tray.type=null;rememberTray()}choose();break;
     case 'build':if(!sel.reselect&&game.build(i,sel.type,sel.link)) {
       if(sel.azimuth!=null){game.turn(i,{degrees:sel.azimuth});board.turn(i)}
+      tray.pending=false;tray.type=null;tray.show=false;rememberTray();
       changedTower(gear[sel.type].name+' built at site '+(i+1))
     }break;
     case 'keepPressure':keepPressure();break;
@@ -1171,7 +1177,9 @@ document.addEventListener('click',e=>{
     const data={...b.dataset,trusted:e.isTrusted};
     handle(data.do,data);
     if(!e.detail||data.do==='toggle')restoreFocus(data);
-  } else if(e.target===$('board')&&!sheet.open&&editing(sel))choose();
+  } else if(e.target===$('board')&&!sheet.open&&(editing(sel)||tray?.show||tray?.pending)){
+    if(tray){tray.show=false;tray.pending=false;tray.type=null;rememberTray()}choose()
+  }
   else if(e.target===sheet) {
     const b=sheet.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismiss();
@@ -1216,12 +1224,12 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Escape') {
     if(sel.pressure){e.preventDefault();keepPressure()}
     else if(sel.reselect){e.preventDefault();reselectTower(false)}
-    else if(sel.type||sel.index!=null)choose();
+    else if(sel.type||sel.index!=null){if(sel.index!=null&&!game.s.towers[sel.index]){tray.show=false;tray.pending=false;tray.type=null;rememberTray()}choose()}
     else if(tray?.show&&(tray.type||tray.engaged)){
       e.preventDefault();
       // Hide keeps a deliberate choice for later. Escape cancels a
       // pending unplaced choice first, then closes on a second press.
-      if(tray.type){tray.type=null;rememberTray();renderWatch()}
+      if(tray.pending){tray.pending=false;tray.type=null;rememberTray();renderWatch()}
       else toggleTray(false)
     }
     // The default Escape action would dismiss the new dialog immediately.

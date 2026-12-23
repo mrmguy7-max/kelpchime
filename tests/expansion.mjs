@@ -272,7 +272,7 @@ async function familyWalk(t,name){
  await t.issue(['build',0,'lens']);await t.issue(['upgrade',0,0]);
  await t.issue(['upgrade',0,1]);await t.issue(['upgrade',0,1]);
  assert.equal(await t.money(),17);
- await t.site(2);const low=t.button('build');assert.ok(await low.isDisabled());assert.match(await low.innerText(),/Need/);
+ await t.site(2);await t.act('pick','[data-type="dart"]');const low=t.button('build');assert.ok(await low.isDisabled());assert.match(await low.innerText(),/Need/);
  await t.act('cancel');await t.act('pause');await t.act('home');
  const fresh=(await current()).towers[0];assert.equal(fresh?.type,'lens');assert.equal(fresh?.grade,5);
  assert.equal(await ordinaryWatch(t,keyOf),frozenOrdinary,'refits do not rewrite the preserved old watch');

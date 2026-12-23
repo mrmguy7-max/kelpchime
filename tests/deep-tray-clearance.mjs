@@ -22,13 +22,13 @@ async function check(t,previous,expanded=false){
   const hits=sample.map(([x,y])=>{
    const [a,c]=q(x,y);
    return [Math.round(a*10)/10,Math.round(c*10)/10,
-     !!document.elementFromPoint(a,c)?.closest('#commands')];
+     !!document.elementFromPoint(a,c)?.closest('#commands'),!!document.elementFromPoint(a,c)?.closest('#towerTray:not([hidden])')];
   });
   return {id,stage,bounds:[r.left,r.top,r.right,r.bottom,b.zoom],hits,minTop};
  });
  if(previous)assert.deepEqual(s.bounds,previous.bounds,'disclosure moves the playable camera');
  if(!expanded)assert(s.hits.every(([,y,blocked])=>!blocked&&y<=s.minTop-3),t.label+' full painted sill not clear '+JSON.stringify(s));
- else assert(await t.p.locator('#towerWorkshop>.placedWorkshop').isVisible(),'only the ordinary open workshop may overlay objective water');
+ else assert(s.hits.every(([,y,blocked,roster])=>!blocked||roster)||await t.p.locator('#towerWorkshop>.placedWorkshop').isVisible(),'only an ordinary open roster/workshop may overlay objective water');
  t.noErrors();return s;
 }
 try{
@@ -46,28 +46,24 @@ try{
      });
      await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
      const base=await check(t);
-     await t.act('trayOpen');await check(t,base);
+     await t.act('trayOpen');await check(t,base,true);await t.act('trayClose');await check(t,base);await t.act('trayOpen');
      // Returning from compact list scroll keeps labels and 44px target.
      const first=await t.button('pick').first().getAttribute('data-type');
      await t.act('pick','[data-type="'+first+'"]');
-     await check(t,base);
+     await check(t,base,true);
      await t.p.screenshot({path:out+'/'+t.label+'-selected.png',animations:'disabled'});
-     await t.act('site','[data-id="0"]');await check(t,base);
+     await t.act('site','[data-id="0"]');await check(t,base,true);
      await t.act('build');
      await t.act('site','[data-id="0"]');await check(t,base,true);
-     await t.act('cancel');await check(t,base);await t.act('trayClose');
+     await t.act('cancel');if(await t.button('trayClose').count())await t.act('trayClose');await check(t,base);
      await t.act('start');
      await t.act('trayOpen');
      const detail=t.p.locator('#buildCard .trayDetail b');
      // The picker can preserve its last card. Avoid toggling it off.
      if(!await t.button('pick','[aria-pressed="true"]').count())await t.act('pick','[data-type="'+first+'"]');
-     if(viewport.width>320||viewport.height>680){
-      assert.notEqual(await detail.innerText(),'Pick a tower');
-     }else{
-      // 320's deliberate collapsed description still exposes selected card semantics.
-      assert(await t.button('pick','[aria-pressed="true"]').count());
-     }
-     const active=await check(t,base);
+     assert.notEqual(await detail.innerText(),'Pick a tower','full selected name now renders at every portrait size');
+     assert(await detail.isVisible());
+     const active=await check(t,base,true);
      await t.p.screenshot({path:out+'/'+t.label+'-live-selected.png',animations:'disabled'});
      console.log(t.label,JSON.stringify({closed:base,liveSelected:active}));
     }finally{await c.close()}

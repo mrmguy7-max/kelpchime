@@ -24,7 +24,7 @@ async function firstWatch(t){
   await t.offlineReady();
   await t.act('audio');await t.act('settings');await t.act('toggle','[data-key="reduced"]');
   await t.act('dismiss');await t.act('go');
-  await t.site(2);await t.act('build');await t.speed(2);await t.act('start');
+  await t.site(2);await t.act('pick','[data-type="dart"]');await t.act('build');await t.speed(2);await t.act('start');
   await t.p.waitForTimeout(630);await t.act('pause');
   const saved={prefs:(await t.log()).prefs,run:await t.state()};
   assert.ok(saved.run.tick>0);assert.equal(saved.run.money,95);

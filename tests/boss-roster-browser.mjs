@@ -105,8 +105,6 @@ async function run(engine,b,id,width,height){
   const hint=record.rosterHint=await p.evaluate(()=>{
    const tray=document.querySelector('#towerTray'),card=tray?.querySelector('#buildCard'),e=card?.querySelector('.trayDetail p');
    if(!e||tray.dataset.open!=='true'||tray.dataset.placing!=='false')throw Error('Expected the actual open, browse-only tower roster');
-   const desktopPortrait=matchMedia('(orientation:portrait)').matches&&document.querySelector('#stage').classList.contains('portraitBoard');
-   const compact=matchMedia('(orientation:portrait) and (max-width:420px) and (max-height:680px)').matches;
    const r=e.getBoundingClientRect(),b=card.getBoundingClientRect(),css=getComputedStyle(card);
    const tap=n=>{
     if(!n)return null;
@@ -117,7 +115,7 @@ async function run(engine,b,id,width,height){
    };
    const strip=tray.querySelector('.towerStrip'),hide=tap(tray.querySelector('[data-do=trayClose]'));
    const picks=[...strip.querySelectorAll('button[data-do=pick]')].map(tap).filter(v=>v.label&&v.hit);
-   return {text:e.textContent.trim(),mode:compact?'compact-hidden':desktopPortrait?'portrait-assistive':'visible',
+   return {text:e.textContent.trim(),mode:'visible',
     box:r.toJSON(),card:b.toJSON(),display:css.display,position:css.position,clip:css.clipPath,overflow:css.overflow,
     client:[e.clientWidth,e.clientHeight],content:[e.scrollWidth,e.scrollHeight],
     fits:r.width>0&&r.height>0&&r.left>=-.6&&r.top>=-.6&&r.right<=innerWidth+.6&&r.bottom<=innerHeight+.6&&
@@ -128,13 +126,7 @@ async function run(engine,b,id,width,height){
   assert.equal(hint.text,'Preview a tower.');
   assert(hint.hide?.hit&&hint.hide.label&&hint.picks.length&&hint.strip.name==='Available towers',JSON.stringify(hint)+' no real browse/Hide controls');
   if(hint.strip.content>hint.strip.client+1)assert.match(hint.strip.overflow,/^(auto|scroll)$/);
-  if(hint.mode==='compact-hidden'){
-   assert(hint.display==='none'&&hint.card.width===0&&hint.card.height===0,JSON.stringify(hint)+' expected the deliberate compact browse shell');
-  }else if(hint.mode==='portrait-assistive'){
-   assert(hint.display!=='none'&&hint.position==='absolute'&&hint.overflow==='hidden'&&
-    /^inset\(50%(?:\s+50%){0,3}\)$/.test(hint.clip)&&hint.card.width<=1&&hint.card.height<=1,
-    JSON.stringify(hint)+' expected the deliberate assistive portrait hint');
-  }else assert(hint.display!=='none'&&hint.fits,JSON.stringify(hint)+' clipped visible tower roster hint');
+  assert(hint.display!=='none'&&hint.fits,JSON.stringify(hint)+' full browse hint must be visible, not clipped or assistive-only');
   assert.deepEqual(await rect(),board);
   const sample=p.locator('#hud .bossReadout b');
   await sample.waitFor();

@@ -96,7 +96,7 @@ async function snap(t,pixels=true){
   const m=c.getTransform(),r=q.canvas.getBoundingClientRect(),p=(x,y)=>[r.left+q.dx+x*q.zoom,r.top+q.dy+y*q.zoom];
   const exposed=(x,y)=>{const [a,b]=p(x,y),n=document.elementFromPoint(a,b);return n&&!n.closest('#commands')};
   const base={id:l.id,zoom:q.zoom,dpr:q.dpr,camera:[q.dx,q.dy,r.x,r.y,r.width,r.height],height:l.height,paths:l.routes.map(r=>r.samples.map(p=>[p.x,p.y])),
-   pads:l.pads.map(({x,y})=>p(x,y)),ports:q.ports.map(g=>({x:g.x,y:g.y,end:[g.end.x,g.end.y],visible:!!exposed(g.end.x,g.end.y)})),
+   pads:l.pads.map(({x,y})=>p(x,y)),ports:q.ports.map(g=>({x:g.x,y:g.y,end:[g.end.x,g.end.y],visible:!!exposed(g.end.x,g.end.y),roster:!!document.elementFromPoint(...p(g.end.x,g.end.y))?.closest('#towerTray:not([hidden])')})),
    contrast:q.contrast,reduce:!q.motion,exposed:Math.floor(Math.min(...[...document.querySelectorAll('#commands button')].filter(x=>x.offsetHeight).map(n=>n.getBoundingClientRect().top))-(r.top+q.dy+l.height*q.zoom))};
   if(!pixels)return base;
   const h=Math.min(canvas.height,Math.floor(m.f+m.d*l.height));
@@ -221,9 +221,11 @@ async function atlas(l,key,w,h){
   assert.deepEqual(parity(normal),parity(old),'no geometry changes from sealed baseline');
   if(w<h)assert(normal.ports.every(q=>q.visible));
   await t.act('trayOpen');const open=await snap(t,false);
-  assert.deepEqual(parity(open),parity(normal),'towers do not shift camera or hitboxes');
+  const geometry=q=>[q.id,q.zoom,q.camera,q.height,q.paths,q.pads,q.ports.map(({x,y,end})=>({x,y,end}))];
+  assert.deepEqual(geometry(open),geometry(normal),'towers do not shift camera or hitboxes');
+  if(w<h)assert(open.ports.every(q=>q.visible||q.roster),'only ordinary open roster can overlay Bell contact');
   await shot(t.p,label+'-normal-open');
-  await t.act('trayClose');
+  await t.act('trayClose');const restored=await snap(t,false);assert.deepEqual(parity(restored),parity(normal),'Hide restores Bell visibility and pad geometry');
   await Promise.all([prefs(t,['contrast']),prefs(prior,['contrast'])]);
   const high=await snap(t),oldHigh=await snap(prior);
   assert(high.contrast&&oldHigh.contrast);
