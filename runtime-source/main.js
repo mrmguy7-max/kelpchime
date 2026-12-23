@@ -430,7 +430,7 @@ function renderCommands(){
   workshopCue(work,true);
   if(!area.hidden){
     $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
-       '<div><b>Pick a tower</b><p>Choose a tower to preview.</p></div>'}
+       '<div><b>Pick a tower</b><p>Preview a tower.</p></div>'}
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
     decorate($('buildCard'))

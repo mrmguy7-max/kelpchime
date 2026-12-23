@@ -125,7 +125,7 @@ async function run(engine,b,id,width,height){
     hide,picks,strip:{name:strip.getAttribute('aria-label'),overflow:getComputedStyle(strip).overflowX,
      client:strip.clientWidth,content:strip.scrollWidth}}
   });
-  assert.equal(hint.text,'Swipe or tap a tower.');
+  assert.equal(hint.text,'Preview a tower.');
   assert(hint.hide?.hit&&hint.hide.label&&hint.picks.length&&hint.strip.name==='Available towers',JSON.stringify(hint)+' no real browse/Hide controls');
   if(hint.strip.content>hint.strip.client+1)assert.match(hint.strip.overflow,/^(auto|scroll)$/);
   if(hint.mode==='compact-hidden'){
