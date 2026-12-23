@@ -29,8 +29,9 @@ try{
       const g=b.game;
       return {map:[b.w,b.h,b.dx,b.dy,b.zoom],tick:g.s.tick,money:g.s.money,count:g.s.towers.filter(Boolean).length,
         at:b.selection.index,type:b.selection.type,view:document.querySelector('#commands').dataset.view,
-        focus:document.activeElement?.dataset.do,phase:g.s.mode};
+        focus:document.activeElement?.dataset.do,phase:g.s.mode,baseDy:b.baseDy,selectedHit:b.selection.index==null?true:(()=>{const x=g.level.pads[b.selection.index],r=b.canvas.getBoundingClientRect(),n=document.elementFromPoint(r.left+b.dx+x.x*b.zoom,r.top+b.dy+x.y*b.zoom);return n?.closest('[data-do=site]')?.dataset.id===String(b.selection.index)})()};
     });
+    const sameFrame=(a,b)=>{assert.deepEqual(a.map.filter((_,i)=>i!==3),b.map.filter((_,i)=>i!==3),'placement never changes map scale or x');assert(a.map[3]<=a.baseDy,'only upward temporary portrait crop');if(width>=height)assert.deepEqual(a.map,b.map);assert(a.selectedHit,'selected pad center must be reachable')};
     const change=async()=>{
       const btn=t.button('changeTower');
       const box=await btn.boundingBox();
@@ -57,7 +58,7 @@ try{
     assert.match(await t.button('build').innerText(),/Build Prism/);
     assert.equal((await frame()).money,drafted.money);
     assert.equal((await frame()).count,0);
-    assert.deepEqual((await frame()).map,drafted.map);
+    sameFrame(await frame(),drafted);
     await t.act('build');
     assert.equal((await frame()).money,drafted.money-85);
     assert.equal((await frame()).count,1);
@@ -81,7 +82,7 @@ try{
     await which('bomb');
     const after=await frame();assert(after.tick>before.tick);
     assert.equal(after.phase,'sail');assert.equal(after.at,7);assert.equal(after.type,'bomb');
-    assert.equal(after.count,1);assert.deepEqual(after.map,before.map);
+    assert.equal(after.count,1);sameFrame(after,before);
     assert.match(await t.button('build').innerText(),/Build Mortar/);
     await t.screenshot('kept-pad');t.noErrors();
     // Glass Bell, Site 6 has no fixed post. A crossing can be bought only
@@ -103,7 +104,10 @@ try{
     assert.match(await t.p.locator('#loomDraftStatus').innerText(),/Anchor 1: mooring/);
     assert.match(await t.button('loomApply').innerText(),/80 shells/);
     assert.equal(await t.button('loomApply').isEnabled(),true,'actual validated quote is buildable');
-    assert.deepEqual(steady(await frame()),steady(kept),'preview never spends or changes pad/camera');
+    const editor=await frame();
+    assert.deepEqual({...steady(editor),map:kept.map},steady(kept),'preview never spends or changes selected pad');
+    assert.deepEqual(editor.map.filter((_,i)=>i!==3),kept.map.filter((_,i)=>i!==3));
+    assert.equal(editor.map[3],editor.baseDy,'custom anchor editor restores full map for freehand placement');
     await anchorAction('loomAbort');
     assert.equal(await t.p.locator('#loomDraftStatus').count(),0);
     assert.deepEqual(steady(await frame()),steady(kept),'cancel preserves pad, camera and funds');

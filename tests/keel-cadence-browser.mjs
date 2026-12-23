@@ -5,6 +5,7 @@ import{keelDelay,keelPower,keelOutlets,keelChoices}from'../docs/keel.js';
 import{serve}from'../tools/serve.mjs';
 import{launch,options,watchPage}from'./ui.mjs';
 import{currentCheckpoint,clone,openWatch}from'./scenario.mjs';
+import{runKey}from'../docs/storage.js';
 const engine=process.argv.includes('webkit')?'webkit':'chromium',session=await serve(0),browser=await launch(engine),rows=[];
 const fixture=JSON.parse(readFileSync(new URL('./keel-cadence-prior.json',import.meta.url),'utf8'));
 try{
@@ -33,6 +34,26 @@ try{
   await t.p.waitForFunction(()=>window.cadenceQA.events.some((e,i,a)=>a.slice(0,i).some(z=>z.outlet===e.outlet)),null,{timeout:80000});
   const proof=await t.p.evaluate(()=>window.cadenceQA);for(const [j,e]of proof.events.entries()){const prior=proof.events.slice(0,j).findLast(z=>z.outlet===e.outlet);if(prior)assert(e.tick-prior.tick>=54)}
   assert(proof.frames.every(f=>f.cursor>f.start&&f.cursor<=f.end));for(const [n,f]of proof.frames.entries()){if(f.image)writeFileSync('test-results/keel-cadence-'+mode+'-native-crest-'+n+'.png',Buffer.from(f.image.split(',')[1],'base64'));delete f.image}rows.push({mode,size,stats,proof});await context.close();
+ }
+ // A blocked hypothetical purchase during combat describes its next
+ // possible fresh tower, not an actual old active crest's saved cadence.
+ for(const[mode,wave,size]of [['classic',12,{width:390,height:844}],['surge',23,{width:568,height:320}],['tempest',33,{width:320,height:568}]]){
+  const ctx=await browser.newContext(options(size)),t=await watchPage(ctx,session.url,'keel-preview-fresh-'+mode);
+  const g=currentCheckpoint(22,wave,mode,null,false).game;
+  const i=g.s.towers.findIndex((v,i)=>!v&&keelOutlets(g,i,{grade:0}).length);assert(i>=0);
+  const site='[data-id="'+i+'"]',key=runKey(22,mode,false,g.s.scoreRevision,g.s.layout);
+  const read=()=>t.state(22,mode,false,3),preview=()=>t.p.locator('#buildCard').innerText();
+  await openWatch(t,clone(g.s),{pauseEdit:false,speed:3,autoNext:false});
+  if(await t.button('trayClose').count())await t.act('trayClose');
+  await t.act('site',site);await t.act('pick','[data-type="keel"]');
+  const planning=await preview();assert.match(planning,/4.00s recovery/);assert.equal(await t.button('build').count(),1);assert.equal((await read()).towers[i],null);await t.screenshot('planning',true);
+  await t.act('cancel');await t.act('start');await t.button('ring').waitFor();await t.act('site',site);await t.act('pick','[data-type="keel"]');
+  const blocked=await preview();assert.match(blocked,/4.00s recovery/);assert.match(blocked,/Build Keel between waves/);assert.equal(await t.button('build').count(),0);assert.equal((await read()).towers[i],null);await t.screenshot('blocked',true);
+  await t.p.waitForFunction(k=>JSON.parse(localStorage.getItem(k))?.state?.mode==='plan',key,{timeout:55000});
+  const settled=await preview();assert.match(settled,/4.00s recovery/);const purse=await t.money();await t.act('build');assert.equal(await t.money(),purse-235);
+  await t.act('site',site);let placed=await t.p.locator('#towerWorkshop').innerText();assert.match(placed,/123 damage/);assert.match(placed,/4.00s recovery/);await t.screenshot('placed-rank1',true);
+  await t.act('cancel');await t.act('start');await t.button('ring').waitFor();await t.act('site',site);const active=await t.p.locator('#towerWorkshop').innerText();assert.match(active,/123 damage/);assert.match(active,/4.00s recovery/);assert.equal((await read()).towers[i].keelCadenceV1,1);await t.screenshot('active-rank1',true);t.noErrors();
+  rows.push({prospective:true,mode,size,planning,blocked,settled,placed,active,purse});await ctx.close();
  }
  // Actual older active snapshot, no new-wave marker, remains old 3.60 sec and old damage.
  const context=await browser.newContext(options({width:390,height:844})),t=await watchPage(context,session.url,'keel-cadence-old-tempest');

@@ -115,10 +115,51 @@ function set(id,html) {
   $(id).innerHTML=html;decorate($(id));
 }
 function announce(msg) {$('announce').textContent=msg}
+// A live toast stays outside the HUD/dock and, where possible, off the playable
+// route and pad hit targets. Re-evaluate only when the visible layout changes.
+function layoutNotice(){
+ const n=$('notice');
+ if(screen!=='battle'||!game){n.removeAttribute('data-board');n.removeAttribute('data-no-room');n.removeAttribute('style');return}
+ if(n.hidden)return;
+ n.setAttribute('data-board','');n.removeAttribute('data-no-room');
+ const gap=7,areas=[$('stage'),$('dock')].map((e,i)=>{const r=e.getBoundingClientRect();return {left:Math.max(0,r.left)+gap,top:Math.max(0,r.top)+gap,right:Math.min(innerWidth,r.right)-gap,bottom:Math.min(innerHeight,r.bottom)-gap,dock:i}});
+ const boxes=sel=>[...document.querySelectorAll(sel)].filter(e=>!e.hidden&&getComputedStyle(e).visibility!=='hidden').map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);
+ const hitPads=boxes('#posts .post'),hard=[...boxes('#hud,#commands>*:not([hidden]),#situation,#dockLinks,#banner:not([hidden]):not(.relocated)')],pads=hitPads.map(r=>({left:r.left-5,right:r.right+5,top:r.top-Math.max(12,board.zoom*38||0),bottom:r.bottom+5}));
+ const path=[];
+ if(board.zoom){const r=$('board').getBoundingClientRect(),z=board.zoom,x=r.left+board.dx,y=r.top+board.dy;
+  for(const route of game.level.routes)for(let i=1;i<route.knots.length;i++){
+   const a=route.knots[i-1],b=route.knots[i],steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)*z/18));
+   for(let j=0;j<=steps;j++)path.push([x+(a.x+(b.x-a.x)*j/steps)*z,y+(a.y+(b.y-a.y)*j/steps)*z,(i===1&&j===0||i===route.knots.length-1&&j===steps)?4:1])
+  }
+ }
+ const overlap=(x,y,w,h,r)=>Math.max(0,Math.min(x+w,r.right)-Math.max(x,r.left))*Math.max(0,Math.min(y+h,r.bottom)-Math.max(y,r.top));
+ let best,score=Infinity;
+ for(const area of areas)for(const cap of [320,260,210,165,145,125,110]){
+  if(area.right-area.left<125||area.bottom-area.top<40)continue;
+  n.style.maxWidth=Math.min(cap,area.right-area.left)+'px';
+  const w=n.offsetWidth,h=n.offsetHeight;
+  if(w>area.right-area.left||h>area.bottom-area.top)continue;
+  const axis=(lo,hi,size,first,last)=>{
+   const v=[lo,hi-size,(lo+hi-size)/2,lo+(hi-lo-size)/4,lo+3*(hi-lo-size)/4];
+   for(const r of [...hard,...pads])v.push(r[first]-size-gap,r[last]+gap); for(const r of hitPads)v.push(r[first]-size,r[last]);
+   return [...new Set(v.map(q=>Math.round(Math.max(lo,Math.min(hi-size,q)))))]
+  };
+  for(const x of axis(area.left,area.right,w,'left','right'))for(const y of axis(area.top,area.bottom,h,'top','bottom')){
+   if(hard.some(r=>overlap(x-3,y-3,w+6,h+6,r)))continue; if(hitPads.some(r=>{const cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2;return cx>=x&&cx<=x+w&&cy>=y&&cy<=y+h}))continue;
+   const padCost=pads.reduce((sum,r)=>sum+overlap(x-3,y-3,w+6,h+6,r),0)+100*hitPads.reduce((sum,r)=>sum+overlap(x,y,w,h,r),0);
+
+   const laneCost=path.reduce((sum,[px,py,k])=>sum+k*Number(px>=x-10&&px<=x+w+10&&py>=y-10&&py<=y+h+10),0);
+   const cost=padCost*100+laneCost*10+(320-cap)*.04+(y-area.top)*.008-Number(area.dock)*5;
+   if(cost<score){best={x,y,cap,area};score=cost}
+  }
+ }
+ if(!best){n.setAttribute('data-no-room','');return}
+ n.style.maxWidth=Math.min(best.cap,best.area.right-best.area.left)+'px';n.style.left=best.x+'px';n.style.top=best.y+'px';
+}
 function notice(msg,quiet=false) {
   clearTimeout(noticeTimer);
   $('notice').setAttribute('aria-hidden',String(quiet));
-  $('notice').textContent=msg;$('notice').hidden=false;
+  $('notice').textContent=msg;$('notice').hidden=false;layoutNotice();
   noticeTimer=setTimeout(()=>$('notice').hidden=true,3300);
 }
 function updateSaveCue(){
@@ -212,7 +253,7 @@ function banner(msg,delay=2400,shortBoss='') {
   const b=$('banner');
   b.textContent=msg;b.hidden=!msg;bossTip=shortBoss;
   tip=game&&msg===game.level.intro?(game.level.shortTip||shortTips[game.s.id]||'Private layout test. Follow the currents.'):msg;
-  layoutBanner();
+  layoutBanner();layoutNotice();
   if(msg)bannerTimer=setTimeout(()=>banner(''),delay);
 }
 function applyPrefs() {
@@ -468,7 +509,8 @@ function renderWatch() {
     kicker.textContent=phase+' · W'+(game.gates?s.wave+1:game.side.master?Math.min(s.wave+1,game.side.wave):game.side.wave);
     if(held)kicker.insertAdjacentHTML('beforeend','<span class="watchHoldWords" aria-hidden="true"> · Hold</span>'+icon('pause','watchHoldGlyph')+'<span class="sr"> · Wave on hold</span>');
   }else if(held)$('hud').querySelector('.kicker').textContent='Wave on hold · '+(s.wave+1)+'/'+l.waves.length;
-  layoutBanner();
+  board.framePlacement($('towerTray'));
+  layoutBanner();layoutNotice();
   quickUpdate(game,sel);
   if(focus&&document.activeElement===document.body){
     const direct=matchingControl($('commands'),focus);
@@ -831,8 +873,8 @@ function keepPressure(message=''){
   choose({index},message);
   $('towerWorkshop').querySelector('[data-do=upgrade][data-id="'+pressure.branch+'"]')?.focus()
 }
-function reviewPressure(i,q,message=''){
-  choose({index:i,pressure:q,autoCancelled:sel.autoCancelled},message);
+function reviewPressure(i,q,message='',refreshed=false){
+  choose({index:i,pressure:q,autoCancelled:sel.autoCancelled,pressureRefreshed:refreshed},message);
   $('towerWorkshop').querySelector('[data-do=keepPressure]')?.focus({preventScroll:true})
 }
 function loomFocus(){const b=$('board');b.setAttribute('aria-label','Choose a Tidal Loom anchor. Arrows move the free point. Escape cancels the preview.');b.focus({preventScroll:true})}
@@ -1038,9 +1080,9 @@ function handle(key,data) {
         else notice('Refit Tidal Loom between waves.');
         break
       }
-      if(!p&&q?.zero){reviewPressure(i,q);break}
+      if(!p&&(q?.zero||q?.lostChoice)){reviewPressure(i,q);break}
       if(p&&q?.stamp!==p.stamp){
-        if(q?.zero)reviewPressure(i,q,'Keel forecast changed. Check the updated upgrade.');
+        if(q?.zero||q?.lostChoice)reviewPressure(i,q,'Keel forecast changed. Check the updated upgrade.',true);
         else keepPressure('Keel forecast changed. Choose the upgrade again.');
         break
       }
@@ -1132,9 +1174,10 @@ document.addEventListener('change',e=>{
 // hit-tested *again* after pointerup, against the new Start button. Consume
 // that gesture through click, or clear it on the next fresh press. Keyboard
 // and assistive activation (detail 0) are independent of a pointer gesture.
-let cancelPress=null,consumeRelease=false;
+let cancelPress=null,noticePress=null,consumeRelease=false;
 document.addEventListener('pointerdown',e=>{
   if(e.isPrimary&&e.button===0)consumeRelease=false;
+  if(e.isPrimary&&e.button===0&&e.target===$('notice')&&screen==='battle'){noticePress=e.pointerId;e.preventDefault();return}
   if(e.target.closest('[data-do="stopAuto"]')&&nextWave.claim&&e.isPrimary&&e.button===0){
     nextWave.cancel();cancelPress=e.pointerId;
     const btn=e.target.closest('button');btn.textContent='Holding next wave';
@@ -1142,6 +1185,7 @@ document.addEventListener('pointerdown',e=>{
   }
 });
 function finishCancel(e){
+  if(e.pointerId===noticePress){noticePress=null;consumeRelease=e.type==='pointerup';return}
   if(e.pointerId!==cancelPress)return;
   cancelPress=null;consumeRelease=e.type==='pointerup';
   if(game&&!nextWave.claim&&$('battle').querySelector('[data-do="stopAuto"]'))renderWatch()
@@ -1309,7 +1353,7 @@ function resize() {
   cancelAnimationFrame(redraw);
   redraw=requestAnimationFrame(()=>{
     if(screen==='chart')plot($('chartSurface'),$('seaChart'),book,selected);
-    if(screen==='battle'&&game) {stageScenery($('stage'),game.level);board.resize();layoutBanner();picker?.layout();workshopCue($('towerWorkshop'))}
+    if(screen==='battle'&&game) {stageScenery($('stage'),game.level);board.resize();layoutBanner();picker?.layout();workshopCue($('towerWorkshop'));layoutNotice()}
   });
 }
 const observer=new ResizeObserver(resize);

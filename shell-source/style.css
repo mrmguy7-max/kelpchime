@@ -182,6 +182,10 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 #banner,#notice{bottom:calc(12px + var(--b))}
 #banner{bottom:11px}
 #notice{position:fixed;z-index:12}
+#notice[data-board]{bottom:auto;transform:none;pointer-events:auto;touch-action:manipulation}
+/* A viewport with literally no board space retains the live status without
+   covering controls. Supported battle layouts normally have room. */
+#notice[data-no-room]{clip-path:inset(50%);pointer-events:none}
 #dock{display:flex;flex-direction:column;gap:8px;min-width:0;justify-content:center;padding:7px calc(12px + var(--r)) calc(15px + var(--b)) calc(12px + var(--l))}
 #dockLinks{display:none}
 #situation{display:none}

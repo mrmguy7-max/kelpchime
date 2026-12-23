@@ -165,7 +165,7 @@ async function unclipped(label,type){
  assert.ok(painted,'Each line is visible without ellipsis: '+type)
 }
 async function fullNames(name){
- const [width,height]=name==='short'?[568,320]:views[name],c=await contextFor(engine,{width,height},name!=='desktop');
+ const [width,height]=name==='short'?[568,320]:name==='middle'?[667,375]:views[name],c=await contextFor(engine,{width,height},name!=='desktop');
  try{
   const t=await watchPage(c,url,'floating-tray-all-names-'+name),p=t.p;
   const {state}=currentCheckpoint(17,12);
@@ -175,7 +175,7 @@ async function fullNames(name){
   assert.equal(typeNames.length,16);
   assert.deepEqual(typeNames.map(([x])=>gear[x].name),typeNames.map(([,y])=>y));
   const site=state.towers.findIndex(tower=>!tower)+1;assert(site);
-  const active=name==='short'||name==='landscape';
+  const active=name==='short'||name==='middle'||name==='landscape';
   // Native portrait intentionally reveals the placement details for a
   // tapped pad, keeping the deep Bell visible while only browsing.
   const placement=name==='compact'||name==='phone'||active;
@@ -303,5 +303,5 @@ async function bossTell(){
 }
 try{
  const names=process.argv.length>2?process.argv.slice(2):[...Object.keys(views),'countdown','names','boss'];
- for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','short','landscape','desktop'])await fullNames(v);else if(n==='short-names')for(const v of ['short','landscape'])await fullNames(v);else if(n==='phone-names')await fullNames('phone');else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
+ for(const n of names)if(views[n])await testView(n,views[n]);else if(n==='countdown')await countdown();else if(n==='names')for(const v of ['compact','phone','short','middle','landscape','desktop'])await fullNames(v);else if(n==='short-names')for(const v of ['short','middle','landscape'])await fullNames(v);else if(n==='phone-names')await fullNames('phone');else if(n==='boss')await bossTell();else throw Error('Unknown tray profile '+n)
 }finally{await engine.close();server.close()}

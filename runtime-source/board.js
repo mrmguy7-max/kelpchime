@@ -156,7 +156,7 @@ function bottom(ctx,img,l,dx,dy,below=dy){
  const col=['#063a41','#061b33','#052433','#061331'][l.region];
  ctx.fillStyle=col;ctx.fillRect(-dx-2,-dy-2,w+2*dx+4,h+dy+below+4);
  if(img){
-  if(dx>0||dy>0)drape(ctx,img,l,dx,dy,col);
+  if(dx>0||dy>0)drape(ctx,img,l,dx,Math.max(0,dy),col);
   if(l.id===23&&dx>0){
    const rim=Math.min(dx,16),pw=img.naturalWidth||img.width,ph=img.naturalHeight||img.height;
    const sw=pw*rim/w;
@@ -259,9 +259,24 @@ function channel(ctx,l,lanes,contrast,gates){
  }
  l.routes.forEach((_,i)=>gateLetter(ctx,l,i,lanes.includes(i)))
 }
-function gateLetter(ctx,l,i,active,front=false){
+function gateBadgePoint(l,i){
  const p=l.routes[i].samples[12],gate=l.reefTrial?p.x+(i===0?-32:32):p.x;
- mark(ctx,'ABC'[i],Math.max(12,Math.min(408,gate)),Math.max(12,p.y),10.6,active,front)
+ return {x:Math.max(12,Math.min(408,gate)),y:Math.max(12,p.y)}
+}
+function gateLetter(ctx,l,i,active,front=false){
+ const {x,y}=gateBadgePoint(l,i);mark(ctx,'ABC'[i],x,y,10.6,active,front)
+}
+export function occupiedGate(l,i,active){
+ const p=gateBadgePoint(l,i);
+ return active.some(([e,q])=>Math.hypot(q.x-p.x,q.y-p.y)<=(beasts[e.kind]?.size||10)+14)
+}
+// Move the completed picture, not its scale or lane geometry. When the
+// circle cannot fit in the free viewport, prefer its center and as much
+// of both arcs as fit. Negative offset is strictly a temporary crop.
+export function placementShift(center,range,visible){
+ if(!(visible>50))return 0;
+ const clearance=Math.min(Math.max(28,range+9),visible*.49);
+ return -Math.ceil(Math.min(Math.max(0,center-24),Math.max(0,center+clearance-visible)))
 }
 
 // Tiny painted fans. A few slender branches sway independently about
@@ -559,7 +574,7 @@ export class Board {
  }
  bind(game){
   this.base=layer();fans.clear();warmFX();
-  this.game=game;this.ports=gatesFor(game.level);this.bellSkin=currentBell();this.ready=false;this.effects.length=0;this.bg=null;
+  this.game=game;this.placementTray=null;this.ports=gatesFor(game.level);this.bellSkin=currentBell();this.ready=false;this.effects.length=0;this.bg=null;
   this.age=0;this.clock=0;this.onLoading?.(true);
   this.swim=new SwimLayer((lane,d)=>sampleChannel(game.level.routes[lane],d),{
    maxOffset:(lane,d,r)=>{
@@ -660,7 +675,7 @@ export class Board {
    room=Math.max(.25,Math.min(available/l.portrait.activeBottom,(available-22)/deepest));
   }
   this.zoom=Math.min(w/(WIDTH+apron*2),h/height,room);
-  this.dx=(w-this.zoom*WIDTH)/2;this.dy=portrait?0:(h-this.zoom*height)/2;
+  this.dx=(w-this.zoom*WIDTH)/2;this.baseDy=portrait?0:(h-this.zoom*height)/2;this.dy=this.baseDy+this.placementOffset();
   const styles=parent.parentElement.style,cap='--workshop-room';
   if(portrait){
    const bottom=Math.max(l.portrait.activeBottom*this.zoom,Math.max(...l.pads.map(p=>p.y))*this.zoom+22);
@@ -668,7 +683,7 @@ export class Board {
    const max=Math.floor(h-bottom-safe-11)+'px';
    if(styles.getPropertyValue(cap)!==max)styles.setProperty(cap,max);
   }else if(styles.getPropertyValue(cap))styles.removeProperty(cap);
-  this.bottomApron=portrait?Math.max(0,h/this.zoom-height):this.dy/this.zoom;
+  this.bottomApron=portrait?Math.max(0,(h-this.dy)/this.zoom-height):this.dy/this.zoom;
   // Canvas dimension setters clear the bitmap even when the value is unchanged.
   // Still recompute projections and repaint for scene changes and recovery.
   const backingWidth=Math.round(w*ratio),backingHeight=Math.round(h*ratio);
@@ -677,15 +692,34 @@ export class Board {
    if(item.height!==backingHeight)item.height=backingHeight
   }
   for(const slot of this.slots)slot.foot.scale=this.zoom*this.dpr;
+  this.projectPads();
+  this.ready=true;this.draw(0)
+ }
+ placementOffset(){
+  const tray=this.placementTray,g=this.game,sel=this.selection;
+  if(!tray||tray.hidden||tray.dataset.placing!=='true'||!this.canvas.parentElement.classList.contains('portraitBoard')||!g||sel.index==null||!sel.type||g.s.towers[sel.index])return 0;
+  const p=g.level.pads[sel.index];if(!p)return 0;
+  const r=this.canvas.getBoundingClientRect(),visible=Math.min(this.h,tray.getBoundingClientRect().top-r.top)-8;
+  const radius=reach(g.level,stats({type:sel.type,grade:0}))*this.zoom;
+  return placementShift(p.y*this.zoom,radius,visible)
+ }
+ framePlacement(tray){
+  this.placementTray=tray;
+  if(!this.ready)return;
+  const dy=this.baseDy+this.placementOffset();if(this.dy===dy)return;
+  this.dy=dy;
+  this.bottomApron=this.canvas.parentElement.classList.contains('portraitBoard')?Math.max(0,(this.h-dy)/this.zoom-(this.game.level.height||HEIGHT)):dy/this.zoom;
+  this.projectPads()
+ }
+ projectPads(){
   this.backgroundKey=null;
-  const positions=l.pads.map(({x,y})=>({x:this.dx+x*this.zoom,y:this.dy+y*this.zoom}));
+  const positions=this.game.level.pads.map(({x,y})=>({x:this.dx+x*this.zoom,y:this.dy+y*this.zoom}));
   const size=Math.max(44,this.zoom*54);
   positions.forEach(({x,y},i)=>{
     const el=this.holder.children[i];if(!el)return;
     el.style.cssText='left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px;';
     const mask=padMask(i,positions,size);if(mask)el.style.clipPath=mask
   });
-  this.ready=true;this.draw(0)
  }
  transform(ctx){
    ctx.setTransform(this.zoom*this.dpr,0,0,this.zoom*this.dpr,this.dx*this.dpr,this.dy*this.dpr);
@@ -951,8 +985,8 @@ export class Board {
   for(const {e,p} of healthLayout(active,l,this.contrast))bar(ctx,e,p,this.contrast);
   // Late-wave escorts can overlap either entry. Paint a fixed opaque
   // gate label above bodies, particles and bars without moving the entry.
-  if(bosses.length||this.effects.some(e=>e.kind==='skiffSlap'))
-   for(const lane of g.wave.lanes)gateLetter(ctx,l,lane,true,true)
+  const front=!!bosses.length||this.effects.some(e=>e.kind==='skiffSlap');
+  for(const lane of g.wave.lanes)if(front||occupiedGate(l,lane,active))gateLetter(ctx,l,lane,true,true)
   if(this.debug)this.debug(ctx,l,active,this.slots)
  }
 }

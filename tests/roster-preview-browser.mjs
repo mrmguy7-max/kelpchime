@@ -6,8 +6,20 @@ import {preview} from '../docs/board.js';
 const wait=p=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 const board=p=>p.evaluate(()=>{
  const c=document.querySelector('#board'),r=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();
- return {rect:[r.x,r.y,r.width,r.height],matrix:[m.a,m.b,m.c,m.d,m.e,m.f],pads:[...document.querySelectorAll('#posts .post')].map(e=>{const x=e.getBoundingClientRect();return [x.x,x.y,x.width,x.height]})}
+ return {ratio:Math.min(2.5,window.devicePixelRatio||1,Math.sqrt(2600000/(c.clientWidth*c.clientHeight))),rect:[r.x,r.y,r.width,r.height],matrix:[m.a,m.b,m.c,m.d,m.e,m.f],pads:[...document.querySelectorAll('#posts .post')].map(e=>{const x=e.getBoundingClientRect();return [x.x,x.y,x.width,x.height]})}
 });
+// A selected portrait purchase card may translate the existing picture upward;
+// all projected sites must follow exactly the same shift, and no scale/X change.
+async function purchaseFrame(t,base,site,portrait){
+ await wait(t.p);const frame=await board(t.p);
+ if(!portrait){assert.deepEqual(frame,base);return}
+ assert.deepEqual(frame.rect,base.rect);assert.equal(frame.ratio,base.ratio);
+ assert.deepEqual(frame.matrix.slice(0,5),base.matrix.slice(0,5),'placement never changes map scale or X');
+ const dy=(frame.matrix[5]-base.matrix[5])/frame.ratio;assert(dy<=0,'placement never moves map downward');
+ assert.equal(frame.pads.length,base.pads.length);
+ for(const [i,r] of frame.pads.entries()){const b=base.pads[i];assert.deepEqual([r[0],r[2],r[3]],[b[0],b[2],b[3]],'pad size/X preserved');assert(Math.abs(r[1]-b[1]-dy)<=.15,'all pad Y positions follow camera shift')}
+ assert(await t.p.locator('#posts .post[data-id="'+(site-1)+'"]').evaluate(e=>{const r=e.getBoundingClientRect();return e===document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.post')}),'selected pad center remains reachable');
+}
 const selected=t=>t.p.locator('#posts .post[aria-pressed=true]');
 const active=t=>t.p.locator('.pick[aria-pressed=true]');
 const pick=(t,type)=>t.act('pick','[data-type="'+type+'"]');
@@ -49,7 +61,7 @@ export async function verifyRosterPreview(browser,url){
   await pick(t,type);
   assert.equal(await selected(t).getAttribute('data-id'),String(site-1));
   const check=await fullText(t,type,width<height);
-  assert.equal(await t.money(),money);assert.deepEqual(await board(p),map);
+  assert.equal(await t.money(),money);await purchaseFrame(t,map,site,width<height);
   assert.equal(await t.button('changeTower').count(),1);
   const close=await t.button('cancel').boundingBox();assert(close.width>=43.9&&close.height>=43.9);
   if(type==='keel'&&width===568&&height===320){
@@ -60,7 +72,7 @@ export async function verifyRosterPreview(browser,url){
    assert([close,buy].every(r=>r.width>=43.9&&r.height>=43.9&&r.y>=0&&r.y+r.height<=height+.5),'planned Keel actions stay pinned and readable');
    assert.equal(check.scroll,check.height,'ordinary planned Keel copy must not require inner scrolling');
   }
-  await t.act('cancel');assert.equal(await selected(t).count(),0);assert.equal(await t.button('trayOpen').count(),1);
+  await t.act('cancel');await wait(p);assert.equal(await selected(t).count(),0);assert.equal(await t.button('trayOpen').count(),1);
   assert.deepEqual(await board(p),map);notes.push({width,height,type,check})
  }
  // The separate tower-first browsing preview also exposes the same full
@@ -77,7 +89,7 @@ export async function verifyRosterPreview(browser,url){
   await fullText(t,'keel',false);
  }
  await blank(t);assert.equal(await t.money(),money);assert.deepEqual(await board(p),map);
- t.noErrors();console.log(width,height,all.length,'all selected-purchase descriptions full / no pad default / cost and camera unchanged')
+ t.noErrors();console.log(width,height,all.length,'all selected-purchase descriptions full / no pad default / cost and camera scale unchanged, exact close restore')
  }finally{await c.close()}
  }
  const c=await browser.newContext(options({width:390,height:757}));try{

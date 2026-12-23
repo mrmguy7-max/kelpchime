@@ -67,9 +67,12 @@ export function towerPicker(open,startAt=0,sandbox=false){
       root.style.removeProperty('--card');hint();return
     }
     const space=strip.clientWidth;
-    visible=Math.max(2,Math.floor(space/89));
-    const shortWide=matchMedia('(orientation:landscape) and (max-width:599px)').matches;
-    step=Math.max(shortWide?49:74,Math.floor(space/visible));
+    // Reserve 85px of card interior shell (plus the 5px gap): enough for
+    // Shoalkeeper's complete word even in the short landscape side pane.
+    // A narrow strip can show one full card and a sliver; paging follows
+    // the count of fully visible names instead of skipping a partial card.
+    visible=Math.max(1,Math.floor((space+5)/90));
+    step=Math.max(90,Math.floor(space/Math.max(2,visible)));
     root.style.setProperty('--card',step-5+'px');
     strip.scrollLeft=anchor*step;position();
     if(strip.contains(document.activeElement))reveal(document.activeElement.dataset.type)
