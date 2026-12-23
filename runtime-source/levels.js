@@ -8,7 +8,7 @@ import {additions} from './additions.js';
 import {mediaFor} from './media.js';
 import {stop,journey} from './navigation.js';
 import {longerScore,scoreAllowed} from './scores.js';
-import {COAST_SCORE,coastWaves} from './coast-scores.js';
+import {COAST_SCORE,coastWaves,pressurePilot} from './coast-scores.js';
 import {twinId,twinCove,coveHeight,covePainting,covePads,coveRoutes} from './twin-cove.js';
 import {hasLayout,reshape} from './map-layout.js';
 import {portraitLayout,portraitMaps} from './portrait-coast.js';
@@ -178,7 +178,7 @@ export function freeWaves(id,seed=1,l=stock[id]) {
 }
 
 const longCourses=new Map();
-export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?.layout,localRoster=false){
+export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?.layout,localRoster=false,pressureV1=true){
  const newest=levels[id],prior=reviewedMaps[id];
  const base=layout===null?(hasLayout(id)?stock[id]:newest):
    layout===newest?.layout?newest:layout===prior?.layout?prior:null;
@@ -188,10 +188,11 @@ export function levelFor(id,mode,revision=1,free=false,seed=1,layout=levels[id]?
  const score=stock[id];
  if(revision===1)return free?{...base,waves:freeWaves(id,seed,score),lights:base.lights?.slice(0,6)}:base;
  const coast=revision===COAST_SCORE,cumulative=coast&&!localRoster&&!base.fixture;
- const key=revision+':'+mode+':'+id+':'+(base.layout??1)+(coast&&localRoster?':local':'');
+ const legacyPressure=pressurePilot(id,mode,revision,free)&&!pressureV1;
+ const key=revision+':'+mode+':'+id+':'+(base.layout??1)+(coast&&localRoster?':local':'')+(legacyPressure?':stock-pressure':'');
  if(!free&&longCourses.has(key))return longCourses.get(key);
  if(coast&&base!==newest)return null;
- const waves=coast?coastWaves(base,score,mode,free,seed,movement):longerScore(score,mode,seed,s=>freeWaves(id,s,score),free);
+ const waves=coast?coastWaves(base,score,mode,free,seed,movement,!legacyPressure):longerScore(score,mode,seed,s=>freeWaves(id,s,score),free);
  if(!waves)return null;
  const counterpoint=id===17&&(!coast||mode!=='classic')?(free?{
   intro:'Six more waves. Your formation and remaining hearts carry over.',
