@@ -169,8 +169,8 @@ async function planning(t,size,keelBranch){
  report.push({kind:'paid-plan',size,keelBranch,risk,terms});t.noErrors()
 }
 async function live(t){
- const g=paidLace(13,0);assert(g.start());
- while(g.s.money<95){g.step();assert.equal(g.s.mode,'sail')}
+ const g=paidLace(13,0,true,true);
+ assert.equal(g.s.money,110);assert(g.start());assert.equal(g.s.tick,0);
  const risk=pressureQuote(g,kilnSite,1);assert.equal(risk.wave,14);
  await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:true,autoDelay:0,speed:1});
  await t.panel('pause').waitFor();await t.act('resume');
