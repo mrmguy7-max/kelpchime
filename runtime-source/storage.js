@@ -6,6 +6,8 @@ import {journey,stop,preceding,following,finaleId,legacyPass,inherited} from './
 import {difficulties} from './catalog.js';
 import {Game,stars} from './game.js';
 import {KeelCustody,holdsKeel as keelSave} from './keel-custody.js';
+import {LoomCustody,holdsLoom,restoreLoomWatch} from './loom-custody.js';
+import {registeredLoomAtlas} from './loom-atlas.js';
 
 // v1 and v2 are read-only preferences sources. Freeplay never shares a watch,
 // receipt, unlock or accounting key with the campaign.
@@ -85,7 +87,7 @@ const extraAim=s=>aimBits(s?.towers)||aimBits(s?.checkpoint?.towers);
 const withoutAim=(k,v)=>k==='aimExtra'?undefined:v;
 const watchText=row=>JSON.stringify(row?.state,extraAim(row?.state)&&!aimed(row.state,row.aimV1)?withoutAim:undefined);
 function restoreAim(s,stamp,mode){
- const g=Game.restore(s,undefined,mode);
+ const g=restoreLoomWatch(s,undefined,mode);
  if(!g)return null;
  if(!aimed(s,stamp))for(const line of [g.s.towers,g.s.checkpoint?.towers??[]])for(const t of line)if(t)delete t.aimExtra;
  delete g.s.aimV1;
@@ -182,12 +184,13 @@ function receipt(v,mode,revision) {
   return v;
 }
 export class LogBook {
-  constructor(storage,reduced=false,currentOnly=false){
+  constructor(storage,reduced=false,currentOnly=false,loom=false){
     // The player uses only current maps. Retain every original slot and
     // receipt for storage compatibility and deliberate build rollback.
     this.currentOnly=currentOnly;
+    this.loom=loom;
     this.reset=openReset(storage);
-    this.storage=storage?new KeelCustody(storage,KEY):null;this.writable=!!storage;this.readFailure=false;this.charts=new Map();
+    this.storage=storage?loom?new LoomCustody(storage,KEY):new KeelCustody(storage,KEY):null;this.writable=!!storage;this.readFailure=false;this.charts=new Map();
     this.observed=new Map();this.conflicts=new Set();
     // A tiny preference update can fit when a larger tower purchase
     // cannot. Keep failed writes separate by key, watch and difficulty.
@@ -498,7 +501,7 @@ export class LogBook {
     return this.conflicts.has(runKey(id,this.difficulty,free,this.revision,layout))
   }
   belongs(game,replace=false){
-    if(game.side)return false; // Side watches never own a ranked slot or receipt.
+    if(game.side||holdsLoom(game.s)&&!this.loom)return false; // Experimental state requires custody; side watches never earn ranked credit.
     const s=game.s,layout=hasLayout(s.id)?s.layout??null:null,win=this.state(s.id,'wins',layout);
     return s.difficulty===this.difficulty&&(s.scoreRevision??1)===this.revision&&game.rules===difficulties[this.difficulty]&&
       s.id===game.level.id&&this.canPlay(s.id)&&(!s.free||!!win&&s.seed===freeSeed(win)&&
@@ -550,7 +553,7 @@ export class LogBook {
     if(!s.free&&paid?.runId===s.runId)return false;
     if(!replace&&existing?.runId&&existing.runId!==s.runId&&
       (s.free||existing.runId!==paid?.runId)&&
-      Game.restore(existing,undefined,this.difficulty))return false;
+      restoreLoomWatch(existing,undefined,this.difficulty))return false;
     if(!replace&&existing?.mode==='won'&&existing.runId===s.runId)return false;
     const kind=s.free?'freeRuns':'runs';
     // Just opening an unchanged watch is not a newer save. Leave its
@@ -582,7 +585,7 @@ export class LogBook {
   }
   finish(game){
     const s=game.s;
-    if(!this.belongs(game)||s.mode!=='won'||!Game.restore(s,undefined,this.difficulty))return false;
+    if(!this.belongs(game)||s.mode!=='won'||!restoreLoomWatch(s,undefined,this.difficulty))return false;
     this.readFailure=false;
     const layout=s.layout??null,key=runKey(s.id,this.difficulty,s.free,this.revision,layout);
     if(this.protected(s.id,s.free,layout))return false;
@@ -619,7 +622,15 @@ export class LogBook {
     // Successful campaign credit supersedes its staging watch, including
     // when staging failed but the keeper write succeeded.
     this.pending.delete(key);
-    if(this.read(key)?.state?.runId===s.runId)this.write(key,null,s);
+    if(this.read(key)?.state?.runId===s.runId||this.loom&&this.storage.ownLoomSlot(key,s)){
+      const cleaned=this.write(key,null,s);
+      // Refused housekeeping must not masquerade as a different-tab edit
+      // once the real paid receipt is already durably committed.
+      if(!cleaned&&this.loom&&this.storage.unchangedSettledLoomBase(key,s)){
+        const effective=this.read(key);
+        if(!this.readFailure)this.observed.set(key,JSON.stringify(effective))
+      }
+    }
     return true
   }
   freeWatch(id,emit,restart=false,course=this.activeLayout(id,true)){
@@ -628,10 +639,11 @@ export class LogBook {
     const saved=storedWin(edition(this.read(KEY)?.charts?.[this.difficulty],this.revision),id,course);
     if(this.readFailure||!saved||saved.runId!==win.runId)return null;
     const active=!restart&&this.state(id,'freeRuns',course);
-    if(active)return Game.restore(active,emit,this.difficulty);
+    if(active)return restoreLoomWatch(active,emit,this.difficulty);
     const seed=freeSeed(win);
     const layout=hasLayout(id)?win.layout??null:levels[id]?.layout;
-    const g=new Game(id,emit,this.difficulty,{free:true,seed,revision:this.revision,layout});
+    const loomAtlas=this.loom&&holdsLoom(win)?registeredLoomAtlas(levelFor(id,this.difficulty,this.revision,true,seed,layout)):null;
+    const g=new Game(id,emit,this.difficulty,{free:true,seed,revision:this.revision,layout,loomAtlas});
     const {life,money,towers,uid}=copy(win);
     Object.assign(g.s,{life,money,towers,uid,runId:identity()});
     return this.checkpoint(g,true)?g:null;
@@ -640,5 +652,5 @@ export class LogBook {
 export function openBook(){
   let storage;
   try{storage=window.localStorage}catch{}
-  return new LogBook(storage,matchMedia('(prefers-reduced-motion: reduce)').matches,true);
+  return new LogBook(storage,matchMedia('(prefers-reduced-motion: reduce)').matches,true,true);
 }

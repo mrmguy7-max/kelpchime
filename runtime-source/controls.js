@@ -7,6 +7,8 @@ import {preview} from './board.js';
 
 import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
+import {loomDraftView} from './loom-controller.js';
+import {currentLoomQuote} from './loom-experiment.js';
 import {control,minor,price,autoChoice} from './panels.js';
 
 // Placement notices describe initial reach, never purchase eligibility or a hit guarantee.
@@ -127,6 +129,10 @@ export function summary(t,g,i,note=false){
 }
 function loomSummary(g,t,i) {
  const a=stats(t),aim=g.bearing(i,t),n=g.options(i,t).length;
+ if(t.loomV1){
+  const q=currentLoomQuote(g,i,t),w=q?.points.length??0,c=q?.hits.length??0;
+  return `<span class="stats loomStats">${a.power} base cut · ${w} ${w===1?'wire':'wires'}<small>${c} ${c===1?'route contact':'route contacts'}</small></span>`;
+ }
  const marks=loomContacts(g.level,aim,a.strands),cuts=aim?.crossings.length??0;
  const follow=marks.flatMap(q=>q.members).filter(x=>x.kind==='follow').length;
  const legend=marks.some(m=>m.label.endsWith('*'))?'# Cut · + Next · * Both':follow?'Cut # · + Follow-up':'Numbers mark the cuts';
@@ -135,6 +141,7 @@ function loomSummary(g,t,i) {
 }
 function loomMastery(g,t,i,branch) {
  const next=4+branch,{added}=loomUpgrade(g,i,t,next),after=stats({...t,grade:next});
+ if(t.loomV1)return `${after.power} base cut · ${branch?'Both wires slow swimmers at each cut.':'Single wire slices heavily armored swimmers.'}`;
  return `${stats(t).power}→${after.power} base cut · ${branch?'Adds a slow':'60% extra on heavy swimmers'}<br>${added?('+'+added+' '+(added===1?'post':'posts')+' here'):'No new posts here'}`;
 }
 function turnControl(g,t,i) {
@@ -214,9 +221,11 @@ function placedTarget(g,t,i){
   const choices=q?(list.filter(p=>p.key!==q.key).length):0;
   const alternatives=choices?choices+' other '+(choices===1?'choice.':'choices.'):'No other legal choice.';
   if(type==='loom'){
-   if(!q)return targetRow('Tether','No post in reach','Needs a post across the route.');
+   if(t.loomV1)return targetRow('Tether',t.loomV1.points.length+' custom '+(t.loomV1.points.length===1?'anchor':'anchors'),g.s.mode==='plan'?'':'Move between waves.',g.s.mode==='plan'?'loomMove':null,'Move');
+   const set=g.loomExperiment&&g.s.mode==='plan'?'<button class="minor loomOpen" data-do="loomMove">Set anchor</button>':'';
+   if(!q)return targetRow('Tether','No post in reach','Needs an anchor across the route.')+set;
    const n=q.crossings.length,post=(list.some(p=>p.key===q.key)?'':'Saved ')+q.label;
-   return targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle')
+   return set+targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle')
   }
   if(type==='urchin'){
    const gate=q&&(/Saved/.test(q.label)?q.label:'Gate '+letter(q.lane)+' · Bend '+(q.label.match(/(\d+)$/)?.[1]??1));
@@ -259,7 +268,7 @@ function workshop(g,t,i,sel) {
   const risk=t.type==='kiln'&&pressureQuote(g,i,1),hint=risk&&pressureStory(risk);
   const upgrade=lock?'<p class="note">Refit Keel between waves.</p>':rank(t)===1?
     price('upgrade',`${icon('arrow')}<span>Upgrade<small>${summary({...t,grade:1},g,i,true)}</small></span>`,cost,cash,'step',target(0)):
-    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small${b&&hint?' class="pressureHint"':''}>${b&&hint||k.notes[b]}</small></span>`,cost,cash,'branch',target(b))).join(''):
+    rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small${b&&hint?' class="pressureHint"':''}>${b&&hint||(b&&t.type==='loom'&&g.loomExperiment?'Place two wires that cover different parts of the trail.':k.notes[b])}</small></span>`,cost,cash,'branch',target(b))).join(''):
     rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small${hint?' class="pressureHint"':''}>${hint||(t.type==='loom'?loomMastery(g,t,i,b):k.perks[b])}</small></span>`,cost,cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
   const aim=placedTarget(g,t,i),keel=t.type==='keel';
@@ -282,6 +291,7 @@ export function waveActions(g,prefs,seconds=null){
 }
 export function controls(g,sel,prefs,seconds=null) {
   const s=g.s,i=sel.index,t=s.towers[i],type=sel.type;
+  if(sel.loomDraft)return {panel:loomDraftView(g,sel.loomDraft)};
   if(sel.aiming)return {panel:compassView(g,t||preview(g,sel).t,i)};
   if(t)return {panel:workshop(g,t,i,sel)};
   let title=waveForecast(g);
@@ -293,9 +303,11 @@ export function controls(g,sel,prefs,seconds=null) {
   if(i!=null) {
     const info=gear[type],cost=g.buildCost(type),low=cost>s.money,coverage=preview(g,sel),can=coverage.legal;
     const close=control('cancel','close','Cancel placement','minor closePick');
+    const set=type==='loom'&&g.loomExperiment&&s.mode==='plan'?'<button class="minor loomOpen" data-do="loomBuild">Set anchor</button>':'';
+    if(!can&&set)return {title,action:close+set,notice:'No fixed post here. Set a custom anchor.'};
     if(!can)return {title,action:`${close}<span class="placement">${type==='keel'?(keelReason[keelRestriction(g)]||keelPressureBlock(g,i)||'No reachable outlet'):type==='loom'?'Needs a crossing':'No lane in reach'}</span>`};
     notice=placementNotice(g,coverage);
-    action=`${close}${price('build','<span data-build>'+(low?'Need '+(cost-s.money)+' more':'Build '+info.name)+'</span>',cost,s.money,'primary',notice?'aria-describedby="placeCoverage"':'')}`;
+    action=`${close}${price('build','<span data-build>'+(low?'Need '+(cost-s.money)+' more':'Build '+info.name)+'</span>',cost,s.money,'primary',notice?'aria-describedby="placeCoverage"':'')}${set}`;
   } else if(type) {
     action=`${minor('cancel','close','Cancel')}<span class="placement">${gear[type].name} · ${gear[type].tag}</span>`;
   } else {

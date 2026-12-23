@@ -1,0 +1,88 @@
+name: Exact Loom check-only preview
+on:
+  push:
+    branches: [review/loom-check-only-20261222]
+permissions:
+  contents: read
+env:
+  KELP_HOSTED_VISUAL_QA: '1'
+  KELP_LOOM_APP_WORKER: '95ce8491d9b3ef27'
+  KELP_PRIVATE_LOOM_FUTURE_WORKER_SHA256: '9787f8101c11d3f6482d17ad850eac995d4987c82d91614f7ca3c26f35ba6da4'
+  KELP_FOUR_SEAS_OLD_COMMIT: '69477a63a8860d0c896b1242a27b69d3fa53bc00'
+  KELP_FOUR_SEAS_OLD_WORKER_SHA256: 'd6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6'
+jobs:
+  exact:
+    name: Exact Loom ${{ matrix.suite }}
+    if: github.ref_name == 'review/loom-check-only-20261222'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [model, chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - name: Pin candidate commit, all offline files, migration input and predecessor
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ && "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          sha256sum --check --status tests/loom-offline-files.sha256
+          [[ "$(find docs -type f | wc -l)" == 174 && "$(wc -l < tests/loom-offline-files.sha256)" == 174 ]]
+          printf '%s  %s\n' "$KELP_PRIVATE_LOOM_FUTURE_WORKER_SHA256" docs/sw.js | sha256sum --check --status
+          printf '%s  %s\n' f416151724646a2a6cc2ca7bbbe8cd89f987fd66ecdc7e6fb6eacbe9f3c88aae \
+            tests/four-seas-3390-integer-loom-direct-upgrade-fixture.json | sha256sum --check --status
+          baseline="$RUNNER_TEMP/kelp-3390-loom-check"
+          mkdir "$baseline"
+          git archive "$KELP_FOUR_SEAS_OLD_COMMIT" docs package.json | tar -x -C "$baseline"
+          printf '%s  %s\n' "$KELP_FOUR_SEAS_OLD_WORKER_SHA256" "$baseline/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_ROSTER_OLD_DOCS=$baseline/docs" "KELP_TARGETING_OLD_DOCS=$baseline/docs" \
+            "KELP_PRIVATE_LOOM_EXACT_OLD_DOCS=$baseline/docs" >> "$GITHUB_ENV"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: All current model and unchanged original regressions
+        if: matrix.suite == 'model'
+        run: npm run check && node tools/release-guard.cjs --artifact docs
+      - name: Install pinned browser
+        if: matrix.suite != 'model'
+        id: browser
+        run: npx playwright install --with-deps '${{ matrix.suite }}'
+      - name: Actual sizes, paid purchase and cold custom reopen
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        env:
+          KELP_LOOM_APP_AUTHORIZED_ORIGIN: 'http://127.0.0.1:4173'
+          KELP_LOOM_APP_PRIVATE_URL: 'http://127.0.0.1:4173/kelpchime/'
+        run: |
+          set -euo pipefail
+          mkdir -p test-results
+          node tools/serve.mjs >test-results/loom-serve.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null "$KELP_LOOM_APP_PRIVATE_URL"
+          node tests/loom-native-check.mjs '${{ matrix.suite }}'
+      - name: Direct old worker upgrade then cold offline; skip the intervening release
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          export KELP_PRIVATE_LOOM_EXACT_FUTURE_DOCS="$PWD/docs"
+          export KELP_PRIVATE_LOOM_FUTURE_WORKER="$KELP_LOOM_APP_WORKER"
+          node tests/loom-native-skip-version-check.mjs '${{ matrix.suite }}'
+      - name: Unchanged 16-family checks plus real Loom payment and both wires
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        run: node tests/placed-targeting-browser.mjs '${{ matrix.suite }}'
+      - name: Shared launcher, existing integer Cycle and new paid branch offline
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' && matrix.suite == 'chromium' }}
+        run: node tests/expansion.mjs compact landscape desktop
+      - name: Preserve native captures and failures; no deployment
+        if: ${{ !cancelled() && steps.browser.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: loom-${{ matrix.suite }}
+          path: test-results/
+          if-no-files-found: error
+          retention-days: 7
+

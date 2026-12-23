@@ -499,3 +499,14 @@
  #battle #commands[data-view=editor]:has(.placedWorkshop){min-height:0;max-height:100%;overflow:clip}
  #battle #commands[data-view=editor] #towerWorkshop:has(>.placedWorkshop){flex-shrink:1}
 }
+
+/* Tidal Loom editor: reserve readable status and permanent decision targets
+   rather than making a priced button scroll off the view. */
+#towerWorkshop .loomDraftFooter{grid-template-columns:minmax(0,1fr);gap:4px}
+#towerWorkshop .loomDraftFooter output{min-width:0;line-height:1.2;min-height:2.4em;overflow-wrap:anywhere;color:#fff4cf}
+#towerWorkshop .loomDraftFooter .orders{width:auto;justify-content:flex-end}
+#towerWorkshop .loomDraftFooter .orders button,#towerWorkshop .loomDraftBody .orders button,.placeAction .loomOpen{min-width:44px;min-height:44px;white-space:normal}
+#towerWorkshop .loomDraftBody .orders{display:flex;flex-wrap:wrap;gap:4px}
+#towerWorkshop .loomDraftBody button[aria-pressed=true]{outline:2px solid #f6dfa0;outline-offset:-3px}
+#towerWorkshop .loomOpen{min-width:44px;min-height:44px}
+#stage.pointing canvas{touch-action:none}

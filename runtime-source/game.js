@@ -6,6 +6,7 @@ import {at} from './routes.js';
 import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove,priorityOf} from './tactics.js';
 import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
 
+import {quoteLoom,validateLoom} from './loom-experiment.js';
 import {keelOffered,keelBuy,validKeelPhase} from './keel.js';
 
 export const aims = ['First','Strong','Hunt'];
@@ -63,10 +64,11 @@ function changeCourse(game,level){
 }
 
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false}={}) {
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false,loomAtlas=null}={}) {
     if(!safeKey(difficulties,difficulty))throw new RangeError('Unknown difficulty');
     this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster);
     if(!this.level)throw new RangeError('Unknown course');
+    this.loomExperiment=loomAtlas;
     this.rules=difficulties[difficulty];
     this.emit=emit;
     this.s={
@@ -112,19 +114,32 @@ export class Game {
     this.emit({kind:'build',index});
     return true;
   }
-  upgrade(index,branch) {
+  upgrade(index,branch,anchors) {
     const s=this.s,t=s.towers[index];
     if(!this.active||!t||!Number.isInteger(index)||rank(t)>=4||t.type==='keel'&&s.mode!=='plan')return false;
     if(branch===undefined)branch=rank(t)===3?branchOf(t):0;
     if(![0,1].includes(branch)||(!t.grade&&branch)||(rank(t)===3&&branch!==branchOf(t)))return false;
+    const nextGrade=rank(t)===3?4+branch:t.grade+1+branch;
+    let loom;
+    if(anchors!==undefined||t.loomV1){
+      if(t.type!=='loom'||s.mode!=='plan'||!(loom=quoteLoom(this,index,nextGrade,anchors??t.loomV1.points)))return false;
+    }
     const price=this.upgradeCost(t);
     if(s.money<price) return false;
     s.money-=price;
     if(this.rules.planCredit&&s.mode==='plan') t.credit+=price;
-    t.grade=rank(t)===3?4+branch:t.grade+1+branch;
+    t.grade=nextGrade;
+    if(loom)t.loomV1=loom.data;
     refit(this,index);updateLinks(this);
     this.emit({kind:'upgrade',index});
     return true;
+  }
+  setLoomAnchors(index,anchors) {
+    const t=this.s.towers[index];
+    if(!this.active||this.s.mode!=='plan'||t?.type!=='loom')return false;
+    const loom=quoteLoom(this,index,t.grade,anchors);
+    if(!loom)return false;
+    t.loomV1=loom.data;return true;
   }
   refund(index) {
     const t=this.s.towers[index];
@@ -302,7 +317,7 @@ export class Game {
   }
 
 
-  static restore(value,emit,expected=value?.difficulty) {
+  static restore(value,emit,expected=value?.difficulty,loomAtlas=null) {
     if(!value||typeof value!=='object')return null;
     let s;
     try{s=copy(value)}catch{return null}
@@ -314,7 +329,7 @@ export class Game {
     // the expanded score. Do not reinterpret saved swimmers or tower IDs.
     const layout=hasLayout(s.id)?s.layout??null:levels[s.id].layout;
     let game;
-    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout})}catch{return null}
+    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout,loomAtlas})}catch{return null}
     const current=game.level;
     const retired=revision===1&&current.retiredRoutes&&s.layout===undefined;
     if(!retired&&s.layout!==current.layout)return null;
@@ -348,6 +363,7 @@ export class Game {
 
         if(t.azimuth!==undefined||t.link!==t.tracking)delete t.tracking;
       }
+      if(t.loomV1!==undefined&&(incoming||retired||!validateLoom(game,i,t)))return false;
       if(incoming&&directed.includes(t.type)){
         const old=savedLink({level:oldLevel},i,t);
         if(!old)return false;
@@ -362,7 +378,7 @@ export class Game {
       }
       if(l.reefTrial&&t.type==='ram'){
         if(t.link!==null||t.azimuth!==undefined)return false
-      }else if(directed.includes(t.type)&&!savedLink(game,i,t))return false;
+      }else if(directed.includes(t.type)&&!t.loomV1&&!savedLink(game,i,t))return false;
       if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
         !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
         !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;

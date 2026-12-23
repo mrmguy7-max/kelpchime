@@ -13,6 +13,7 @@ import {SwimLayer,sampleChannel} from './swim.js';
 import {gatesFor,liftPorts,foreground,contact} from './ports.js';
 import {body,bar,enqueue,gesture,healthLayout} from './wake.js';
 import {loomContacts} from './loom-preview.js';
+import {drawCustomLoom,loomRenderQuote} from './loom-board.js';
 import {keelBuy,keelOutlets,keelDelay} from './keel.js';
 import {paintRegistered} from './map-registration.js';
 
@@ -428,7 +429,10 @@ function keelPreview(ctx,g,{i,t,legal}){
 function showReach(ctx,g,sel,info){
  const {i,t,type,aim,legal}=info;
  if(type==='keel')return keelPreview(ctx,g,info);
- if(type==='loom')return loomTether(ctx,g,i,t,aim,true,info.options);
+ if(type==='loom'){
+  const q=loomRenderQuote(g,i,t,sel.loomDraft);
+  return q?drawCustomLoom(ctx,g,i,q):loomTether(ctx,g,i,t,aim,true,info.options);
+ }
  const center=g.level.pads[i],s=stats(t),r=reach(g.level,s);
  const {oval,path,line,at,poly}=brush(ctx),tone=legal?gear[type].color:'#ff8766';
  ctx.save();
@@ -485,7 +489,10 @@ function drawingTethers(ctx,g,selected){
      else oval(q.x,q.y,3,2,'#18263665','#ffd59782',1)
     }
    }else if(t.type==='loom'){
-    if(selected!==i)loomTether(ctx,g,i,t,g.bearing(i,t))
+    if(selected!==i){
+     const q=loomRenderQuote(g,i,t);
+     if(q)drawCustomLoom(ctx,g,i,q);else loomTether(ctx,g,i,t,g.bearing(i,t))
+    }
    }else if(linked.includes(t.type)){
     const q=g.bearing(i,t);if(!q)continue;
     ctx.setLineDash([2,5]);
@@ -843,7 +850,7 @@ export class Board {
     }
   }
   // Selected labels sit above their towers, but never above swimmers.
-  if(info?.type==='loom')for(const m of loomContacts(l,info.aim,stats(info.t).strands)){
+  if(info?.type==='loom'&&!sel.loomDraft&&!info.t.loomV1)for(const m of loomContacts(l,info.aim,stats(info.t).strands)){
     const follow=m.kind==='follow';
     if(m.x!==m.bx||m.y!==m.by){
       const wire=[m.x,m.y,m.bx,m.by];
