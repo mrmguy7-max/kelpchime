@@ -93,7 +93,7 @@ try {
           await fits(t,frame+' Ember preview');
           if([568,844,390,1280].includes(w))await t.screenshot('preview');
         }
-        await t.act('cancel');
+        await t.act(await t.button('cancel').count()?'cancel':'trayClose');
       }
       await t.act('pause');await t.act('chart');await settle();
     }

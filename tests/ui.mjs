@@ -77,30 +77,44 @@ export class Player {
       // Reach offscreen towers with the same visible buttons as a player.
       if(key==='pick')for(let i=0;i<15;i++){
         const dir=await b.evaluate(e=>{
-          const r=e.getBoundingClientRect(),box=e.closest('.towerStrip').getBoundingClientRect();
+          const strip=e.closest('.towerStrip');
+          if(!strip)return 0; // The frozen v2 edition exposes its native cards without a modern scrolling roster.
+          const r=e.getBoundingClientRect(),box=strip.getBoundingClientRect();
           return r.left<box.left-.51?-1:r.right>box.right+.51?1:0
         });
         if(!dir)break;
         await this.act('browse','[data-id="'+dir+'"]')
       }
-      // A larger open ordinary workshop can intentionally overlap a lower pad.
-      // To reach that particular pad, use the real Done action, just like a
-      // player. Do not hide unexpected overlays or bypass pointer hit testing.
-      if(key==='site'&&await b.count()===1&&await b.evaluate(e=>{
-        const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-        return !e.contains(hit)&&!!hit?.closest('#towerWorkshop')&&!!document.querySelector('#towerWorkshop>.placedWorkshop')&&
-          !document.querySelector('#stage.pointing')
-      })){
-        await this.act('cancel');
-        assert(await b.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),
-          'Done must restore access to the previously covered native pad');
-      }
+      if(key==='site'&&await b.count()===1)await this.revealPad(b);
       await b[this.touch?'tap':'click']();
       this.noErrors();
     } catch(e) {
       await this.screenshot('failure-'+key,true);
       throw new Error(`${this.label} ${key}${attr} failed · ${await this.p.locator('body').innerText()}\n${e.message}`,{cause:e});
     }
+  }
+  // An ordinary opened information/roster panel may intentionally overlay
+  // lower pads. Reveal only through the same native Hide/Done a user presses.
+  // An unexpected obstruction or a pointing-state obstruction is still a failure.
+  async revealPad(button,point=null){
+    await this.p.locator('#seabed').waitFor({state:'hidden'});
+    for(let i=0;i<3;i++){
+      const action=await button.evaluate((e,q)=>{
+        const r=e.getBoundingClientRect(),hit=document.elementFromPoint(...(q||[r.x+r.width/2,r.y+r.height/2]));
+        if(e.contains(hit))return 'clear';
+        if(document.querySelector('#stage.pointing'))return null;
+        if(hit?.closest('#towerWorkshop')&&document.querySelector('#towerWorkshop>.placedWorkshop'))return 'cancel';
+        if(hit?.closest('#towerTray')&&document.querySelector('#towerTray:not([hidden])')){
+          return document.querySelector('#towerTray').dataset.placing==='true'?'cancel':'trayClose'
+        }
+        return null
+      },point);
+      if(action==='clear')return;
+      assert(action,'unexpected obstruction of native pad');
+      await this.act(action);
+      await this.p.evaluate(()=>new Promise(r=>requestAnimationFrame(r)));
+    }
+    assert.fail('Hide/Done did not restore native pad');
   }
   panel(name){return this.p.locator(`#sheet[open][data-panel="${name}"]`)}
   async money(){return Number(await this.p.locator('#wallet').innerText())}

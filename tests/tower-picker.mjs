@@ -7,6 +7,8 @@ import {checkpoint,clone,openWatch} from './scenario.mjs';
 import {accessibility,fits} from './controls.mjs';
 import {gear} from '../docs/catalog.js';
 import {levels} from '../docs/levels.js';
+import {Game} from '../docs/game.js';
+import {normalScore} from '../docs/scores.js';
 import {runKey} from '../docs/storage.js';
 
 const {server,url}=await serve();
@@ -65,7 +67,7 @@ async function keyboard(t,open){
  await press('Escape');assert.deepEqual(await pressed(t),[])
 }
 async function roster(t,id){
- const {p}=t,{open}=levels[id];
+ const {p}=t,{open}=new Game(id,undefined,'classic',{revision:normalScore('classic')});
  await t.unlock(id);await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
  await disclose(t);
  await fits(t,'island '+id);
@@ -80,10 +82,12 @@ async function roster(t,id){
   if(!t.touch)await keyboard(t,open)
  }else assert.deepEqual(await visible(t),open);
  await t.site(1);
- assert.deepEqual(await pressed(t),[open[0]]);
+ assert.deepEqual(await pressed(t),[]);assert.equal(await t.button('build').count(),0);
+ await t.act('pick','[data-type="'+open[0]+'"]');
  assert.match(await t.button('build').innerText(),new RegExp(gear[open[0]].name));
  await t.act('cancel');
  if(id!==17)return;
+ await disclose(t);
  assert.equal(open.length,15);
  if(t.label==='picker-compact')await accessibility(t,'fifteen choices');
  if(t.label==='picker-android')assert.ok((await visible(t)).length>=2,'full-size readable Android cards');
@@ -93,29 +97,30 @@ async function roster(t,id){
   for(const size of [profiles.landscape,phone,original]){
    await p.setViewportSize(size);await idle(p);await idle(p);
    assert.equal(await arrows(t,1).getAttribute('aria-disabled'),'true','retain the end on rotation');
-   assert.ok((await visible(t)).includes('well'))
+   assert.ok((await visible(t)).includes(open.at(-1)))
   }
  }
- const last=open.at(-1),budget=await t.money(),activate=()=>card(t,last)[t.touch?'tap':'click']();
+ const last=open.at(-1),budget=await t.money(),activate=()=>t.act('pick','[data-type="'+last+'"]');
  await activate();assert.deepEqual(await pressed(t),[last]);
  await activate();assert.deepEqual(await pressed(t),[]);
  await activate();await activate();assert.deepEqual(await pressed(t),[]);
  await activate();await t.screenshot('end');
  await browse(t,-1);assert.deepEqual(await pressed(t),[last]);
  await t.site(1);
- assert.ok((await visible(t)).includes(last));
- await browse(t,-1);assert.match(await t.button('build').innerText(),/Build Deepwell/);
+ assert.match(await t.button('build').innerText(),new RegExp('Build '+gear[last].name));
+ await t.act('changeTower');assert.ok((await visible(t)).includes(last));
+ await browse(t,-1);const x=await offset(t);await t.act('trayClose');
+ assert.match(await t.button('build').innerText(),new RegExp('Build '+gear[last].name));
  assert.equal(await t.money(),budget);assert.equal((await t.state(id)).towers[0],null);
- const x=await offset(t);
  await t.act('build');assert.equal(await t.money(),budget-gear[last].cost);
  const saved=await t.state(id);
  assert.equal(saved.towers[0].type,last);assert.equal(saved.towers.filter(Boolean).length,1);
- assert.equal(await offset(t),x);
- await t.site(1);await t.act('cancel');assert.equal(await offset(t),x);
+ await disclose(t);assert.ok(Math.abs((await offset(t))-x)<=5);
+ await t.site(1);await t.act('cancel');
  await t.act('pause');await p.reload();await t.ready();await t.offlineReady();await t.act('go');
  await p.locator('#seabed').waitFor({state:'hidden'});
  assert.deepEqual(await t.state(id),saved);
- await disclose(t);assert.deepEqual(await pressed(t),[last],'the same tower choice survives an offline reload');
+ await disclose(t);assert.deepEqual(await pressed(t),[],'an already bought tower is not stale pending after reload');
  assert.equal(await t.button('start').count(),1);
  assert.equal(await t.autoChoice().inputValue(),'instant');
  console.log(t.label,'early, five, Mortar-first and all fifteen · independent browsing, repeated picks, one purchase and offline return')

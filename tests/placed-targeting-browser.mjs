@@ -23,6 +23,7 @@ import {effectiveLoomWatch,finishLoomQuote} from './loom-shared-qualification.mj
 import {verifyWideRoster} from './wide-roster.mjs';
 import {verifySwimmerRim} from './swimmer-rim.mjs';
 import {verifyOrdinaryAttackPaint} from './ordinary-attack-paint.mjs';
+import {verifyRosterPreview} from './roster-preview-browser.mjs';
 
 const engine=process.argv.includes('webkit')?'webkit':'chromium';
 const record=process.argv.includes('record'),preview=process.argv.includes('preview');
@@ -477,7 +478,8 @@ try{
   await profile(desktop,'1366-keyboard-priority','dart');await profile(desktop,'1366-keyboard-ram','ram');
   await verifyWideRoster(browser,session.url);
   await verifySwimmerRim(browser,session.url);
-  await verifyOrdinaryAttackPaint(browser,session.url);
+   await verifyOrdinaryAttackPaint(browser,session.url);
+  await verifyRosterPreview(browser,session.url);
   await live(false);await live(true);await realRamBusy();
  }
  assert.equal(meta.failures.length,0,meta.failures.map(x=>x.name).join(', '));

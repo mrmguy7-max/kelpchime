@@ -85,7 +85,15 @@ async function checkRail(t,rect,why){
  try{fits(rect,t.label+' '+why)}
  catch(e){await t.p.screenshot({path:dir+'/'+t.p.viewportSize().width+'-'+why.replaceAll(' ','-')+'-FAILED.png'});throw e}
 }
-async function closeEdit(t){await t.act('cancel');}
+async function closeEdit(t,kind){
+ if(kind==='empty pad')await t.act('trayClose','[aria-label="Cancel tower placement"]');
+ else await t.act('cancel');
+ const p=t.p;
+ await p.locator('#towerTray').waitFor({state:'hidden'});
+ await p.locator('#towerWorkshop').waitFor({state:'hidden'});
+ assert.equal(await p.locator('#commands').getAttribute('data-view'),'closed',t.label+' '+kind+' returns to the ordinary board');
+ await p.locator('#towerLauncher').waitFor();
+}
 async function hold(t,{label,screenshot=false,normal=false}={}){
  const p=t.p;
  await board(p).waitFor();
@@ -118,7 +126,7 @@ async function hold(t,{label,screenshot=false,normal=false}={}){
   assert.deepEqual(paused.board,old.board,'hold label changes must not shift the battlefield');
   await accessibility(t,label+' held on '+type);
   if((screenshot||label==='Tempest No Bell')&&type==='built tower')await p.screenshot({path:dir+'/'+p.viewportSize().width+'-'+label.replaceAll(' ','-')+'.png',animations:'disabled'});
-  await closeEdit(t);
+  await closeEdit(t,type);
   assert.equal(await icon(p).count(),0);
   assert.doesNotMatch(await headline(p).ariaSnapshot(),/wave on hold/i);
  }

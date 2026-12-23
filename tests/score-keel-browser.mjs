@@ -79,6 +79,8 @@ try{
  for(const branch of [0,1,1])await t.issue(['upgrade',p,branch]);
  assert.equal(await t.money(),initialWallet+refit-825);
  await t.site(p+1);
+ assert.equal(await t.p.locator('#keelCoverage').count(),1,'Only the current visible Keel summary owns its ID');
+ assert.equal(await t.p.locator('#keelCoverage').isVisible(),true);
  assert.match(await t.p.locator('#keelCoverage').innerText(),/1 · Gate [AB].+2 · Gate [AB]/s);
  await t.screenshot('two-outlets');
  await t.act('cancel');

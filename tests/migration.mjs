@@ -72,7 +72,7 @@ try{
   await(await caches.open('qa-sentinel')).put('qa-marker',new Response('preserved'))
  });
  await t.act('audio');await t.act('settings');await t.act('toggle','[data-key="contrast"]');await t.act('dismiss');
- await t.act('go');await t.site(2);await t.act('build');await t.speed(2);
+ await t.act('go');await t.site(2);await t.act('pick','[data-type="dart"]');await t.act('build');await t.speed(2);
  assert.equal(await t.money(),55);await t.act('start');await t.p.waitForTimeout(570);await t.act('pause');
  const old=await data(t.p,2),v2=await saved(t.p,2);assert.ok(v2.tick>0);
  assert.deepEqual(await data(t.p,3),{});

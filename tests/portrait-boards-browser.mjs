@@ -23,7 +23,7 @@ async function model(p) {
   const css=p=>[r.x+b.dx+p.x*b.zoom,r.y+b.dy+p.y*b.zoom];
   function status(p) {
    const xy=css(p),n=document.elementFromPoint(...xy);
-   return {xy,through:!n?.closest('#dock .orders,#towerTray,#towerWorkshop,#watchForecast,#towerLauncher'),site:n?.closest('.post')?.dataset.id??null}
+   return {xy,through:!n?.closest('#dock .orders,#towerTray,#towerWorkshop,#watchForecast,#towerLauncher'),roster:!!n?.closest('#towerTray:not([hidden])'),site:n?.closest('.post')?.dataset.id??null}
   }
   const paths=l.routes.map(q=>[q.samples[0],...q.samples.filter((_,i)=>i%15===0),q.samples.at(-1)].map(status));
   const bells=b.ports.map(x=>({at:status(x.end),face:status({x:x.x,y:x.y}),bottom:status({x:x.x,y:l.portrait.bellBottom})}));
@@ -70,8 +70,10 @@ try{
      await t.act('trayOpen');const open=await model(t.p);
      assert.deepEqual(before.p,open.p,'roster changes actual camera');
      if(width<height){
-      assert(open.paths.flat().every(x=>x.through),'open controls cover swim path');
-      assert(open.bells.every(x=>x.at.through&&x.face.through&&x.bottom.through),'open controls cover painted impact');
+      assert(open.paths.flat().every(x=>x.through||x.roster),'only ordinary roster may temporarily overlay swim path');
+      assert(open.bells.every(x=>[x.at,x.face,x.bottom].every(v=>v.through||v.roster)),'ordinary roster is the only allowed Bell overlay');
+      await t.act('trayClose');const restored=await model(t.p);
+      assert.deepEqual(restored.p,before.p);assert(restored.paths.flat().every(x=>x.through));assert(restored.bells.every(x=>x.at.through&&x.face.through&&x.bottom.through));assert(restored.pads.every((v,i)=>v.site===String(i)));
      }
      if(process.env.KELP_SHOTS==='1')await t.p.screenshot({path:resolve(dir,name+'-open.png'),animations:'disabled'});
      const g=new Game(l.id);
