@@ -96,7 +96,8 @@ async function shore(t,size){
  await configure(t,{id:0,difficulty:'classic',wave:1,free:false});
  await buy(t,0,'keel');
  await t.act('site',id(0));
- assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Gates A/);
+ assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Automatic · updates each wave[\s\S]*Gates A/i);
+ assert.match(await t.p.locator('#keelCoverage .keelNote').innerText(),/Arrows show the crest moving toward the Bell/);
  for(const b of [0,1,1])await refit(t,b);
  assert.match(await t.p.locator('#posts button'+id(0)).getAttribute('aria-label'),/Dual Breakwater, rank 4/);
  await shot(t,'keel-rankedIV-wave1-'+size.width);
@@ -130,6 +131,8 @@ async function pressure(t,size){
  await t.act('upgrade',id(1));await t.act('confirmPressure');
  await t.act('site',id(1));
  assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/No active outlet/);
+ assert.match(await t.p.locator('#keelCoverage .keelNote').innerText(),/No reachable channel this wave/);
+ await shot(t,'keel-quiet-'+size.width);
  results.push({case:'paid-game pressure behavior persists in zero-cost Sandbox',size});
 }
 async function encore(t,size){

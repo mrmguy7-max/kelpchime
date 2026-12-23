@@ -148,6 +148,9 @@ jobs:
       - name: Show Keel outlet losses before a confirmed Kiln upgrade
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/keel-pressure-browser.mjs "${{ matrix.browser }}"
+      - name: Verify automatic Keel outlets and true crest direction after paid refits
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/keel-targeting-browser.mjs "${{ matrix.browser }}"
       - name: Keep Keel unlock and keyboard focus visible through cache changes
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
@@ -183,6 +186,7 @@ jobs:
           path: |
             test-results/coverage-${{ matrix.browser }}/
             test-results/keel-pressure-${{ matrix.browser }}/
+            test-results/keel-targeting-${{ matrix.browser }}/
             test-results/${{ matrix.browser }}-keel-*.png
             test-results/${{ matrix.browser }}-cache-*.png
             test-results/${{ matrix.browser }}-short-guide-*.png

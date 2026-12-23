@@ -397,33 +397,57 @@ function loomTether(ctx,g,i,t,target,selected=false,legalPosts=[]) {
  }else if(selected)at(p.x,p.y,1,()=>line('M-14 -14L14 14M-14 14L14 -14','#ff8766',4));
  ctx.restore()
 }
-function keelWake(ctx,r,start,end,bright){
- if(end<=start)return;
+function keelLine(r,start,end){
  const stroke=new Path2D(),a=sampleChannel(r,start),b=sampleChannel(r,end);
  stroke.moveTo(a.x,a.y);
  for(let n=start+4;n<end;n+=4){const p=sampleChannel(r,n);stroke.lineTo(p.x,p.y)}
  stroke.lineTo(b.x,b.y);
- const {line,at,path,grad,oval}=brush(ctx);
- if(!bright){
-   line(stroke,'#102437',8);line(stroke,'#64bcb8',5);line(stroke,'#edfff4',1.35);return
+ return stroke
+}
+function keelHeading(route,d){
+ const a=sampleChannel(route,d-5),b=sampleChannel(route,d+5);
+ return Math.atan2(b.y-a.y,b.x-a.x)
+}
+const keelGuide=new WeakMap();
+function keelMarks(r,q){
+ let m=keelGuide.get(q);
+ if(!m){
+   const {start,end}=q;
+   m={path:keelLine(r,start,end),start:sampleChannel(r,start+8),
+    arrows:[.50,.84].map(k=>{const d=start+k*(end-start);return {...sampleChannel(r,d),heading:keelHeading(r,d)}})};
+   keelGuide.set(q,m)
  }
- line(stroke,'#7ce6f0a0',6.1);line(stroke,'#c0fcfac0',1.25);
- const prior=sampleChannel(r,Math.max(start,end-5));
- const endAngle=Math.atan2(b.y-prior.y,b.x-prior.x);
- at(b.x,b.y,1,()=>{
-  path('M-20 -10Q-5 -13 -2 -7Q5 0 -2 7Q-5 13 -20 10Q-7 5 -9 0Q-7 -5 -20 -10Z',
-   grad(-20,0,2,0,'#49aac02d','#95e4e9bb','#e4fff7'),'#103e54',1.45);
-  line('M-14 -9Q-4 -10 0 -3Q2 0 0 3Q-4 10 -14 9','#effffa',1.7);
-  for(const side of [-1,1])oval(-13,side*11,2,1.55,'#d0fff4a4')
- },endAngle);
+ return m
+}
+function keelWake(ctx,r,start,end,grade,contrast){
+ if(end<=start)return;
+ const stroke=keelLine(r,start,end),b=sampleChannel(r,end),{line,at,path,grad,oval}=brush(ctx);
+ const heavy=grade>1&&grade%2,max=grade>=4;
+ const glint=contrast?'#fff7ce':heavy?'#ffedba':'#eafffc',deep='#12384c';
+ line(stroke,heavy?'#9797c883':'#7ce6f0a0',heavy?9.4:grade?6.6:5.4);
+ line(stroke,glint,heavy?2:1.25);
+ at(b.x,b.y,max?1.16:1,()=>{
+  const hull=heavy?'M-21 -13Q-6 -17 -2 -9Q4 -4 0 0Q4 4 -2 9Q-6 17 -21 13L-16 0Z':
+   'M-23 -9Q-10 -12 1 0Q-10 12 -23 9L-14 0Z';
+  path(hull,grad(-23,0,1,0,'#49aac02d',heavy?'#ad99cbe3':'#95e4e9bb',glint),deep,1.6);
+  line(heavy?'M-16 -12Q-3 -14 1 0Q-3 14 -16 12':'M-17 -8Q-8 -8 1 0Q-8 8 -17 8',glint,2);
+  if(grade)for(const side of [-1,1]){
+    oval(-13,side*(heavy?13:9),2.25,1.45,glint);
+    if(grade>1)line(heavy?'M-21 '+side*10+'l-5 '+side*4:'M-21 '+side*4+'q-5 '+side*2+' -10 '+side*2,glint,max?2:1.25)
+  }
+ },keelHeading(r,end));
 }
 function keelPreview(ctx,g,{i,t,legal}){
  const p=g.level.pads[i],{at,line}=brush(ctx);
  if(!legal)return at(p.x,p.y,1,()=>line('M-14 -14L14 14M-14 14L14 -14','#ff8766',4));
  keelOutlets(g,i,t).forEach((q,j)=>{
-  const r=g.level.routes[q.lane],tip=sampleChannel(r,q.start+18);
-  keelWake(ctx,r,q.start,q.end,false);
-  mark(ctx,String(j+1),tip.x,tip.y,8);
+  const {path,start,arrows}=keelMarks(g.level.routes[q.lane],q);
+  line(path,'#102437',8);line(path,'#64bcb8',5);line(path,'#edfff4',1.35);
+  for(const {x,y,heading}of arrows)at(x,y,1,()=>{
+    const tip='M-6 -6L3 0L-6 6';
+    line(tip,'#102437',5.35);line(tip,'#edfff4',2.6)
+  },heading);
+  mark(ctx,String(j+1),start.x,start.y,9);
  })
 }
 function showReach(ctx,g,sel,info){
@@ -868,7 +892,8 @@ export class Board {
     const remaining=Math.min(1,Math.max(0,(next-s.tick)/d)),{x,y}=keelMuzzle(foot,t.grade,j,art);
     if(!art)oval(x,y,4.5,3.7,remaining?'#223c4a':'#c3fff3','#162e3c',1.15);
     else if(!remaining&&cursor===null)at(x,y,1,()=>line('M-3 -3Q0 -1 2 -2','#c7fff1',1.2));
-    if(cursor!==null)keelWake(ctx,r,Math.max(q.start,cursor-40),cursor,true);
+    // Lead follows the exact damage cursor. Only trailing foam varies.
+     if(cursor!==null)keelWake(ctx,r,Math.max(q.start,cursor-(t.grade>=4?(t.grade%2?40:64):t.grade===2?50:36)),cursor,t.grade,this.contrast);
    })
   }
   const active=[];

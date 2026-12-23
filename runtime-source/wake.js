@@ -139,6 +139,20 @@ export function enqueue(list,e){
 const mix=(a,b,u)=>a+(b-a)*u;
 const point=(p,q,u)=>({x:mix(p.x,q.x,u),y:mix(p.y,q.y,u)});
 const clamp=u=>Math.max(0,Math.min(1,u));
+// Rank increases the silhouette modestly; fork A and B retain different
+// shapes, never imply extra contacts. No new timers, particles or assets.
+const weight=grade=>1+Math.min(3,grade>=4?3:grade>=2?2:grade||0)*.16;
+const polar=(p,a,r)=>({x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r});
+function crestMark(c,p,r,ink,u,contrast,shape=0){
+ const a=clamp(1-u),d=contrast?'#09253a':dk;
+ c.save();c.globalAlpha*=.72+.28*a;
+ const z=new Path2D();
+ for(let j=0;j<4;j++){
+  const t=j*tau/4+(shape?.785:0),q=polar(p,t,r),k=polar(p,t,r*.52);
+  z.moveTo(k.x,k.y);z.lineTo(q.x,q.y)
+ }
+ const {line}=brush(c);line(z,d,3.1);line(z,ink,1.25);c.restore()
+}
 function ray(g,p,q,color,w) {
   g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);
   g.lineWidth=w;g.strokeStyle=color;g.stroke()
@@ -228,9 +242,10 @@ function discharge(c,e,target,u,motion,wide,jet){
  const opacity=clamp((jet?.58:.78)-time)*(jet?2.85:2.12);
  if(opacity<=0||tail>=1)return;
  const {line,oval}=brush(c);
+ const rank=weight(e.grade);
  const width=t=>jet?1.76-.68*t:wide?
-   Math.min(12.4,L*.26,2.3+10.5*Math.sqrt(t))*(1+.09*Math.sin(12*t-time*16)):
-   Math.min(L*.2,2.2+2.7*t);
+   Math.min(12.4,L*.26,2.3+10.5*Math.sqrt(t))*Math.min(1.1,rank)*(1+.09*Math.sin(12*t-time*16)):
+   Math.min(L*.2,(2.2+2.7*t)*Math.min(1.14,rank));
  const stroke=(lo,hi,row)=>{
    const z=new Path2D();
    for(let i=0;i<=10;i++){
@@ -275,7 +290,7 @@ function discharge(c,e,target,u,motion,wide,jet){
        const q=at(front-.056*Math.cos(i*1.26),width(front)*i*.125);
        lip.lineTo(q.x,q.y)
      }
-     line(lip,'#ecffffec',1.58)
+     line(lip,'#ecffffec',e.grade>=4?2.05:1.58)
    }
  }
  c.restore()
@@ -298,11 +313,16 @@ function volley(c,e,u,motion,A,B,master){
    ray(c,trail,dest,ink+'c2',1.36);
    if(len<7)continue;
    at(dest.x,dest.y,1,()=>{
-     const d=Math.min(len,B?24:A?17:19);
-     line('M-'+d+' 0H0',dk,3.35);line('M-'+d+' 0H0',ink,1.95);
+     const d=Math.min(len,(B?24:A?17:19)*weight(e.grade));
+     line('M-'+d+' 0H0',dk,3.35*weight(e.grade));line('M-'+d+' 0H0',ink,1.95*weight(e.grade));
      path('M0 0L-7 -3.4L-5 0L-7 3.4Z',ice,dk,.88);
-     if(A&&d>10)line('M-'+d+' -2l3 2 -3 2',cream,1.4);
-     if(master&&B&&d>16)line('M-15 -2H-10M-15 2H-10',ice,.9)
+     if(e.grade>0&&d>9){
+       const k=Math.min(8,d-2);
+       line(`M-${k} -2.8L-${k-3} 0L-${k} 2.8`,B?ice:cream,1.65)
+     }
+     if(A&&d>10)line('M-'+d+' -2.7l3 2.7 -3 2.7',cream,1.6);
+     if(master&&B&&d>16)line('M-15 -2H-10M-15 2H-10',ice,1.3);
+     if(A&&master&&d>13)line('M-12 -4L-7 0L-12 4',cream,1.2)
    },Math.atan2(dest.y-origin.y,dest.x-origin.x))
  }
 }
@@ -381,31 +401,37 @@ export function gesture(ctx,e,level,motion,contrast=false) {
         ray(ctx,a,b,j<4?'#fff2ae':'#ffac5389',.66*(9-j))
       }
     }else ray(ctx,p,q,'#ffdda790',1);
-    const z=arc(v),R=B?7.2:5.8;
+    const z=arc(v),R=(B?7.2:5.8)*weight(e.grade);
     glow(z.x,z.y,R*2.4,['#ffad47ab','#feb24800']);
     oval(z.x,z.y,R,R,'#182d40','#ffcb6d',1.65);
     oval(z.x-1.7,z.y-2.1,2.2,2.2,cream);
     if(B)at(z.x,z.y,1,()=>line('M-5 2Q-1 6 4 2','#ffaa56',1.7),.43);
-    if(A)ring(ctx,z,R+2.6,'#ffd966',1.1,false,.91)
+    if(A)ring(ctx,z,R+2.6,'#ffd966',1.1,false,.91);
+    if(master)crestMark(ctx,z,R+4,B?ice:cream,u,contrast,B)
   }else if(e.type==='dart'){
    volley(ctx,e,u,motion,A,B,master)
   }else if(e.type==='lens'){
    for(const dest of e.targets){
     if(contactOnly(e.pose,dest)){sparkle(ctx,dest.x,dest.y,B?8:6,ice);ring(ctx,dest,8,cream,1.23);continue}
-    ray(ctx,p,dest,'#063151ad',B?7:4.8);ray(ctx,p,dest,'#67edf5',B?4.8:2.9);ray(ctx,p,dest,ice,B?2:1.25);
+    const w=weight(e.grade),tint=B?'#ffc879':A?'#9ff5ff':'#b6a7ff';
+    ray(ctx,p,dest,'#17264e',w*(B?7:4.8));ray(ctx,p,dest,tint,w*(B?4.4:2.9));ray(ctx,p,dest,ice,w*(B?2:1.25));
     if(B)ring(ctx,dest,master?10:7,cream,1.65,true,1);
-    sparkle(ctx,dest.x,dest.y,4.2,ice)
+    if(master)crestMark(ctx,dest,B?10:7,tint,u,contrast,B);
+    sparkle(ctx,dest.x,dest.y,4.2*w,ice)
    }
-   sparkle(ctx,p.x,p.y,B?7:5,ice)
+   sparkle(ctx,p.x,p.y,(B?7:5)*weight(e.grade),ice)
   }else if(e.type==='arc'){
     let prev=p;
     for(const dest of e.targets){
       const jag=new Path2D();jag.moveTo(prev.x,prev.y);
+      const dx=dest.x-prev.x,dy=dest.y-prev.y,L=Math.hypot(dx,dy)||1,w=weight(e.grade);
       for(let i=1;i<6;i++){
-       const z=point(prev,dest,i/6);jag.lineTo(z.x+Math.sin(e.index+i*4)*4,z.y+Math.cos(i*4+prev.y)*5)
+       const z=point(prev,dest,i/6),offset=Math.min(L*.15,5.2*w)*Math.sin(e.index+i*4+(motion?u*8:0));
+       jag.lineTo(z.x-dy*offset/L,z.y+dx*offset/L)
       }
-      jag.lineTo(dest.x,dest.y);line(jag,'#372763aa',3.8);line(jag,ice,B?2.3:1.43);
-      if(B)ring(ctx,dest,8,'#befaff',1,true,1);
+      jag.lineTo(dest.x,dest.y);line(jag,'#372763',3.8*w);line(jag,B?'#d9baff':'#69d9ff',2.7*w);line(jag,ice,1.12*w);
+      if(B)ring(ctx,dest,8*w,'#befaff',1.3,true,1);
+      else if(master)crestMark(ctx,dest,5.8,ice,u,contrast);
       prev=dest
     }
   }else if(e.type==='ember'){
@@ -415,41 +441,79 @@ export function gesture(ctx,e,level,motion,contrast=false) {
       const start=motion?point(p,q,clamp(u*u*1.24)):p;
       const d=Math.hypot(start.x-q.x,start.y-q.y);
       at(start.x,start.y,1,()=>{
-        const w=Math.min(d*.16,B?4:5);
-        poly([0,0,d*.68,-w,d*.59,-.6,d*.86,-w,d,0,d*.57,w,d*.7,.9,d*.28,w*.56],'#ff953e','#912d19b0',1.2);
-        line('M0 0H'+d,cream,1.65)
+        const w=Math.min(d*.16,(B?4:5)*weight(e.grade));
+        poly([0,0,d*.68,-w,d*.59,-.6,d*.86,-w,d,0,d*.57,w,d*.7,.9,d*.28,w*.56],grad(0,0,d,0,'#ffcb6b',B?'#ee593a':'#ff953e','#ffe9a7'),'#912d19b0',1.2);
+        line('M0 0H'+d,cream,1.65*weight(e.grade))
       },aim(p,q))
     }
-    sparkle(ctx,q.x,q.y,5,cream);
-    if(A)ring(ctx,q,11+5*v,cream,1.65,true)
+    sparkle(ctx,q.x,q.y,5*weight(e.grade),cream);
+    if(A)ring(ctx,q,(11+5*v)*weight(e.grade),cream,1.65,true);
+    if(B)crestMark(ctx,q,master?11:7,'#ffb57a',u,contrast,1)
     if(motion)for(const side of [-1,1])oval(q.x+side*(3+v*6),q.y-v*10,1.8,1.6,'#ffd472')
   }else if(e.type==='kelp'||e.type==='kiln'){
     const center=level.pads[e.index],r=e.range*Math.min(.97,v*.84+.18);
     const hot=e.type==='kiln';
-    ring(ctx,center,r,hot?'#ffb563b8':'#71ffcca8',1.75,true,1);
+    const w=weight(e.grade),tint=hot?(B?'#ffb269':'#ffe3a7'):(B?'#deeb8a':'#82f7ce');
+    ring(ctx,center,r,hot?'#623b36a8':'#15495ba8',3.4*w,true,1);
+    ring(ctx,center,r,tint,1.55*w,true,1);
+    // Small marks sit only on affected swimmers, not imaginary targets.
+    if(master)for(const hit of e.targets.slice(0,5))crestMark(ctx,hit,hot?6:7,tint,u,contrast,B);
     if(A)ring(ctx,center,r*.76,hot?'#ffdc9bbb':'#a6ffee91',1.2,false,1);
+    if(!hot&&r>6){
+     const swells=new Path2D(),spin=motion?v*.8:0;
+     for(let j=0;j<(master?4:3);j++){
+      const a=j*tau/(master?4:3)+spin,lo=a-.23,hi=a+.23;
+      swells.moveTo(center.x+Math.cos(lo)*r*.95,center.y+Math.sin(lo)*r*.95);
+      swells.quadraticCurveTo(center.x+Math.cos(a)*r*1.035,center.y+Math.sin(a)*r*1.035,center.x+Math.cos(hi)*r*.95,center.y+Math.sin(hi)*r*.95)
+     }
+     line(swells,tint,2*w)
+    }
     if(B)for(let i=0;i<5;i++){
      at(center.x,center.y,1,()=>path('M'+(r-4)+' -3l6 3l-6 3Z',cream),tau*i/5)
     }
-    if(hot)for(let j=0;j<4;j++)at(p.x,p.y,1,()=>line('M-3 0q7 -8 0 -19','#ffe7a3ac',1.75),j*.39-.58)
+    if(hot){
+     const charge=clamp(e.pressure??.55),height=(10+charge*12)*w,steam=new Path2D();
+     for(let j=-1;j<=1;j++){
+      const x=p.x+j*3*w;
+      steam.moveTo(x,p.y);steam.bezierCurveTo(x+j*3,p.y-height*.42,x-j*4+Math.sin(v*6+j)*2,p.y-height*.68,x+j*5,p.y-height)
+     }
+     line(steam,'#783f3bb0',4*w);line(steam,B?'#ffbc7e':'#fff1cd',1.9*w);
+     if(master&&B)ring(ctx,p,4+charge*6,cream,1.3,false,.55)
+    }
+    else if(master&&A)ring(ctx,center,r*.91,'#c4fff1a8',1.4,false,1)
   }else if(e.type==='buoy'){
-    ray(ctx,p,q,'#9fffd08e',B?4:2.5);ring(ctx,p,10+v*8,mint,1.5);
+    const w=weight(e.grade);
+    ray(ctx,p,q,'#174d55a0',w*3.4);ray(ctx,p,q,'#9fffd08e',w*(B?3.4:2));ring(ctx,p,(10+v*8)*w,mint,1.5);
+    if(master)ring(ctx,q,B?10:8,mint,1.4,B,1);
+    if(A){const k=motion?v:.55,z=point(p,q,k);at(z.x,z.y,w,()=>line('M-5 -3L0 0L-5 3M1 -3L6 0L1 3',mint,1.35),aim(p,q))}
     if(A)for(const k of [.25,.55,.85]){const z=point(p,q,k);ring(ctx,z,4.5,mint,1.2,false,1)}
     if(B){ring(ctx,p,17,mint,1.5,true,1);ring(ctx,q,9,mint,1.4,true,1)}
     const z=point(p,q,v);sparkle(ctx,z.x,z.y,4.3,mint)
   }else if(e.type==='chorus'){
-    for(const dest of e.targets)for(let j=0;j<(A?3:2);j++){
-      const z=point(p,dest,clamp(v-j*.17));ring(ctx,z,B?10-j*3:6-j,'#ffe4f9',1.55,false,1)
+    for(const dest of e.targets){
+      for(let j=0;j<(A?3:2);j++){
+       const z=point(p,dest,clamp(v-j*.17)),r=(B?10-j*3:6-j)*weight(e.grade);
+       ring(ctx,z,r,'#573653',3,false,1);ring(ctx,z,r,B?'#ffd3ed':'#fbcaff',1.5,false,1)
+      }
+      if(master)ring(ctx,dest,B?9:6,'#ffd4ed',1.5,B,1)
     }
   }else if(e.type==='hook'){
     const d=v*2,progress=d<1?d:2-d,z=point(p,q,progress);
     if(!motion)ray(ctx,p,q,'#baffef',1.39);
-    at(z.x,z.y,B?1.26:1,()=>{
+    at(z.x,z.y,(B?1.26:1)*weight(e.grade),()=>{
       line('M-18 -2Q-8 3 0 0','#aaffec88',3.2);
-      path('M-5 -11Q17 0 -5 11Q4 0 -5 -11Z','#fff1ca','#126066',1.6)
+      path('M-5 -11Q17 0 -5 11Q4 0 -5 -11Z',grad(-6,0,7,0,'#81ddce','#fff1ca'),'#126066',1.6);
+      if(e.grade>0)line('M-3 -8Q8 0 -3 8',ice,1.25);
+      if(A)line(master?'M-22 0H-10':'M-17 0H-8','#b3fff0',1.4);
+      if(B)line(master?'M-12 -9Q3 0 -12 9':'M-9 -8Q3 0 -9 8',ice,1.35)
     },aim(p,q)+(d>1?Math.PI:0))
   }else if(e.type==='urchin'){
-    burst(ctx,q,A?19:12,v,A?'#ffafcf':cream,motion,A?6:3)
+    const w=weight(e.grade),r=(A?19:12)*w;
+    burst(ctx,q,r,v,A?'#ffafcf':cream,motion,A?6:3);
+    // Project only the actual trap contact. Piercing gets rose spines;
+    // reserve branch gets a clean bright shell, not fake nearby traps.
+    if(A)for(let j=0;j<5;j++)at(q.x,q.y,1,()=>poly([3,-1.5,r*.72,0,3,1.5],'#ffc3db','#60364c',.8),j*tau/5+v*.3);
+    else if(B)ring(ctx,q,r*.55,cream,1.35,false,1)
   }else if(e.type==='shoal'){
     const home=e.homeAfter,returning=!!home&&motion&&v>.36;
     const z=returning?point(q,home,(v-.36)/.64):point(p,q,home&&motion?Math.min(1,v/.36):v);
@@ -457,22 +521,28 @@ export function gesture(ctx,e,level,motion,contrast=false) {
     const count=B?5:3;
     at(z.x,z.y,1,()=>{
      for(let j=-Math.floor(count/2);j<=Math.floor(count/2);j++){
-      at(j*2,j*5,.76,()=>{
+      at(j*2,j*5,.76*weight(e.grade),()=>{
        line('M-15 0L-5 0','#9beaf49d',1.3);
        path('M-6 0Q1 -6 9 0Q1 6 -6 0L-10 -3L-9 3Z',A?cream:ice,'#0d546e',1.1);
-       line('M-4 -1L5 0','#91e7dd',1.3)
+       line('M-4 -1L5 0','#91e7dd',1.3);
+       if(master)line(B?'M-17 -2L-7 -2':'M-3 -3L2 -4',cream,1.1)
       },j*.18)
      }
     },returning?aim(q,home):aim(p,q))
   }else if(e.type==='loom'&&Array.isArray(e.ends)&&Array.isArray(e.wire)){
     const origin=level.pads[e.index];
     for(const id of new Set(e.wire))if(e.ends[id-1])
-      ray(ctx,origin,e.ends[id-1],id===2?'#ffe1a0':ice,A?3.1:1.75);
+      {const end=e.ends[id-1],w=weight(e.grade);ray(ctx,origin,end,'#152f52b0',3.9*w);ray(ctx,origin,end,id===2?'#ffe1a0':ice,(A?2.2:1.4)*w);}
     const visible=e.targets.slice(0,4);
     if(e.wire.includes(2)&&!e.wire.slice(0,4).includes(2))visible.push(e.targets[e.wire.indexOf(2)]);
-    for(const hit of visible)if(hit)sparkle(ctx,hit.x,hit.y,B?4.7:8.2,cream)
+    for(const hit of visible)if(hit){
+      const r=(B?5.2:8.2)*weight(e.grade);
+      sparkle(ctx,hit.x,hit.y,r,cream);
+      if(B)ring(ctx,hit,r+2,ice,1.35,true,1);
+      else if(e.grade>0)crestMark(ctx,hit,r+2,ice,u,contrast,0)
+    }
   }else if(e.type==='loom'){
-    if(e.targets.some(hit=>!e.follow?.includes(hit.id)))ray(ctx,level.pads[e.index],e.end,ice,A?3.1:1.75);
+    if(e.targets.some(hit=>!e.follow?.includes(hit.id))){ray(ctx,level.pads[e.index],e.end,'#152f52b0',3.8*weight(e.grade));ray(ctx,level.pads[e.index],e.end,ice,(A?2.2:1.4)*weight(e.grade))}
     const visible=e.targets.slice(0,4);
     if(e.follow?.length&&!visible.some(hit=>e.follow.includes(hit.id))){
       const mark=e.targets.find(hit=>e.follow.includes(hit.id));if(mark)visible.push(mark)
@@ -481,15 +551,33 @@ export function gesture(ctx,e,level,motion,contrast=false) {
       if(e.follow?.includes(hit.id)){
         const r=motion?5+7*u:8;
         ring(ctx,hit,r,'#10293a',3);ring(ctx,hit,r,'#abfff0',1.65,true)
-      }else sparkle(ctx,hit.x,hit.y,B?4.7:8.2,cream)
+      }else{
+        const r=(B?5.2:8.2)*weight(e.grade);sparkle(ctx,hit.x,hit.y,r,cream);
+        if(B)ring(ctx,hit,r+2,ice,1.35,true,1);
+        else if(e.grade>0)crestMark(ctx,hit,r+2,ice,u,contrast,0)
+      }
     }
   }else if(e.type==='well'){
-    for(const dest of e.targets){ray(ctx,p,dest,'#c6c1ff8c',1.2);ring(ctx,dest,A?15:10,'#d6d6ff',1.79,true)}
+    for(const dest of e.targets){
+     const w=weight(e.grade),r=(A?15:10)*w;
+     ray(ctx,p,dest,'#695f9db0',2.7*w);ray(ctx,p,dest,'#cebbffb0',1.25*w);
+     ring(ctx,dest,r,'#d6d6ff',1.65,true);
+     if(A)ring(ctx,dest,r*.69,'#aa99ff',1.6,false,1);
+     else if(e.grade===1)ring(ctx,dest,r*.71,'#bcb1ff',1.3,false,1);
+     // The slow orbit is a tether mark, not a damaging impact.
+     if(e.grade>0){const t=motion?v*tau:0;
+      for(let i=0;i<(master?3:2);i++){
+       const z=polar(dest,t+i*tau/(master?3:2),r*.91);
+       oval(z.x,z.y,B?1.65:2.1,B?1.65:2.1,'#e8deff','#453a81',.7)
+      }
+     }
+    }
   }
  }else if(e.kind==='impact'){
    if(motion&&u<.42)glow(e.x,e.y,16,['#fff7cfbe','#ffbe674a','#ff983500']);
-   burst(ctx,e,A?38:B?22:27,u,A?'#ffd284':'#fff1ab',motion,A?6:4);
-   if(A||B)ring(ctx,e,(B?8:23)*v,'#ff995e',2.1,B)
+   burst(ctx,e,(A?38:B?22:27)*weight(e.grade),u,A?'#ffd284':'#fff1ab',motion,A?6:4);
+   if(A||B)ring(ctx,e,(B?8:23)*v*weight(e.grade),'#ff995e',2.1,B);
+   if(master)crestMark(ctx,e,B?19:28,cream,u,contrast,B)
  }else if(e.kind==='leak'||e.kind==='crack'){
    burst(ctx,e,25,u,'#ff9373',motion,4)
  }else if(e.kind==='pop'){
