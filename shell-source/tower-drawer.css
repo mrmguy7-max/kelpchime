@@ -633,3 +633,12 @@
  #hud .heading h2{font-size:clamp(14px,11.75cqi,18px);line-height:1;margin-top:5px;overflow:visible}
  #hud .heading h2.longTitle{font-size:clamp(14px,10.85cqi,15.5px);line-height:15px;margin-top:3px}
 }
+
+/* Use the full short side dock for complete placement details and actions. */
+@media(orientation:landscape) and (max-height:450px){
+ #battle #dock:has(#towerTray[data-placing=true]){padding-inline:calc(5px + var(--l)) calc(5px + var(--r))}
+ #towerTray[data-placing=true]{padding:4px 5px}
+ #towerTray[data-placing=true] #buildCard{gap:2px}
+ #towerTray[data-placing=true] .towerDescription{margin:1px 0}
+ #towerTray[data-placing=true] .placeAction .placement{font-size:13px;line-height:1.25}
+}

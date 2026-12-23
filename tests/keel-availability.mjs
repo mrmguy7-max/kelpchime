@@ -34,7 +34,18 @@ async function run(engine,width,height){
  };
  const site=async index=>{
    const control=t.button('site','[data-id="'+index+'"]');
-   if(touch)await control.tap();else{await control.focus();await t.p.keyboard.press('Enter')}
+   if(touch){
+    // The opened roster may legitimately overlay a pad on short/narrow layouts.
+    // Use the same native Hide button as a player; unexpected obstructions still fail.
+    const preview=await control.getAttribute('data-preview'),label=await control.getAttribute('aria-label');
+    await t.revealPad(control);
+    // A blocked pending Keel must remain blocked after hiding, never silently become Harpoon.
+    if(preview==='blocked'){
+     assert.equal(await control.getAttribute('data-preview'),preview);
+     assert.equal(await control.getAttribute('aria-label'),label);
+    }
+    await control.tap();
+   }else{await control.focus();await t.p.keyboard.press('Enter')}
  };
  try {
   await t.offlineReady();await c.setOffline(true);
@@ -54,6 +65,15 @@ async function run(engine,width,height){
   assert.match(await card(t).innerText(),/1 per watch/);
   assert.equal(await card(t).getAttribute('aria-description'),'One Leviathan Keel per watch');
   assert.equal(await card(t).getAttribute('aria-pressed'),'true');
+  if(touch){
+   // Explicitly exercise Hide in the retained pending-selection state on all touch profiles.
+   const blocked=t.button('site','[data-id="'+second+'"]');
+   const label=await blocked.getAttribute('aria-label');assert.match(label,/Keel cannot build here/);
+   await t.act('trayClose');await t.p.locator('#towerTray').waitFor({state:'hidden'});
+   assert.equal(await t.button('trayOpen').getAttribute('aria-expanded'),'false');
+   assert.equal(await blocked.getAttribute('data-preview'),'blocked');
+   assert.equal(await blocked.getAttribute('aria-label'),label);
+  }
   await site(second);
   assert.match(await t.p.locator('#commands').innerText(),/One Leviathan Keel per watch/);
   assert.match(await t.p.locator('#buildCard .previewHeading b').innerText(),/Leviathan Keel/);

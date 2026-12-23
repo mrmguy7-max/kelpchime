@@ -208,6 +208,16 @@ async function fullNames(name){
     const build=t.button('build'),cancel=t.button('cancel'),exit=await cancel.boundingBox();
     assert(exit.width>=43.9&&exit.height>=43.9,name+' '+n+': Cancel remains touch-sized '+JSON.stringify(exit));
     const g=await geometry(p);assert(g.controls&&g.overlaySafe,name+' active placement remains within the side dock');
+    const description=p.locator('#buildCard .towerDescription');
+    assert.equal(await description.textContent(),gear[key].info);
+    await unclipped(description,name+' complete description '+n);
+    const actions=p.locator('#buildCard .placeAction');
+    assert(await cancel.evaluate(e=>{const r=e.getBoundingClientRect(),d=e.closest('#commands').getBoundingClientRect();return r.top>=d.top&&r.bottom<=d.bottom+.5&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),name+' actual Cancel remains inside and hittable');
+    if(key==='keel'){
+     const reason=actions.locator('.placement');assert.match(await reason.innerText(),/Build Keel between waves/);
+     await unclipped(reason,name+' Keel wave restriction');
+     assert(await reason.evaluate(e=>{const r=e.getBoundingClientRect(),d=e.closest('#commands').getBoundingClientRect();return r.top>=d.top&&r.bottom<=d.bottom+.5}),name+' whole blocked reason inside dock');
+    }
     if(await build.count()){
      const c=await build.boundingBox();assert(c.width>=44&&c.height>=44&&c.x>=exit.x+exit.width);
      await unclipped(build.locator('[data-build]'),name+' Build '+n);
