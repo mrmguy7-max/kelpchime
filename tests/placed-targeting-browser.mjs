@@ -10,6 +10,7 @@ import {gear,linked,partners} from '../docs/catalog.js';
 import {Game,rank,priorityOf,titleOf,aimCycle} from '../docs/game.js';
 import {normalScore} from '../docs/scores.js';
 import {autoRam} from '../docs/tactics.js';
+import {keelChoices,keelOutlets} from '../docs/keel.js';
 import {ramDialNote} from '../docs/controls.js';
 import {KEY,runKey} from '../docs/storage.js';
 import {launch,options,watchPage,compact,phone,desktop} from './ui.mjs';
@@ -225,6 +226,27 @@ async function priority(t,g,i,sample){
   await show(t,sample,(name===initial?'wrapped-':'')+name.toLowerCase(),new RegExp('^'+name+'$'));
  }
 }
+async function keelCycle(t,g,i,sample){
+ const tower=g.s.towers[i],options=keelChoices(g,i,tower),pack=()=>keelOutlets(g,i,tower).map(q=>[q.lane,q.start,q.end]);
+ const auto=pack();await show(t,sample,'automatic-channel',/outlet/i);
+ const available=options.length>1||options.length===1&&g.level.routes.length>1;
+ assert.equal(await t.button('turn').count(),Number(available));
+ assert.equal(await workshop(t).locator('[data-do=aim],[data-do=point],[data-do=trackRam]').count(),0);
+ if(!available)return;
+ assert.match(await nativeTargetName(t),/Auto.*Cycle/);
+ const seen=new Set();
+ for(let n=0;n<options.length;n++){
+  await action(t,'turn');assert(g.turn(i));const saved=(await gameState(t,g.s)).towers[i];
+  assert.deepEqual(saved.keelAim,tower.keelAim,'native Cycle persists the same exact reachable channel');
+  const key=JSON.stringify(saved.keelAim);assert(saved.keelAim&&!seen.has(key));seen.add(key);
+  assert.match(await nativeTargetName(t),/Manual.*Gate [A-Z].*Cycle/);
+  await show(t,sample,'manual-channel-'+(n+1),/Gate [A-Z].*%/);
+  if(n===0&&options.length>1)assert.notDeepEqual(pack(),auto,'first Cycle chooses a genuinely different stretch');
+ }
+ assert.equal(seen.size,options.length);await action(t,'turn');assert(g.turn(i));
+ assert.equal((await gameState(t,g.s)).towers[i].keelAim,undefined);assert.deepEqual(pack(),auto);
+ await show(t,sample,'restored-automatic-channel',/outlet/i);assert.match(await nativeTargetName(t),/Auto.*Cycle/);
+}
 async function review(t,type,sample){
  const {g,i}=placedFixture(type,{choices:['loom','urchin'].includes(type)?2:0,
   prefer:sample.prefer??(record?(type==='loom'?8:type==='urchin'?4:3):undefined)});
@@ -235,6 +257,7 @@ async function review(t,type,sample){
  if(partners.includes(type)){assert.equal(await row(t).locator('button').count(),0);await priority(t,g,i,sample)}
  else if(linked.includes(type)||type==='loom'||type==='urchin')await cycle(t,g,i,sample);
  else if(type==='ram')await ram(t,g,i,sample);
+ else if(type==='keel')await keelCycle(t,g,i,sample);
  else{
   await show(t,sample,'read-only',type==='kelp'?/Area pulse/:type==='kiln'?/Pressure vent/:/outlet/i);
   assert.equal(await workshop(t).locator('[data-do=aim],[data-do=turn],[data-do=point],[data-do=trackRam]').count(),0);
@@ -358,6 +381,16 @@ async function review(t,type,sample){
    assert.deepEqual(await camera(t.p),stamp);
   }
   await action(t,'cancel');
+  if(type==='keel'){
+   // A paid rank-IV manual choice remains readable but immutable in combat.
+   await openPlaced(t,g,i,4);await action(t,'turn');
+   const chosen=(await gameState(t,g.s)).towers[i].keelAim;assert(chosen);
+   await action(t,'cancel');await t.act('start');await t.button('ring').waitFor();
+   await openPlaced(t,g,i,4);assert.equal(await t.button('turn').count(),0);
+   assert.match(await workshop(t).locator('#targetNote').textContent(),/Changes between waves/);
+   const active=await gameState(t,g.s);assert.equal(active.mode,'sail');assert.deepEqual(active.towers[i].keelAim,chosen);
+   await show(t,sample,'live-locked-manual-channel',/Gate [A-Z].*%/);await action(t,'cancel');
+  }
  }
  await assertWorker(t,release);t.noErrors();delete sample.start;
 }
@@ -460,7 +493,9 @@ async function realRamBusy(){
  }finally{await c.close()}
 }
 try{
- if(record){
+ if(process.argv.includes('keel-only')){
+  for(const size of [compact,phone,{width:568,height:320}])await profile(size,size.width+'-keel','keel');
+ }else if(record){
   for(const [type,size,name] of [['dart',phone,'390-auto-priorities'],['ram',phone,'390-ram-auto-fixed'],
    ['loom',compact,'320-loom-post-cycle'],['urchin',compact,'320-urchin-bend-cycle'],['kelp',compact,'320-kelp-passive-and-dismiss']])await profile(size,name,type);
  }else if(preview){

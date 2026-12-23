@@ -157,5 +157,5 @@ if(!subset.length){
   assert(a.perfect*100>=10*a.attempts&&a.perfect*3<a.attempts,name+' Surge paid full-heart solo should remain attainable but a minority (10% to <33.33%)');
  }
  assert(surge.filter(r=>[11,17].includes(r.id)).every(r=>!r.paidSolo.perfect&&!r.manualPaid.perfect),'regional bosses must not allow perfect standalone Surge Keel');
- console.log('Paid Surge policy comparison',JSON.stringify({legacy:totals('legacyPaid'),auto,manual,legacyPerfectMaps:surge.filter(r=>r.legacySolo.length).map(r=>r.id),autoPerfectMaps:surge.filter(r=>r.solo.length).map(r=>r.id),manualPerfectMaps:surge.filter(r=>r.manualPaid.perfect).map(r=>r.id)}));
+ console.error('Paid Surge policy comparison',JSON.stringify({legacy:totals('legacyPaid'),auto,manual,legacyPerfectMaps:surge.filter(r=>r.legacySolo.length).map(r=>r.id),autoPerfectMaps:surge.filter(r=>r.solo.length).map(r=>r.id),manualPerfectMaps:surge.filter(r=>r.manualPaid.perfect).map(r=>r.id)}));
 }
