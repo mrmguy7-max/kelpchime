@@ -6,7 +6,7 @@ const ink='#071d31';
 export const loomRenderQuote=(g,pad,t,editor)=>{
  if(editor){
    const view=editor.state(),q=view.quote;
-   return {points:view.points,anchors:q?.anchors||(q?.first?[q.first]:[]),draft:true,grade:view.grade}
+   return {points:view.points,anchors:q?.anchors||(q?.first?[q.first]:[]),draft:true,grade:view.grade,spots:view.spots}
  }
  return t?.loomV1?currentLoomQuote(g,pad,t):null
 };
@@ -19,7 +19,13 @@ export function drawCustomLoom(ctx,g,pad,view){
     ctx.save();ctx.beginPath();ctx.arc(base.x,base.y,r,0,Math.PI*2);ctx.clip();
     for(const [rings,tint,stroke] of [[a.bank,'#a8f6b317','#9be9a96b'],[a.moorings,'#f8da7218','#ffcf7a86']])
       for(const ring of rings)poly(ring.flatMap(q=>[q.x,q.y]),tint,stroke,1.1);
+    for(const ring of a.obstacles??[])poly(ring.flatMap(q=>[q.x,q.y]),'#f57d681f','#f9957c46',12);
     ctx.restore();
+    // Every offered dot has passed the selected anchor geometry/pair quote.
+    for(const point of view.spots??[]){
+      oval(point.x,point.y,6,6,'#08352beb','#baffd8',1.5);
+      oval(point.x,point.y,2,2,'#e9ffdf');
+    }
  }
  view.points.forEach((point,i)=>{
   const a=view.anchors[i],bright=a?(i?'#ffe1a0':'#f2f9ff'):'#faa782';
@@ -48,3 +54,6 @@ export function drawCustomLoom(ctx,g,pad,view){
  });
  ctx.restore()
 }
+
+
+

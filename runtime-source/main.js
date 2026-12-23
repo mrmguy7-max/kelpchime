@@ -977,7 +977,7 @@ function handle(key,data) {
     case 'loomAbort':loomClose();break;
     case 'loomClear':if(sel.loomDraft){sel.loomDraft.clear();renderWatch();loomFocus()}break;
     case 'loomStep':if(sel.loomDraft){sel.loomDraft.step(id);renderWatch();loomFocus()}break;
-    case 'loomHint':if(sel.loomDraft){loomRedraw(sel.loomDraft.suggest()?'':'No suitable hint for this selection. Try a different bend.');loomFocus()}break;
+    case 'loomHint':if(sel.loomDraft){loomRedraw(sel.loomDraft.suggest()?'':'No other suggested spot. Tap a different bank or change the other anchor.');loomFocus()}break;
     case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim){
       choose({...sel,aiming:true});$('azimuth')?.focus({preventScroll:true})
     }break;
@@ -1361,3 +1361,4 @@ applyPrefs();
 switchScreen('home');
 requestAnimationFrame(animate);
 document.fonts.ready.then(resize);
+

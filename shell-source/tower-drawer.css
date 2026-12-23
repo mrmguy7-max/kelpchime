@@ -502,6 +502,10 @@
 #towerWorkshop .loomTargets .targeting{flex:1 1 0;width:auto}
 #towerWorkshop .loomTargets .loomOpen{flex:0 0 auto;padding:3px 6px;font-size:12px}
 #towerWorkshop .loomDraftFooter{gap:4px;align-items:end}
+@media(orientation:landscape) and (max-height:450px){
+ #towerWorkshop .loomDraftFooter{grid-template-columns:minmax(0,1fr);gap:2px}
+ #towerWorkshop .loomDraftFooter .orders{justify-self:end}
+}
 #towerWorkshop .loomDraftFooter output{display:block;min-width:0;font-size:11.5px;line-height:1.14;overflow-wrap:anywhere;color:#fff4cf}
 #towerWorkshop .loomDraftFooter .orders button{padding-inline:5px}
 #towerWorkshop .loomDraftBody .loomSteps{display:flex;gap:4px;width:auto;margin:0}
@@ -649,3 +653,4 @@
 
 #towerWorkshop .towerTally{grid-column:1/-1;color:var(--gold);font-size:11px;line-height:1.15}
 #towerWorkshop .towerTally [data-tower-kills]{font-weight:700}
+

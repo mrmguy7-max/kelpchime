@@ -2,6 +2,7 @@ import {anchorDraft} from './anchor-draft.js';
 import {quoteAnchorPointers} from './anchor-engine-bridge.js';
 import {rank} from './game.js';
 import {gear} from './catalog.js';
+import {reach} from './tactics.js';
 
 const wide=grade=>grade===3||grade===5;
 export const customLoom=(g,sel)=>!!g?.loomExperiment&&sel?.index!=null&&g.s.mode==='plan'&&
@@ -9,7 +10,7 @@ export const customLoom=(g,sel)=>!!g?.loomExperiment&&sel?.index!=null&&g.s.mode
 const notice={
  'in-trail':'Choose outside the swim lane.','objective-clearance':'Leave room by the Bell or gate.',
  'out-of-reach':'Too far from the Loom.','near-pad':'Move away from tower pads.',
- 'off-bank':'Choose a bank or mooring.','obstacle':'Choose away from the obstacle.',
+ 'off-bank':'Choose a bank or mooring.','obstacle':'Choose away from the marked obstacle.','board-edge':'Leave room at the map edge.',
  'duplicate-crossing':'Cross a different stretch of trail.',
  'no-crossing':'The wire must cross a swim lane.','needs-second':'Choose the second anchor.',
  'stale':'Watch changed. Reopen anchors.'
@@ -31,9 +32,41 @@ export function openLoomDraft(g,sel,action,branch=0){
    if(action==='upgrade')return g.upgrade(i,branch,q.points);
    return g.setLoomAnchors(i,q.points)
  }});
- let last=null;
+ // Finite, real legal spots sampled once per draft. They are conveniences,
+ // not a restriction on freehand placement. The same quote validates every
+ // spot and the final purchase; no separate geometric approximation.
+ const samePoint=(a,b)=>a&&b&&Math.hypot(a.x-b.x,a.y-b.y)<.75;
+ const cutKey=a=>a.cuts.map(c=>c.lane+':'+Math.round(c.d/24)).join('/');
+ let pool,densePool,spotsKey,spots=[],last=initial?.[0]??null;
+ function samplePool(dense=false){
+  if(dense?densePool:pool)return dense?densePool:pool;
+  const p=g.level.pads[i],rows=[],angles=dense?68:22,limit=Math.min(350,reach(g.level,gear.loom.levels[grade])+2);
+  for(let r=dense?24:28;r<=limit;r+=dense?6:15)for(let j=0;j<angles;j++){
+   const t=j*Math.PI*2/angles,v={x:Math.round(p.x+r*Math.cos(t)),y:Math.round(p.y+r*Math.sin(t))};
+   const q=quote([v]),a=q.code==='needs-second'?q.first:q.code==='legal'?q.anchors[0]:null;
+   if(a)rows.push({point:a.point,flight:a,signature:cutKey(a)});
+  }
+  rows.sort((a,b)=>b.flight.activeLanes.length-a.flight.activeLanes.length||b.flight.contacts.length-a.flight.contacts.length||a.flight.length-b.flight.length||a.point.y-b.point.y||a.point.x-b.point.x);
+  const seen=new Set(),out=rows.filter(q=>{if(seen.has(q.signature))return false;seen.add(q.signature);return true}).slice(0,64);if(dense)densePool=out;else pool=out;
+  return out;
+ }
+ function legalSpots(st){
+  const phase=st.active,other=st.count===2?st.points[1-phase]:undefined,k=[phase,other?.x,other?.y].join('/');
+  if(k===spotsKey)return spots;
+  spotsKey=k;
+  const source=st.points.slice();
+  const filter=candidates=>candidates.filter(({point})=>{
+   const pair=source.slice();pair[phase]=point;
+   const q=quote(pair);
+   if(q.code==='legal')return true;
+   // Avoid cycling anchor 1 to a dead-end which cannot support anchor 2.
+   return q.code==='needs-second'&&candidates.some(c=>!samePoint(c.point,point)&&quote([point,c.point]).code==='legal');
+  }).slice(0,16).map(c=>c.point);
+  spots=filter(samplePool());if(spots.length<2){const dense=filter(samplePool(true));spots=[...spots,...dense.filter(p=>!spots.some(q=>samePoint(q,p)))].slice(0,16)}
+  return spots
+ }
  return {i,action,grade,
-  state:()=>({...draft.view(),price:price(),stale:stamp!==key(g,i,price()),action,grade}),
+  state:()=>{const st=draft.view();return {...st,spots:legalSpots(st),price:price(),stale:stamp!==key(g,i,price()),action,grade}},
   choose(point){if(point)last=point;return draft.candidate(point)},
   step(n){last=draft.step(n).points[n];return draft.view()},
   clear(){last=null;return draft.clear()},
@@ -41,18 +74,11 @@ export function openLoomDraft(g,sel,action,branch=0){
   apply(){return draft.apply(key(g,i,price()))},
   nudge(dx,dy){const q=last||g.level.pads[i];return this.choose({x:q.x+dx,y:q.y+dy})},
   suggest(){
-   const st=draft.view(),phase=st.active,template=st.points.slice();
-   const acceptable=point=>{
-    const candidate=template.slice();candidate[phase]=point;
-    const state=quote(candidate);
-    return state.code==='legal'||state.code==='needs-second'
-   };
-   for(let r=28;r<=348;r+=15)for(let j=0;j<22;j++){
-    const t=j*Math.PI*2/22,p=g.level.pads[i],
-      v={x:Math.round(p.x+r*Math.cos(t)),y:Math.round(p.y+r*Math.sin(t))};
-    if(acceptable(v)){this.choose(v);return true}
-   }
-   return false
+   const st=draft.view(),list=legalSpots(st),current=st.points[st.active];
+   if(!list.length)return false;
+   const at=list.findIndex(p=>samePoint(p,current)),next=list[(at+1)%list.length];
+   if(samePoint(next,current))return false;
+   this.choose(next);return true;
   }
  }
 }
@@ -69,10 +95,16 @@ export const loomDraftView=(g,d)=>{
  return '<div class="workshopBody placedWorkshop loomDraftBody" tabindex="0" role="region" aria-label="Set Tidal Loom anchors">'+
   '<div class="orders loomSteps"><button class="minor" data-do="loomStep" data-id="0" aria-pressed="'+(st.active===0)+'">Anchor 1</button>'+
   (st.count===2?'<button class="minor" data-do="loomStep" data-id="1" aria-pressed="'+(st.active===1)+'" '+(!st.points.length?'disabled':'')+'>Anchor 2</button>':'')+
-  '<button class="minor" data-do="loomHint" aria-label="Find spot">Find</button><button class="minor" data-do="loomClear" aria-label="Clear draft">Clear</button></div>'+
-  '<p><b>'+next+'</b> · Tap or drag on the map, or use arrow keys.</p></div>'+
+  '<button class="minor" data-do="loomHint" aria-label="Cycle legal anchors">Cycle</button><button class="minor" data-do="loomClear" aria-label="Clear draft">Clear</button></div>'+
+  '<p><b>'+next+'</b> · Green dots: suggestions. Cycle or tap/drag.</p></div>'+
   '<div class="workshopFooter loomDraftFooter"><div class="workshopHints"><output id="loomDraftStatus" aria-live="polite">'+loomDraftText(st)+'</output><small class="workshopScrollCue" aria-hidden="true">Scroll for more</small></div>'+
   '<div class="orders"><button data-do="loomAbort" class="minor">Cancel</button>'+
   '<button id="loomDraftApply" data-do="loomApply" class="primary" '+(needed?'disabled':'')+'>'+ (st.price?'Apply · '+st.price+' shells':'Apply')+'</button></div></div>'
 }
 export const loomTitle=grade=>grade>=4?gear.loom.crowns[grade%2]:grade>=2?gear.loom.branches[grade%2]:'Tidal Loom';
+
+
+
+
+
+
