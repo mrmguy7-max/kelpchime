@@ -11,7 +11,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import {serve} from './serve.mjs';
 import {launch,contextFor,phone,watchPage} from '../tests/ui.mjs';
-import {hit} from '../tests/controls.mjs';
+import {hit,paintedPads} from '../tests/controls.mjs';
 import {currentCheckpoint,openWatch,clone} from '../tests/scenario.mjs';
 import {packRuntimeSource} from './runtime-codec.mjs';
 import {compactCss} from './min-css.mjs';
@@ -34,7 +34,7 @@ const cases=[
  ['fixed side outlet','rig.js','return Math.atan2(point.y-p.y,point.x-p.x)','return point.x<p.x?Math.PI:0','motion','continuous projection','distance(anchor,pose.tip)'],
  ['shove cap','tactics.js','maxShove(e.kind)-e.pushed','maxShove(e.kind)','rules','shared shove budget','46 !== 14'],
  ['multiple Deepwell marks','tactics.js','m.by===t.uid||m.site===index','m.by===t.uid','specialties','Deepwell cannot stack','11 !== 1'],
- ['touch registration','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','must hit exactly one site'],
+ ['touch registration','board.js','this.dx+x*this.zoom','this.dx+60+x*this.zoom','ui','aim','painted pad center must be inside its native hit target'],
  ['sound control','main.js',"key==='audio'?'muted':data.key","key==='audio'?'music':data.key" ,'ui','audio','mute did not persist'],
  ['touch through cancellation','main.js','consumeRelease&&e.detail','false&&e.detail','ui','cancel','canceled countdown launched']
 ];
@@ -61,7 +61,12 @@ async function probe(file,task) {
     const t=await watchPage(ctx,url,'probe');
     await t.offlineReady();
     if(task==='aim') {
-      await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});await hit(t,0,2);
+      await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
+      const [x,y]=(await paintedPads(t,0))[1];
+      const box=await t.button('site','[data-id="1"]').boundingBox();
+      assert.ok(box&&x>=box.x&&x<=box.x+box.width&&y>=box.y&&y<=box.y+box.height,
+        'painted pad center must be inside its native hit target');
+      await hit(t,0,2);
     }else if(task==='cancel'){
       const {game}=currentCheckpoint(0,1);game.start();
       let prior;

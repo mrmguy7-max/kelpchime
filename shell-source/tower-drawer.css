@@ -624,3 +624,10 @@
 @media(orientation:landscape) and (max-height:450px){
  #towerTray .trayDetail p{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:12px;line-height:1.25}
 }
+
+/* Keep the regular-phone title measure steady when Forecast moves into the HUD. */
+@media(orientation:portrait) and (min-width:390px) and (max-width:420px){
+ #hud:has(.hudForecast[hidden]) .heading{margin-inline-end:56px}
+ #hud .heading h2{font-size:clamp(14px,11.75cqi,18px);line-height:1.03}
+ #hud .heading h2.longTitle{font-size:clamp(13px,11.4cqi,18px)}
+}

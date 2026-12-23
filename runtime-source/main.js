@@ -437,7 +437,7 @@ function renderCommands(){
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
     decorate($('buildCard'))
-  }
+  }else $('buildCard').replaceChildren();
   picker.update(activeType,game.s.money,newKeel,limit);
   if(showing)picker.layout(!wasVisible)
 }

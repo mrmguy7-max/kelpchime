@@ -32,7 +32,10 @@ async function snap(t,name){
 }
 async function pick(t){await t.act('pick','[data-type="keel"]')}
 async function buy(t,i,a){
- await t.act('site',post(i));await t.act('build');assert.equal(await t.money(),a-235);
+ await t.act('site',post(i));
+ if(!await t.button('build').count())await pick(t); // Pad-first choice requires an explicit tower selection.
+ assert.match(await t.button('build').innerText(),/Build Leviathan Keel/);
+ await t.act('build');assert.equal(await t.money(),a-235);
  await t.act('site',post(i));
  await t.act('upgrade','[data-id="0"]');assert.equal(await t.money(),a-320);
  await t.act('upgrade','[data-id="1"]');assert.equal(await t.money(),a-440);

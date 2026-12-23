@@ -77,7 +77,9 @@ export class Player {
       // Reach offscreen towers with the same visible buttons as a player.
       if(key==='pick')for(let i=0;i<15;i++){
         const dir=await b.evaluate(e=>{
-          const r=e.getBoundingClientRect(),box=e.closest('.towerStrip').getBoundingClientRect();
+          const strip=e.closest('.towerStrip');
+          if(!strip)return 0; // The frozen v2 edition exposes its native cards without a modern scrolling roster.
+          const r=e.getBoundingClientRect(),box=strip.getBoundingClientRect();
           return r.left<box.left-.51?-1:r.right>box.right+.51?1:0
         });
         if(!dir)break;

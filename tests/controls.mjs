@@ -273,6 +273,8 @@ export async function keyboard(t) {
   assert.equal(await t.button('pick','[data-type="bomb"]').getAttribute('aria-pressed'),'true');
   await p.keyboard.press('Escape');await t.button('start').waitFor();
   await p.locator('#board').focus();await p.keyboard.press('Tab');await p.keyboard.press('Enter');
+  assert.equal(await t.button('build').count(),0,'empty site opens the roster, not a stale purchase');
+  await p.keyboard.press('1');
   await t.button('build').waitFor();
   await t.button('build').focus();await p.keyboard.press('Enter');
   assert.equal(await t.money(),95);

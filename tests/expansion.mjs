@@ -148,7 +148,11 @@ async function familyWalk(t,name){
  const select=async key=>{
    const index=l.open.indexOf(key);
    if(keyboard){
+    // Replay may correctly leave the roster closed; reveal it with the
+    // keyboard before reading the card's accessible shortcut.
+    if(await t.button('trayOpen').count())await fire('trayOpen');
     const card=t.button('pick','[data-type="'+key+'"]');
+    await card.waitFor();
     const chord=keys[index];
     assert.equal(await card.getAttribute('aria-keyshortcuts'),chord,'Cumulative roster shortcut announcement for '+key);
     await p.keyboard.press(chord);
