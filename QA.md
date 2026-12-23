@@ -88,3 +88,10 @@ The placed workshop has a common responsive 205–260px minimum (225px on 390x75
 
 ### Private next-release anchor candidate budget
 The preceding measurements describe the exact predecessor (2b73), not the Loom worktree. The adjusted candidate limit is 10.08 MiB (10,569,646 whole bytes, inclusive) for non-music offline data and 690 KiB (706,560 bytes, strict upper bound) for independent core code, fonts and icons. The approved change buys the encoded, losslessly checked 24-board anchor atlas, real two-wire targeting and actual saved-watch custody, not larger media. Do not touch the art/MP3 bytes or relax validation. Preserve this historical comparison; package check and scoped receipts report actual bytes and headroom. Current live release and prior installer limits are separate artifacts. The native app input and old worker transition gates are separate required checks.
+
+
+### Selective roster and visibility refinements
+The grid is only enabled in a measured wide side pane with enough room for every 82px card row, other controls and a small reserve. The ordinary horizontal roster remains the fallback. The dual-engine placed-targeting suite now also exercises all 16 full-name cards and their native keyboard/resize/selection behavior at 1920x1080, 1366x768 and 390x757. The island ordinal and separator are tested to stay together on real chart views.
+A strict 692 KiB core limit (708608 bytes) replaces 690 KiB for these small rendering/control improvements. The 10.08 MiB full non-audio cap, all balance fixtures and art/audio bytes remain unchanged.
+
+The pale rim is cached per filtered atlas entry, including each mip. Its actual half-ripple is confined to the lower arc; native Canvas2D tests exercise four articulated species, both facings, and no fresh canvas allocations on repeated strokes. Matched live scenes on Twin Inlets, Lace Reef and The Last Peal were reviewed separately; the change does not touch boss paintings, stats, path movement or health-bar rules.

@@ -69,6 +69,13 @@ try {
     for(const l of chosen) {
       await t.act('sea','[data-id="'+l.chapter+'"]');
       await t.act('island','[data-id="'+l.id+'"]');await settle();
+      assert(await p.locator('#destination .trip h2').evaluate(e=>{
+        const node=e.firstChild,at=node.textContent.indexOf('\u00b7');
+        if(at<1)return false;
+        const r=document.createRange();r.setStart(node,0);r.setEnd(node,at+1);
+        return [...r.getClientRects()].every(a=>Math.abs(a.top-r.getBoundingClientRect().top)<1)
+      }),frame+' island ordinal and separator must share one line');
+
       await t.act('sail');
       await p.locator('#seabed').waitFor({state:'hidden'});
       await verify(l.id,frame);

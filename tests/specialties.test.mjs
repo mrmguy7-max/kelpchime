@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,stats} from '../docs/game.js';
+import {gear} from '../docs/catalog.js';
 import {prepare,settle,accrue,displace,maxShove} from '../docs/tactics.js';
 import {distance} from '../docs/routes.js';
 // These exact paid formations certify the original Watch mechanics.
@@ -124,6 +125,7 @@ test('Ram only reports real displacement and never drags an in-flight surge with
  assert.equal(g.s.flights.length,0)
 });
 test('Deepwell cannot stack its marker by reselling the same post or earn on repeated water',()=>{
+ assert.match(gear.well.info,/pushing them back adds no damage/);
  const {g,s,put,near,fire}=field();put(0,'well',0);
  const e=g.spawn('h',...near(0)),hp=e.hp;fire(0);
  e.d+=10;accrue(e);assert.equal(hp-e.hp,13);

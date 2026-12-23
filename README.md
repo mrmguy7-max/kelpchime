@@ -10,7 +10,7 @@ Guard the bell towers of four seas. Every island changes the route, the availabl
 
 Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover two stretches of the current from the same post. Check the highlighted path, confirm the price and start the wave. The lettered gates mark entrances. Watch the arrows to see which bell tower each lane threatens.
 
-- Swipe the tower row or use its arrows to see more towers. Browsing keeps your choice. Tapping an empty site first previews the first available tower. **Build** confirms the purchase.
+- On a roomy desktop the entire roster fits in a four-column grid. Otherwise swipe the tower row or use its arrows to see more towers. Browsing keeps your choice. Tapping an empty site first previews the first available tower. **Build** confirms the purchase.
 - Open the forecast to see the next wave. **Ring Bell** briefly pushes the school back so your towers get another shot. The ability recharges each wave.
 - Pick a tower to upgrade, change its target or sell. It stays selected after each upgrade. Choose one of two specialties at rank III and master it at rank IV. Gold sites shorten ordinary reloads by 20%; the Keel has fixed recovery.
 - Try Kelp against a rush and Prism against armor. Tide Ram aims ahead of swimmers on its own. To hold a lane, tap **Auto-aim** and choose a gate or set an angle. Tap that angle and choose **Auto** to track swimmers again. Chorus and Aiming Buoy need a nearby attacker to support.

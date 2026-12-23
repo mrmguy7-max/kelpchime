@@ -1,5 +1,5 @@
 import {portFor} from './ports.js';
-import {brush,tau,sparkle} from './ink.js';
+import {brush,tau,sparkle,raster} from './ink.js';
 import {artwork,filtered,latePicture} from './artwork.js';
 import {beasts} from './catalog.js';
 import {isLateBoss,paintedBoss,lateEffects,lateEffect} from './late-art.js';
@@ -9,6 +9,18 @@ import {contactOnly} from './rig.js';
 const swimKinds={b:[2.63,0],f:[3.45,.22],s:[3,.08],r:[3,.26]};
 const size={c:2.5,j:2.5,o:2.44,m:2.78,h:2.65,w:2.89};
 const mint='#b9f8e6',ice='#e8ffff',cream='#ffebaf',dk='#051a2a';
+// Cache a pale alpha silhouette per filtered atlas frame. The source itself
+// owns the weak key, including each mip; the entire cache follows atlas lifetime.
+const rims=new WeakMap();
+function rim(src){
+ let c=rims.get(src);if(c)return c;
+ const [x,y,w,h]=src.frame,pad=Math.max(1,Math.ceil(w/64));
+ c=raster();c.width=Math.ceil(w)+pad*2;c.height=Math.ceil(h)+pad*2;
+ const g=c.getContext('2d');
+ for(let j=0;j<8;j++)g.drawImage(src.image,x,y,w,h,pad+Math.cos(j*tau/8)*pad,pad+Math.sin(j*tau/8)*pad,w,h);
+ g.globalCompositeOperation='source-in';g.fillStyle='#ffedb8b8';g.fillRect(0,0,c.width,c.height);
+ c.pad=pad/w;rims.set(src,c);return c
+}
 export function body(ctx,e,p,time,motion,side,contrast,scale=2,study=false,signal=null){
  if(isLateBoss(e.kind)){
   const row=latePicture(e.kind);
@@ -35,7 +47,7 @@ export function body(ctx,e,p,time,motion,side,contrast,scale=2,study=false,signa
     }
    },p.angle)
  }
- if(e.chill)oval(x,y+1,r+2,r*.8,null,'#70f9da',1.5);
+ if(e.chill){const wave=new Path2D();wave.ellipse(x,y+1,r+2,r*.8,0,.12*Math.PI,.88*Math.PI);line(wave,'#70f9da',1.7)}
  if(e.mantisUntil!==undefined)oval(x,y,r+2,r*.86,null,'#ffdba7',1.4);
  if(e.mark)for(let j=0;j<3;j++)at(x,y,1,()=>poly([0,-r-5,-2.5,-r,2.5,-r],'#dcff90',dk,.7),j*tau/3);
  if(e.traces?.length)oval(x,y+r*.36,r+1,r*.47,null,'#d8beff',1.5);
@@ -44,20 +56,23 @@ export function body(ctx,e,p,time,motion,side,contrast,scale=2,study=false,signa
  // A hinged pectoral fin completes the stroke independently of the body.
  at(x,y,1,()=>{
    if(fish)ctx.scale(1,side);
-   const src=filtered(art,w*scale/art.frame[2]);
+   const src=filtered(art,w*scale/art.frame[2]),edge=rim(src);
+   const layers=[[edge,[0,0,edge.width,edge.height],edge.pad*w],[src.image,src.frame,0]];
    if(fish&&study&&motion&&!e.stun){
      // The caudal joint trails the body by a quarter stroke. Only the
      // flexible tail moves here. A short overlap seals it to the torso.
-     const [sx,sy,sw,sh]=src.frame;
      const [jx,jy]={b:[44,91],f:[54,78],s:[50,102],r:[49,86]}[e.kind];
      const frac=jx/184,dy=jy/168-.5;
      const cycle=time*(e.kind==='f'?11:7.7)+e.id*1.733;
      const flex=-side*(e.kind==='f'?.236:.192)*Math.sin(cycle-1.23);
-     ctx.save();ctx.translate((frac-.5)*w,h*dy);ctx.rotate(flex);
-     ctx.drawImage(src.image,sx,sy,(frac+.032)*sw,sh,-w*frac,-h*(.5+dy),w*(frac+.032),h);
-     ctx.restore();
-     ctx.drawImage(src.image,sx+frac*sw,sy,(1-frac)*sw,sh,(frac-.5)*w,-h*.5,(1-frac)*w,h);
-   }else ctx.drawImage(src.image,...src.frame,-w*.5,-h*.5,w,h);
+     for(const [image,[sx,sy,sw,sh],m] of layers){
+       const W=w+m*2,H=h+m*2,cut=(frac*w+m)/W;
+       ctx.save();ctx.translate((frac-.5)*w,h*dy);ctx.rotate(flex);
+       ctx.drawImage(image,sx,sy,(cut+.032)*sw,sh,-w*frac-m,-h*(.5+dy)-m,W*(cut+.032),H);
+       ctx.restore();
+       ctx.drawImage(image,sx+cut*sw,sy,(1-cut)*sw,sh,(frac-.5)*w,-h*.5-m,(1-cut)*W,H)
+     }
+   }else for(const [image,frame,m] of layers)ctx.drawImage(image,...frame,-w*.5-m,-h*.5-m,w+m*2,h+m*2);
    if(e.kind==='b'){
     line('M5 -9Q10 -16 14 -9','#ffce73',.95);oval(14,-9,2.2,2.2,'#fff6ba','#ae622e',.77)
    }

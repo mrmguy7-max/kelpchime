@@ -316,7 +316,7 @@ function showTrip(id) {
   const badge=l.fixture?'Layout test':!l.scene.painting?'Survey art':sea.name;
   set('destination',`<div class="waypoint">
      ${jump('previous','Previous island',prior,'left')}
-     <div class="trip"><span class="kicker">${badge} · ${l.waves.length} waves</span><h2>${number(l.ordinal)} · ${l.name}</h2></div>
+     <div class="trip"><span class="kicker">${badge} · ${l.waves.length} waves</span><h2>${number(l.ordinal)}&nbsp;· ${l.name}</h2></div>
      ${jump('forward','Next island',next,'next')}
     </div>
     <div class="seaProgress"><span>${sea.name} · ${progress}/${sea.ids.length} clear</span>${ratingStars(book.stars[id])}</div>
@@ -430,7 +430,7 @@ function renderCommands(){
   workshopCue(work,true);
   if(!area.hidden){
     $('buildCard').innerHTML=`<div class="trayDetail">${item?`<div>${placement?`<button type="button" class="changeTower minor" data-do="changeTower"><b>${item.name}</b> <small>Change tower</small><span class="sr"> at site ${sel.index+1}</span></button>`:`<b>${item.name}</b>`}<p${placement&&view.notice?' id="placeCoverage" class="coverageNotice"':''}>${placement&&view.notice||item.info}</p>${placement?'':`<small>${game.side?.sandbox?'Free builds':item.cost+' shells'}</small>`}</div>`:
-       '<div><b>Pick a tower</b><p>Swipe or tap a tower.</p></div>'}
+       '<div><b>Pick a tower</b><p>Choose a tower to preview.</p></div>'}
       ${placement?`<div class="orders placeAction">${view.action}</div>`:
        item?'<span class="siteCue">Choose a glowing +</span>':''}</div>${placement?`<div class="placeReadout">${view.title}</div>`:''}`;
     decorate($('buildCard'))
