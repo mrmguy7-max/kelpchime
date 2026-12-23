@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {proveWorkshopControls} from './workshop-native.mjs';
 import {createRequire} from 'node:module';
 import {levels} from '../docs/levels.js';
 import {runKey} from '../docs/storage.js';
@@ -18,6 +19,9 @@ export async function accessibility(t,stage) {
 // Assert touchable size and unclipped controls in the active layer. Tall modal
 // content can scroll vertically, and its close button must remain reachable.
 export async function fits(t,stage) {
+  // Every deliberately scrolling control gets a stricter native reveal,
+  // text and tappability check. These are not waived as offscreen buttons.
+  await proveWorkshopControls(t);
   const issues=await t.p.evaluate(()=>{
     const dialog=document.querySelector('dialog[open]');
     const host=dialog||document.querySelector('.screen:not([hidden])');
@@ -28,7 +32,7 @@ export async function fits(t,stage) {
     const buttons=host.querySelectorAll('button,select[data-key]');
     for(const btn of buttons) {
       const r=btn.getBoundingClientRect();
-      if(!r.width||!r.height)continue;
+      if(!r.width||!r.height||btn.closest('.placedWorkshop'))continue;
       const label=btn.ariaLabel||btn.innerText||btn.title||btn.dataset.do;
       if(!btn.ariaLabel&&!btn.innerText.trim()&&!btn.title)errors.push('unnamed '+label);
       if(r.width<43.9||r.height<43.9)errors.push('small '+label+' '+r.width+'×'+r.height);
@@ -140,14 +144,28 @@ export async function controls(t,scan=false) {
   await t.act('pick','[data-type="dart"]');await t.act('build');
   assert.equal(await t.money(),95);
   await hit(t,0,2,-11);await check('workshop');
-  for(const name of ['Strong','Hunt','First']){
-    await t.act('aim');assert.equal(await t.button('aim').innerText(),name);
+  for(const name of ['Strong','Hunt','Last','Weak','First']){
+    await t.act('aim');assert.equal(await t.button('aim').locator('[data-target-value]').innerText(),name);
   }
   await t.act('upgrade');assert.equal(await t.money(),45);
-  await check('branches');
+  // Verify the product's immediate focus before the geometry check deliberately
+  // uses keyboard focus to reveal real branches on mobile WebKit.
   assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),'cancel');
+  await check('branches');
   assert.equal(await t.button('upgrade').count(),2);
   assert.equal(await t.button('upgrade','[data-id="1"]').isEnabled(),false);
+  await p.getByRole('region',{name:'Tower details and upgrades'}).focus();
+  let doneReachable=false;
+  for(let i=0;i<8;i++){
+   await p.keyboard.press('Tab');
+   const where=await p.evaluate(()=>{
+    const active=document.activeElement;
+    return active.closest('#towerWorkshop')?(active.dataset.do||'in-workshop'):'outside'
+   });
+   if(where==='cancel'){doneReachable=true;break}
+   if(where==='outside')break;
+  }
+  assert(doneReachable,'native Tab must return to Done past unavailable upgrade choices');
   await t.act('sell');assert.equal(await t.money(),140);
   await t.site(2);await t.act('build');
   await t.act('start');await t.button('ring').waitFor();

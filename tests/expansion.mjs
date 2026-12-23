@@ -2,23 +2,38 @@
 // allow one test profile to inspect all prices without fabricating a bank.
 // Only earlier chart stars are seeded for access to every family on one map.
 import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
 import {loomPaint,loomPostControls} from './loom-render.mjs';
 import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,desktop,iphone,phone} from './ui.mjs';
 import {fits,accessibility} from './controls.mjs';
-import {levels} from '../docs/levels.js';
+import {levelFor,levels} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
 import {currentRecipe} from './scenario.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {runKey} from '../docs/storage.js';
-import {invested} from '../docs/game.js';
+import {aimCycle,invested,priorityOf} from '../docs/game.js';
 const {server,url}=await serve();
 const profiles={modes:phone,ferry:compact,finale:phone,keys:desktop,compact,desktop,iphone,phone,landscape:{width:568,height:320},'landscape-wide':{width:740,height:360},tablet:{width:768,height:1024}};
 const keys='1234567890QWERT';
 const chrome=process.env.KELP_ENGINE;
 const inspect=process.env.KELP_DEEP==='1';
 async function check(t,label){
+ const ranked=(t.label+' '+label).replace(/[^A-Za-z0-9]+/g,'-');
+ const rec=async key=>{
+  await t.screenshot('ranked-workshop-'+ranked+'-'+key,true);
+  const boxes=await t.p.locator('#commands').evaluate(x=>({
+   viewport:[innerWidth,innerHeight],panel:x.getBoundingClientRect().toJSON(),
+   actions:[...x.querySelectorAll('button[data-do=upgrade],button[data-do=sell],button[data-do=cancel]')].map(b=>{
+    const q=document.createRange();q.selectNodeContents(b);
+    return {action:b.dataset.do,text:b.innerText,price:b.dataset.price,box:b.getBoundingClientRect().toJSON(),lines:[...q.getClientRects()].map(s=>s.toJSON())}
+   })
+  }));
+  await mkdir('test-results',{recursive:true});
+  await writeFile('test-results/'+t.label+'-ranked-workshop-'+ranked+'-'+key+'.json',JSON.stringify(boxes,null,2))
+ };
+ try{
  await fits(t,label);
  const clips=await t.p.evaluate(()=>{
    const out=[];for(const e of document.querySelectorAll('#commands .inspectRow, #commands .upgrades button, #commands .orders button, #commands .max, #commands .tools, #commands .dial, #commands .price, #commands .kit b')){
@@ -26,7 +41,11 @@ async function check(t,label){
    }
    return out
  });
- assert.deepEqual(clips,[],label+' text overflow')
+ assert.deepEqual(clips,[],label+' text overflow');
+ }catch(error){
+  await Promise.allSettled([rec('FAILED')]);throw error
+ }
+ if(label.includes('landscape Harpoon 0 rank 3'))await rec('BROADSIDE');
 }
 // Test the actual first paint separately from the event queue. Opposed
 // shafts must reach both targets without drawing through the mounting.
@@ -114,7 +133,7 @@ async function shortcutSemantics(t,id,fire){
 }
 async function familyWalk(t,name){
  if(name==='compact'){await contactPaint(t.p);await loomPaint(t.p);await t.offlineReady();await t.p.context().setOffline(true);await loomPostControls(t)}
- const id=17,l=levels[id],p=t.p,keyboard=name==='desktop';
+ const id=17,l=levelFor(id,'classic',normalScore('classic')),p=t.p,keyboard=name==='desktop';
  assert.equal(l.open.length,15);assert.equal(hotkeys,keys+'Y');
  await t.unlock(id);await t.offlineReady();await p.context().setOffline(true);
  await t.act('go');await p.locator('#seabed').waitFor({state:'hidden'});
@@ -127,7 +146,9 @@ async function familyWalk(t,name){
    const index=l.open.indexOf(key);
    if(keyboard){
     const card=t.button('pick','[data-type="'+key+'"]');
-    await p.keyboard.press(keys[index]);
+    const chord=keys[index];
+    assert.equal(await card.getAttribute('aria-keyshortcuts'),chord,'Cumulative roster shortcut announcement for '+key);
+    await p.keyboard.press(chord);
     assert.equal(await card.getAttribute('aria-pressed'),'true','Keyboard selects '+key);
     if(key==='bomb'){
      await p.keyboard.press(keys[index]);
@@ -162,12 +183,29 @@ async function familyWalk(t,name){
    if(key==='ram'&&branch===1)assert.equal((await tower()).azimuth,0);
    await check(t,tag+' I');
    if(await t.button('aim').count()){
-    const original=(await tower()).aim;
-    for(let j=0;j<3;j++){
-     const prior=(await tower()).aim;
-     await fire('aim');assert.notEqual((await tower()).aim,prior)
+    const sequence=['First','Strong','Hunt','Last','Weak'];
+    assert.deepEqual(aimCycle,sequence,tag+' targeting order');
+    const original=['lens','ember','well'].includes(key)?'Strong':'First';
+    const s=await t.state(id),slotKey=runKey(id,s.difficulty,false,s.scoreRevision,s.layout);
+    const label=p.locator('#towerWorkshop .targeting [data-target-value]');
+    const verify=async expected=>{
+     assert(await label.isVisible(),tag+' active targeting label');
+     assert.equal(await label.innerText(),expected,tag+' visible priority');
+     const row=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slotKey);
+     assert.equal(row.state.runId,s.runId,tag+' same paid watch');
+     const actual=row.state.towers[0],extra=expected==='Last'||expected==='Weak';
+     assert.equal(priorityOf(actual),expected,tag+' effective saved priority');
+     assert.equal(actual.aim,extra?'First':expected,tag+' backwards-safe fallback');
+     assert.equal(actual.aimExtra,extra?expected:undefined,tag+' explicit extension only when necessary');
+     if(extra)assert.equal(row.aimV1,s.runId,tag+' extended priority belongs to this run');
+     assert.equal(await t.money(),432-spent,tag+' aiming does not charge');
+    };
+    await verify(original);
+    for(let j=1;j<=sequence.length;j++){
+     const expected=sequence[(sequence.indexOf(original)+j)%sequence.length];
+     await fire('aim');await verify(expected);
     }
-    assert.equal((await tower()).aim,original);
+    assert.equal(priorityOf(await tower()),original,tag+' wraps to its starting rule');
    }
    if(await t.button('turn').count()&&await t.button('turn').isEnabled()){
     const before=(await tower()).link;await fire('turn');

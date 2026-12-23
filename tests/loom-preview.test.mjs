@@ -33,7 +33,8 @@ test('Iron Narrows distinguishes two crossings, two follow-ups, and no new Cast 
  const html=workshop(g,i);
  assert.match(html,/79→111 base cut · Adds a slow<br>No new posts here/);
  assert.match(html,/id="loomCoverage"[^>]*>2 crossings and 2 possible follow-ups on one tether/);
- assert.match(html,/Post 5 · 2 crossings · Change post/);
+ assert.match(html,/Targeting · Tether<\/small>\s*<b data-target-value>Post 5 · 2 cuts<\/b>/);
+ assert.match(html,/data-do="turn">[\s\S]*?class="targetAction">Cycle <span aria-hidden="true">›<\/span>/);
  assert.deepEqual(g.s,before,'inspecting never changes game data or the chosen post');
  assert(g.upgrade(i,1));
  assert.equal(g.bearing(i).key,4);

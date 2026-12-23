@@ -87,7 +87,9 @@ export async function loomPostControls(t,capture=async()=>{}){
  for(let n=0;n<offered.length;n++){
    const before=(await t.state(2)).towers[i].link;
    const next=offered[(offered.findIndex(p=>p.key===before)+1)%offered.length];
-   assert.match(await t.button('turn').getAttribute('aria-label'),/Change post/);
+   assert.equal(await t.p.locator('#towerWorkshop').getByRole('button',{
+    name:/Targeting.*Tether.*(?:Post|Site).*cuts?.*Cycle/i
+   }).count(),1,'native name retains the current Loom tether and Cycle action');
    await t.act('turn');
    assert.equal((await t.state(2)).towers[i].link,next.key);
  }

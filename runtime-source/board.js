@@ -1,5 +1,5 @@
 import {currentBell,crownInlay,keeperInlay} from './trophy-reward.private.js';
-import {raster as layer,brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
+import {raster as layer,epoch as rasterEpoch,brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
 import {gear,beasts,directed,linked,HZ} from './catalog.js';
 import {WIDTH,HEIGHT,distance} from './routes.js';
 import {stats} from './game.js';
@@ -105,6 +105,48 @@ function drape(ctx,img,l,dx,dy,col){
  if(dx>8){margin(w,0,0,dx,h,.71);margin(0,h,Math.PI,dx,h,.72)}
  if(dy>8){margin(0,0,-Math.PI/2,dy,w,.42);margin(w,h,Math.PI/2,dy,w,.42)}
 }
+// Read only the last source row, then diffuse its palette without copying
+// any rock, coral or crystal shape from the painting into the apron.
+export function coastApronPixels(edge,out,w,h,tone){
+ const sums=new Int32Array(3*(w+1));
+ for(let x=0;x<w;x++)for(let c=0;c<3;c++)sums[3*x+3+c]=sums[3*x+c]+edge[4*x+c];
+ const broad=new Uint8ClampedArray(w*3),radius=Math.round(w*.14);
+ for(let x=0;x<w;x++){
+  const left=Math.max(0,x-radius),right=Math.min(w,x+radius+1);
+  for(let c=0;c<3;c++)broad[3*x+c]=(sums[3*right+c]-sums[3*left+c])/(right-left)
+ }
+ for(let y=0;y<h;y++){
+  const t=y/(h-1),fade=(1-t)**2,edgeWeight=(1-t)**7;
+  for(let x=0;x<w;x++){
+   const i=4*(y*w+x);
+   for(let c=0;c<3;c++){
+    const shore=broad[3*x+c]+(edge[4*x+c]-broad[3*x+c])*edgeWeight;
+    out[i+c]=tone[c]+(shore-tone[c])*fade
+   }
+   out[i+3]=255
+  }
+ }
+}
+const aprons=new WeakMap();
+function quietApron(ctx,img,w,h,below,col){
+ let tile=aprons.get(img);
+ if(tile?.epoch!==rasterEpoch){
+  const c=layer(),iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+  c.width=Math.min(iw,640);c.height=32;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.imageSmoothingQuality='high';
+  g.drawImage(img,0,ih-1,iw,1,0,0,c.width,1);
+  const edge=g.getImageData(0,0,c.width,1).data;
+  const wash=g.createImageData(c.width,c.height);
+  const tone=[1,3,5].map(i=>parseInt(col.slice(i,i+2),16));
+  coastApronPixels(edge,wash.data,c.width,c.height,tone);
+  g.putImageData(wash,0,0);
+  tile={epoch:rasterEpoch,canvas:c};aprons.set(img,tile)
+ }
+ // The end of the wash is the same color as the solid canvas under it.
+ // Nothing in the mapped painting or its camera is moved or redrawn here.
+ ctx.drawImage(tile.canvas,0,h,w,Math.min(below,89))
+}
 function bottom(ctx,img,l,dx,dy,below=dy){
  const w=WIDTH,h=l.height||HEIGHT;
  // Extend the water color across aspect-ratio gutters. The playable center
@@ -131,18 +173,7 @@ function bottom(ctx,img,l,dx,dy,below=dy){
    }
   }
   if(l.transform)paintRegistered(ctx,img,w,l.transform);else ctx.drawImage(img,0,0,w,h);
-  if(l.portrait&&below>0){
-   // Only the quiet water beneath the cockpit is continued. The painted
-   // channel/ports/posts are never remapped into this non-playable apron.
-   const beyond=Math.max(l.portrait.activeBottom,...l.pads.map(p=>p.y+22));
-   const band=Math.min(90,below+3,Math.max(2,h-beyond-7)),aw=img.naturalWidth||img.width,ah=img.naturalHeight||img.height;
-   ctx.save();ctx.translate(0,h*2);ctx.scale(1,-1);
-   ctx.drawImage(img,0,ah-band*ah/h,aw,band*ah/h,0,h-band,w,band);
-   ctx.restore();
-   ctx.fillStyle=ctx.createLinearGradient(0,h,0,h+Math.min(150,below));
-   ctx.fillStyle.addColorStop(0,col+'00');ctx.fillStyle.addColorStop(1,col);
-   ctx.fillRect(0,h,w,below+1)
-  }
+  if(l.portrait&&below>0)quietApron(ctx,img,w,h,below,col);
   const {grad,rect}=brush(ctx);
   if(dx>3&&l.id!==23){
    rect(-Math.min(dx,29),0,Math.min(dx,29),h,grad(-Math.min(dx,29),0,0,0,col+'00',col+'a4'));
@@ -152,16 +183,58 @@ function bottom(ctx,img,l,dx,dy,below=dy){
  }
  ctx.restore()
 }
-function channel(ctx,l,lanes,contrast){
+// Draw each shared contrast reach once, outside the registered architecture.
+export function coastContrast(ctx,l,lanes,gates,last){
+ const bounds=new Path2D();
+ bounds.rect(-48,-48,WIDTH+96,(l.height||HEIGHT)+96);
+ ctx.save();
+ for(const g of gates)for(const piece of g.pieces){
+  // Intersect exclusions individually: overlapping bell pieces stay
+  // protected rather than toggling back on through even-odd parity.
+  const open=new Path2D();
+  open.addPath(bounds);open.addPath(piece);
+  ctx.clip(open,'evenodd')
+ }
+ const all=new Path2D(),active=new Path2D();
+  for(const [i,r] of l.routes.entries()){
+   // Flat cap ends at the real contact; the shared masks protect solid art.
+   const path=laneCurve(r);all.addPath(path);
+   if(lanes.includes(i))active.addPath(path)
+  }
+  ctx.lineCap='butt';ctx.lineJoin='round';ctx.lineWidth=34;
+  ctx.strokeStyle='#00202d75';ctx.stroke(all);
+  if(lanes.length){
+   ctx.lineWidth=2;ctx.strokeStyle='#fbfce478';
+   ctx.setLineDash([3,6]);ctx.stroke(active);ctx.setLineDash([])
+  }
+ ctx.lineCap='round';last?.();
+ ctx.restore()
+}
+
+// Keep the released ordinary stroke path. An 11-unit shoulder covers the
+// rotating chevron, shadow, and raster edge beyond every authored Bell piece.
+export function coastBellTargets(l,lanes,gates){
+ return gates.filter(g=>lanes.some(i=>{
+  const r=l.routes[i];
+  for(let u=52;u<r.length-18;u+=111){
+   const p=r.samples[u];
+   if(Math.abs(p.x-g.x)<32*g.sx+11&&Math.abs(p.y-g.y)<32*g.sy+11)return true
+  }
+ }))
+}
+function channel(ctx,l,lanes,contrast,gates){
  const {line,at}=brush(ctx);
- l.routes.forEach((route,i)=>{
-   const d=laneCurve(route),active=lanes.includes(i);
-   if(contrast){
+ const protectedCoast=l.portrait&&gates.length;
+ const accents=()=>l.routes.forEach((route,i)=>{
+   const active=lanes.includes(i);
+   if(contrast&&!protectedCoast){
+    const d=laneCurve(route);
     line(d,'#00202d75',34);
     if(active){ctx.setLineDash([3,6]);line(d,'#fbfce478',2);ctx.setLineDash([])}
    }
    if(l.reefTrial&&!contrast&&active){
     // Let the clear channel carry the eye. No line crosses the painted banks.
+    const d=laneCurve(route);
     line(d,'#01293b1a',22);
     line(d,'#03283913',14)
    }
@@ -172,6 +245,17 @@ function channel(ctx,l,lanes,contrast){
     }
    }
  });
+ if(protectedCoast&&contrast)coastContrast(ctx,l,lanes,gates,accents);
+ else{
+  const bare=protectedCoast&&coastBellTargets(l,lanes,gates);
+  if(bare?.length)liftPorts(ctx.canvas,bare,true);
+  accents();
+  if(bare?.length){
+   ctx.save();ctx.resetTransform();ctx.imageSmoothingEnabled=false;
+   for(const p of bare)if(p.face)ctx.drawImage(p.face,p.left,p.top);
+   ctx.restore()
+  }
+ }
  l.routes.forEach((_,i)=>gateLetter(ctx,l,i,lanes.includes(i)))
 }
 function gateLetter(ctx,l,i,active,front=false){
@@ -667,7 +751,7 @@ export class Board {
   if(this.backgroundKey!==key){
    this.backgroundKey=key;
    const q=this.base.getContext('2d',{alpha:false});q.resetTransform();this.transform(q);
-   bottom(q,this.bg,l,this.dx/this.zoom,this.dy/this.zoom,this.bottomApron);channel(q,l,g.wave.lanes,this.contrast);
+   bottom(q,this.bg,l,this.dx/this.zoom,this.dy/this.zoom,this.bottomApron);channel(q,l,g.wave.lanes,this.contrast,this.ports);
    if(this.bellSkin==='abyss-crown')crownInlay(q,this.ports,this.contrast);
    if(this.bellSkin==='keeper-bell')keeperInlay(q,this.ports,this.contrast);
    liftPorts(this.base,this.ports)

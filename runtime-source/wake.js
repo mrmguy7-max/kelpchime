@@ -194,8 +194,8 @@ function sluice(ctx,p,contact,angle,u,motion,broad){
 }
 
 // The sluice and nozzle have different discharge profiles. Offset only
-// the wave shape. Both launch at the latched physical outlet and finish
-// at a point where the simulation actually displaced an opponent.
+// the wave shape. Both start at the latched outlet. Auto may carry its
+// ribbon to the tracked hit; fixed aim paints a separate on-axis pulse.
 function discharge(c,e,target,u,motion,wide,jet){
  const p=e.from,dx=target.x-p.x,dy=target.y-p.y,L=Math.hypot(dx,dy);
  if(L<2||contactOnly(e.pose,target))return;
@@ -292,6 +292,13 @@ function volley(c,e,u,motion,A,B,master){
  }
 }
 
+export function fixedRamPulse(e,hit){
+ if(e.meet||e.victim!=null||!e.pose?.foot?.ramKit)return null;
+ const p=e.from,x=Math.cos(e.pose.yaw),y=Math.sin(e.pose.yaw);
+ const n=Math.max(22,Math.min(42,(hit.x-p.x)*x+(hit.y-p.y)*y));
+ return {x:p.x+n*x,y:p.y+n*y}
+}
+
 export function gesture(ctx,e,level,motion,contrast=false) {
  if(lateEffect(ctx,e,level,motion,contrast))return;
  const {at,oval,grad,line,poly,path,glow}=brush(ctx);
@@ -308,15 +315,22 @@ export function gesture(ctx,e,level,motion,contrast=false) {
    }
    const contact=live[0].at;
    const angle=e.pose?.yaw??aim(p,contact);
-   const elbow={x:p.x+13*Math.cos(angle),y:p.y+13*Math.sin(angle)};
-   const jet=new Path2D();jet.moveTo(p.x,p.y);jet.quadraticCurveTo(elbow.x,elbow.y,contact.x,contact.y);
-   if(globalThis.KELP_CRAFT&&level.reefTrial||e.pose?.foot.ramKit)discharge(ctx,e,contact,u,motion,A,B);
+   const pulse=!level.reefTrial&&fixedRamPulse(e,contact);
+   if(globalThis.KELP_CRAFT&&level.reefTrial||e.pose?.foot.ramKit)discharge(ctx,e,pulse||contact,u,motion,A,B);
    else if(level.reefTrial)sluice(ctx,p,contact,angle,u,motion,A);
-   else{line(jet,'#143a5bda',A?12:8);line(jet,'#45c9efca',A?9:5.7);line(jet,ice,B?2.6:1.7)}
+   else{
+     const elbow={x:p.x+13*Math.cos(angle),y:p.y+13*Math.sin(angle)};
+     const jet=new Path2D();jet.moveTo(p.x,p.y);jet.quadraticCurveTo(elbow.x,elbow.y,contact.x,contact.y);
+     line(jet,'#143a5bda',A?12:8);line(jet,'#45c9efca',A?9:5.7);line(jet,ice,B?2.6:1.7)
+   }
    if(A&&!globalThis.KELP_CRAFT&&!e.pose?.foot.ramKit)for(const dir of [-1,1])at(p.x,p.y,1,()=>line('M0 0L13 '+dir*4,'#a7e7ff',1.24),angle);
    for(let j=0;j<Math.min(live.length,5);j++){
      const m=live[j],r=level.routes[m.lane];
-     if(j&&!level.reefTrial)ray(ctx,contact,m.at,'#bbfbff89',1.45);
+     if(pulse){
+       const foam=A?5.2:4;
+       ring(ctx,m.at,foam,'#113e65c9',2.8);
+       ring(ctx,m.at,foam,contrast?'#fff':ice,1.35)
+     }else if(j&&!level.reefTrial)ray(ctx,contact,m.at,'#bbfbff89',1.45);
      const wake=new Path2D();wake.moveTo(m.at.x,m.at.y);
      const d=mix(m.d,m.after,motion?clamp(.47+u*1.23):1);
      for(let i=m.d;i>d;i-=3){

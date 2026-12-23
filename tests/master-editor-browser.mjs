@@ -118,6 +118,16 @@ async function run(size,extended){
    if(safe.some(({glyphs,full,visible})=>!glyphs||!full||!visible))await shot('short-overflow');
    assert(safe.every(({glyphs,full,visible})=>glyphs&&full&&visible),JSON.stringify({size,safe}));
   }
+  if(size.width<size.height&&size.height<=680){
+   const sight=await editor.evaluate(e=>{
+    const select=e.querySelector('.masterPad[aria-pressed="true"]');
+    const panel=e.querySelector('.masterSiteInfo').getBoundingClientRect();
+    const map=e.querySelector('.masterPool').getBoundingClientRect();
+    const visible=n=>{const q=n.getBoundingClientRect();return q.top>=map.top-.6&&q.bottom<=panel.top+.6;};
+    return select&&visible(select.querySelector('span'))&&visible(select.querySelector('small'));
+   });
+   assert(sight,'Selected stand and its effect badge must remain visible above the compact editor');
+  }
   await shot('sites');
   await p.keyboard.press('Escape');
   await editor.locator('.masterSiteInfo[data-open=false]').waitFor();
@@ -225,7 +235,7 @@ async function run(size,extended){
   await t.act('dismiss');await t.ready();
   const beforeReset=await state();
   await t.act('settings');await t.act('resetProgress');
-  assert.match(await t.panel('resetProgress').innerText(),/saved Master’s Watch setups/);
+  assert.match(await t.panel('resetProgress').innerText(),/saved Master['’]s Watch setups/);
   await t.act('cancelProgressReset');assert.deepEqual(await state(),beforeReset);
   await t.act('resetProgress');
   if(draft){

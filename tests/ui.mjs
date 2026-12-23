@@ -162,8 +162,9 @@ export class Player {
       assert.equal(await this.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
       await this.act('cancel'); // Done returns to the board for the next scripted order.
     } else {
-      for(let j=0;j<3&&(await this.button('aim').innerText())!==arg;j++)await this.act('aim');
-      assert.equal((await this.button('aim').innerText()),arg);
+      const value=()=>this.button('aim').locator('[data-target-value]').innerText();
+      for(let j=0;j<5&&(await value())!==arg;j++)await this.act('aim');
+      assert.equal(await value(),arg);
       await this.act('cancel');
     }
   }

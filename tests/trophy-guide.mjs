@@ -77,11 +77,23 @@ try {
    assert.match(await heading.innerText(),new RegExp('^'+mode+' · W','i'));
    assert.equal(await heading.evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
    assert.match(await situation.textContent(),hint,mode+' planning hint');
-   const access=scene(p).locator('button[data-do=forecast]');
-   assert(await access.isVisible(),mode+' readable rules action');
-   assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
+   const forecast=scene(p).locator('button[data-do=forecast]');
+   const access=forecast.filter({visible:true}),alternate=forecast.filter({visible:false});
+   assert.equal(await access.count(),1,mode+' one visible rules action');
+   assert(await access.isEnabled(),mode+' actionable rules');
+   assert.equal(await alternate.count(),1,mode+' alternate rules control is hidden');
+   assert(await alternate.evaluate(b=>{b.focus();return document.activeElement!==b}),mode+' hidden alternate cannot get focus');
+   if(await access.evaluate(b=>b.classList.contains('briefForecast'))){
+    assert.match(await access.innerText(),/^Rules\s+[A-C](?:\+[A-C])*$/i,mode+' compact Rules label and gates');
+    assert.match(await access.getAttribute('title'),/^Watch rules · Wave \d+ · /);
+   }else if(await access.evaluate(b=>b.classList.contains('hudForecast'))){
+    assert.match(await access.innerText(),/^Forecast$/i);
+    assert.equal(await access.getAttribute('aria-label'),'Wave forecast and tactical tips');
+   }else assert.match(await access.innerText(),noBell?/Bell disabled|Watch rules/i:/Watch rules/i);
    await t.act('forecast');assert.match(await t.panel('forecast').locator('[data-watch-rules]').innerText(),hint);
-   await t.act('guide');
+   await t.act('dismiss');
+   assert(await access.evaluate(b=>b===document.activeElement),mode+' rules focus returned');
+   await t.act('forecast');await t.act('guide');
    const {name,hp}=difficulties[noBell?'tempest':'surge'],basics=await t.panel('guide').innerText();
    assert.match(basics,new RegExp(name+' · '+hp+'% enemy health'));
    if(noBell){assert.match(basics,/Ring Bell is disabled in this Watch/);assert.doesNotMatch(basics,/Space starts a wave or uses Ring Bell/)}

@@ -3,12 +3,14 @@ import {hasLayout} from './map-layout.js';
 import {scoreAllowed} from './scores.js';
 import {bossTick,bossMotion,bossResolve,validBossState} from './bosses.js';
 import {at} from './routes.js';
-import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove} from './tactics.js';
+import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove,priorityOf} from './tactics.js';
 import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
 
 import {keelOffered,keelBuy,validKeelPhase} from './keel.js';
 
 export const aims = ['First','Strong','Hunt'];
+export const aimCycle = [...aims,'Last','Weak'];
+export {priorityOf};
 const sq = n=>n*n;
 const distance2 = (a,b)=>sq(a.x-b.x)+sq(a.y-b.y);
 const plan = mode=>mode==='plan'||mode==='sail';
@@ -61,9 +63,9 @@ function changeCourse(game,level){
 }
 
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout}={}) {
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false}={}) {
     if(!safeKey(difficulties,difficulty))throw new RangeError('Unknown difficulty');
-    this.level=levelFor(id,difficulty,revision,free,seed,layout);
+    this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster);
     if(!this.level)throw new RangeError('Unknown course');
     this.rules=difficulties[difficulty];
     this.emit=emit;
@@ -96,14 +98,17 @@ export class Game {
   options(i,t=this.s.towers[i]) {return options(this,i,t)}
   bearing(i,t=this.s.towers[i]) {return bearing(this,i,t)}
   turn(i,key) {return turn(this,i,key)}
+  buildCost(type) {return this.side?.sandbox?0:gear[type].cost}
+  upgradeCost(t) {return this.side?.sandbox?0:gear[t.type].price[rank(t)-1]}
   build(index,type,preference) {
     const s=this.s;
     if(!this.active||!Number.isInteger(index)||s.towers[index]!==null||
-        !this.open.includes(type)||s.money<gear[type].cost||type==='keel'&&!keelBuy(this,index)) return false;
+        !this.open.includes(type)||s.money<this.buildCost(type)||type==='keel'&&!keelBuy(this,index)) return false;
+    const cost=this.buildCost(type);
     const t={type,grade:0,cooldown:0,aim:['lens','ember','well'].includes(type)?'Strong':'First',
-      credit:this.rules.planCredit&&s.mode==='plan'?gear[type].cost:0};
+      credit:this.rules.planCredit&&s.mode==='plan'?cost:0};
     if(!mount(this,index,t,preference))return false;
-    s.towers[index]=t;s.money-=gear[type].cost;updateLinks(this);
+    s.towers[index]=t;s.money-=cost;updateLinks(this);
     this.emit({kind:'build',index});
     return true;
   }
@@ -112,7 +117,7 @@ export class Game {
     if(!this.active||!t||!Number.isInteger(index)||rank(t)>=4||t.type==='keel'&&s.mode!=='plan')return false;
     if(branch===undefined)branch=rank(t)===3?branchOf(t):0;
     if(![0,1].includes(branch)||(!t.grade&&branch)||(rank(t)===3&&branch!==branchOf(t)))return false;
-    const price=gear[t.type].price[rank(t)-1];
+    const price=this.upgradeCost(t);
     if(s.money<price) return false;
     s.money-=price;
     if(this.rules.planCredit&&s.mode==='plan') t.credit+=price;
@@ -123,7 +128,7 @@ export class Game {
   }
   refund(index) {
     const t=this.s.towers[index];
-    if(!t) return 0;
+    if(!t||this.side?.sandbox) return 0;
     const total=invested(t);
     if(this.freeRefit)return total;
     const credit=this.rules.planCredit&&this.s.mode==='plan'?t.credit:0;
@@ -138,8 +143,9 @@ export class Game {
   }
   aim(index,priority) {
     const t=this.s.towers[index];
-    if(!this.active||!Number.isInteger(index)||!t||passive.includes(t.type)||!aims.includes(priority)) return false;
-    t.aim=priority;
+    if(!this.active||!Number.isInteger(index)||!t||passive.includes(t.type)||!aimCycle.includes(priority)) return false;
+    if(aims.includes(priority)){t.aim=priority;delete t.aimExtra}
+    else{t.aim='First';t.aimExtra=priority} // Keep older readers able to play this watch.
     return true;
   }
   start() {
@@ -333,6 +339,7 @@ export class Game {
       if(!t||!game.open.includes(t.type)||!validInt(t.grade,0,5)||!validInt(t.cooldown,0,220)||
         !validInt(t.uid,1,owner.uid)||!aims.includes(t.aim)||!validInt(t.credit,0,game.rules.planCredit?invested(t):0)||
         !validInt(t.window,0,128)||!validInt(t.charge,0,150))return false;
+      if(t.aimExtra!==undefined&&priorityOf(t)===t.aim)delete t.aimExtra;
       if(t.link!==null&&!validInt(t.link,0,40000))return false;
       if(t.azimuth!==undefined&&(t.type!=='ram'||compass(t.azimuth)!==t.azimuth))return false;
       if(t.tracking!==undefined){
@@ -372,11 +379,16 @@ export class Game {
       new Set(v.towers.filter(Boolean).map(t=>t.uid)).size===v.towers.filter(Boolean).length&&
       v.towers.every((t,i)=>!t||!linked.includes(t.type)||t.link===null||
         index(t.link)&&t.link!==i&&partners.includes(v.towers[t.link]?.type));
+    // Movement records the high-water mark before a Ram can push the swimmer
+    // back onto the route. Preserve that mark: it may be at most one step
+    // beyond the Bell (dash 2.25x times haste at most 1.29x), and the swimmer
+    // cannot have been farther ahead than its total recorded displacement.
+    const movement=(e,end)=>validNum(e.d,0,end)&&validNum(e.pushed,0,maxShove(e.kind)+.0001)&&
+      validNum(e.high,e.d,Math.max(end,Math.min(e.d+e.pushed+.0001,end+3*beasts[e.kind].speed/HZ)))&&validNum(e.lastHigh,0,e.high);
     const enemy=e=>e&&validInt(e.id,1,s.serial)&&safeKey(beasts,e.kind)&&validInt(e.lane,0,l.routes.length-1)&&
-      validNum(e.d,0,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
+      movement(e,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
       validNum(e.slow,0,1)&&[0,40,60].includes(e.vulnerable)&&validInt(e.burn,0,60)&&validInt(e.strip,0,114)&&
       validInt(e.pulse,e.burn?1:0,e.burn?10:0)&&validInt(e.heat,e.burn?1:0,e.burn?20:0)&&
-      validNum(e.pushed,0,maxShove(e.kind)+.0001)&&validNum(e.high,e.d,l.routes[e.lane].length)&&validNum(e.lastHigh,0,e.high)&&
       Array.isArray(e.traces)&&e.traces.length<=N*2&&e.traces.every(m=>m&&validInt(m.by,1,s.uid)&&(m.site===undefined||index(m.site))&&validNum(m.end,0,e.high+.0001)&&
         validNum(m.rate,0,200)&&validInt(m.left,1,300)&&validNum(m.debt,0,1))&&
       validInt(e.phase,0,beasts[e.kind].boss?2:0)&&validInt(e.age,0,s.tick)&&

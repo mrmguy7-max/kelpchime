@@ -7,7 +7,7 @@ export const masterTitle='Master’s Watch';
 export const siteEffects=Object.freeze({map:'Map default',neutral:'Neutral',fast:'Fast site',slow:'Slow site'});
 export function masterMap(id,mode){
  const l=Number.isInteger(id)?levels[id]:null;
- return l&&!l.fixture&&l.layout&&modes.includes(mode)?levelFor(id,mode,normalScore(mode),false,1,l.layout):null
+ return l&&!l.fixture&&l.layout&&modes.includes(mode)?levelFor(id,mode,normalScore(mode),false,1,l.layout,true):null
 }
 export const siteRevision=l=>l.pads.map(p=>p.x+':'+p.y).join(';');
 const validEffects=effects=>Array.isArray(effects)&&effects.length<=24&&effects.every((item,i)=>
@@ -56,7 +56,7 @@ export function masterWatch(input,emit,store=playerStorage()){
  if(!trophyProjection(store).mastery.earned)return;
  const cfg=masterConfig(input);
  if(!cfg)return;
- const g=new MastersGame(cfg.id,emit,cfg.mode,{revision:cfg.score,layout:cfg.layout});
+ const g=new MastersGame(cfg.id,emit,cfg.mode,{revision:cfg.score,layout:cfg.layout,localRoster:true});
  const detail=kind=>cfg.effects.filter(e=>e[1]===kind).map(([i])=>i+1).join(', ');
  g.slowSites=new Set(cfg.effects.filter(e=>e[1]==='slow').map(e=>e[0]));
  const fast=detail('fast'),neutral=detail('neutral'),slow=detail('slow');

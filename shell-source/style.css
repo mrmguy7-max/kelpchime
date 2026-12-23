@@ -358,6 +358,11 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
  #commands{grid-template-rows:44px 175px 50px;gap:11px}
  .kit .hotkey{display:none}
 }
+/* On short landscape, wrap the Wave label away from the heart counter. */
+@media(orientation:landscape) and (max-height:600px){
+ #hud.bossPeek .kicker{display:block;white-space:normal;line-height:1.05}
+ #hud.bossPeek .waveOrdinal{white-space:nowrap}
+}
 @media(orientation:landscape) and (max-height:600px) {
  #battle,#chart{grid-template-columns:minmax(0,1fr) calc(clamp(250px,43vw,336px) + var(--r))}
  .topbar{padding:calc(7px + var(--t)) calc(9px + var(--r)) 8px 10px;gap:7px}
@@ -395,7 +400,7 @@ svg.icon{display:inline-block;width:1.25em;height:1.25em;flex:none;vertical-alig
 /* Dialog panels */
 dialog{background:linear-gradient(150deg,#124151,#082937 49%,#082734);color:var(--paper);border:2px solid #8abaad;border-radius:24px;max-width:calc(100% - 26px - var(--l) - var(--r));width:448px;max-height:calc(100% - 28px - var(--t) - var(--b));padding:0;overscroll-behavior:contain;box-shadow:0 6px 0 #031923,0 18px 80px #021a2a70;scrollbar-color:var(--soft) transparent;scrollbar-width:thin}
 /* Keep the focused control and its outline clear of the sticky title. */
-#sheet[data-panel="settings"],#sheet[data-panel="practice"]{scroll-padding-block:96px 10px}
+#sheet[data-panel="settings"],#sheet[data-panel="practice"],#sheet[data-panel="guide"]{scroll-padding-block:96px 10px}
 dialog[open]{animation:surface .19s ease-out}
 dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 @keyframes surface{from{transform:translateY(9px);opacity:.8}}
@@ -516,6 +521,9 @@ dialog::backdrop{background:#031822ae;backdrop-filter:blur(3px)}
 .report .waveExtra{width:100%;color:var(--foam);min-height:46px}
 .stopAuto{gap:4px!important}.stopAuto .icon{width:1.1em}.stopAuto span{font-variant-numeric:tabular-nums}
 .saveAlert{color:#ffdf86;margin-bottom:6px}
+#hud [aria-describedby="watch-save"]{display:flex;flex-direction:column;justify-content:center;gap:0;color:#ffdf86}
+#watch-save{font-size:9px;line-height:1;white-space:nowrap}
+#hud [aria-describedby="watch-save"] svg{width:15px;height:15px}
 .entry.chapterArt{display:grid;grid-template-columns:minmax(0,41%) 1fr;align-items:start;gap:18px;padding:22px 0}
 .chapterArt img{width:100%;height:auto;min-width:0;object-fit:contain;background:var(--navy);border:1px solid #ad855f;border-radius:14px}
 .entry.chapterArt .guideLabel{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -700,6 +708,12 @@ button.plate{display:block;position:relative;overflow:hidden;width:min(100%,var(
 }
 /* Optional one-off sessions */
 .drills p{margin:0}
+.sandboxFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sandboxFields label{display:grid;gap:4px;min-width:0;color:var(--gold);font-weight:700;font-size:13px}
+.sandboxFields label:first-child{grid-column:1/-1}
+.sandboxFields select{width:100%;min-height:44px;min-width:0;border:1px solid #69969d;color:var(--paper);background:#092c39;padding:5px 6px;border-radius:10px;font:700 16px var(--face)}
+.sandboxFields select:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+
 .drills .choice{padding:10px 13px}
 .drills .choice b{font-size:20px}
 .drills .choice strong,.drills .choice small{font-size:13px}

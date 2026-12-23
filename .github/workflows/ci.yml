@@ -24,29 +24,49 @@ jobs:
         with:
           node-version: '24'
       - name: Install pinned test dependencies
+        id: runtime_dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Reject high-severity dependency advisories
+        id: runtime_dependency_audit
         run: npm audit --audit-level=high
       - name: Check the game, snapshots and offline shell
         run: npm run check
       - name: Verify all three campaigns and alternate strategies
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:balance && npm run test:hard-score
       - name: Exercise every current schedule, paid wave score, and the six-wave encore
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:score3-diversity && npm run test:score3-balance
       - name: Install Chromium and WebKit
+        id: runtime_browsers
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Shared controls and real win, loss and retry
-        run: npm run test:browser
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
+        run: node tools/host-browser-checks.mjs
       - name: Earn the final ranked star and exercise the Mastery reward
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:mastery
       - name: Migrate the original edition, roll back and upgrade again
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:migration
       - name: Offline restart and update rollback
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:offline
       - name: Touch registration and responsive layout
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
         run: npm run test:layout
       - name: Detection checks in disposable copies
+        if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
         run: npm run test:mutations
+      - name: Retain native Chromium Hold rail evidence
+        if: ${{ !cancelled() && steps.runtime_browsers.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-hold-rail-chromium
+          path: test-results/trophy-hold-chromium/
+          retention-days: 3
+          if-no-files-found: warn
   campaign-ui:
     name: Ranked and tower browser checks
     needs: release-hygiene
@@ -62,15 +82,38 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Chromium and WebKit
+        id: ranked_browsers
         run: npx playwright install --with-deps --only-shell chromium webkit
       - name: Tower branches, keyboard commands and mode isolation
-        run: npm run test:expansion -- compact landscape keys modes ferry finale
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
+        run: |
+          failed=0
+          for group in compact landscape keys modes ferry finale; do
+            printf '\n--- Ranked expansion: %s ---\n' "$group"
+            if ! npm run test:expansion -- "$group"; then
+              printf 'FAILED ranked expansion: %s\n' "$group" >&2
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Drydock loss, retry, offline resume and final settlement
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
         run: npm run test:drydock
       - name: Real progression on a phone and desktop
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
         env:
           KELP_LEVELS: '3'
         run: npm run test:campaign
+      - name: Retain actual ranked workshop geometry
+        if: ${{ !cancelled() && steps.ranked_browsers.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-ranked-workshop-geometry
+          path: |
+            test-results/*ranked-workshop-*.png
+            test-results/*ranked-workshop-*.json
+          retention-days: 3
+          if-no-files-found: warn
   portrait-courses:
     name: Authored courses (${{ matrix.browser }})
     needs: release-hygiene
@@ -89,23 +132,295 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install the exact browser
+        id: portrait_browser
         run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
       - name: Install offline, tour all 24 rebuilt courses and buy on a native pad
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_PORTRAIT_PROFILES: compact,main,tall,long,landscape
         run: node tests/portrait-boards-browser.mjs "${{ matrix.browser }}"
       - name: Preserve the selected pad while changing towers
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/placement-reswitch.mjs "${{ matrix.browser }}" full
+      - name: Explain coverage and show the Keel price with its assigned outlet
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/placement-coverage-browser.mjs "${{ matrix.browser }}"
+      - name: Show Keel outlet losses before a confirmed Kiln upgrade
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/keel-pressure-browser.mjs "${{ matrix.browser }}"
+      - name: Keep Keel unlock and keyboard focus visible through cache changes
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        env:
+          KELP_SHOTS: '1'
+        run: node tests/keel-cue-focus-browser.mjs "${{ matrix.browser }}"
       - name: Verify the offline Editor, named slots, and scoped Reset
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
+      - name: Keep selected sites visible on all 24 compact Master’s Watch maps
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/master-editor-pan-browser.mjs "${{ matrix.browser }}"
+      - name: Settle a complete Master’s Watch without changing campaign saves
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/master-result-browser.mjs "${{ matrix.browser }}"
+      - name: Verify the WebKit Hold rail without altering ranked progress
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' && matrix.browser == 'webkit' }}
+        run: node tests/trophy-hold.mjs webkit
       - name: Keep all four live boss warnings and health readable with the roster open
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
         run: node tests/boss-roster-browser.mjs
       - name: Play real paid late waves offline at normal speed
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
           KELP_SCORE3_ENGINES: ${{ matrix.browser }}
         run: npm run test:score3-live
+      - name: Retain placement and keyboard evidence from the isolated fixture
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-placement-focus-${{ matrix.browser }}
+          path: |
+            test-results/coverage-${{ matrix.browser }}/
+            test-results/keel-pressure-${{ matrix.browser }}/
+            test-results/${{ matrix.browser }}-keel-*.png
+            test-results/${{ matrix.browser }}-cache-*.png
+            test-results/${{ matrix.browser }}-short-guide-*.png
+            test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png
+            test-results/boss-roster-${{ matrix.browser }}-320-*-open-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-568-*-open-phase.png
+            test-results/boss-roster-${{ matrix.browser }}-*-bounds.json
+            test-results/boss-ordinary-${{ matrix.browser }}-*
+            test-results/trophy-hold-${{ matrix.browser }}/
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+  coast-visibility:
+    name: Coast visibility (${{ matrix.browser }})
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the exact browser
+        id: visual_engine
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Prepare the literal published predecessor locally
+        id: visual_base
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/kelp-3390-visual-baseline"
+          mkdir -p "$baseline"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs | tar -x -C "$baseline"
+          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$baseline/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_VISUAL_BASE_DOCS=$baseline/docs" >> "$GITHUB_ENV"
+          worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
+          printf '%s\n' "KELP_VISUAL_EXPECT=$worker" >> "$GITHUB_ENV"
+          candidate=$(sha256sum docs/sw.js)
+          printf '%s\n' "KELP_RAM_PAINT_CANDIDATE_SHA256=${candidate%% *}" >> "$GITHUB_ENV"
+      - name: Inspect normal and high-contrast views on every coast
+        env:
+          KELP_VISUAL_PERF: '1'
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
+      - name: Spot-check the intermediate 360-pixel layout
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
+        env:
+          KELP_VISUAL_SIZES: '360'
+          KELP_VISUAL_MAPS: '02,07,14,24'
+          KELP_VISUAL_RESULTS: test-results/coast-visual-small
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
+      - name: Observe natural Bell contact with and without reduced motion
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
+        run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" contacts
+      - name: Check each island's advice and paid boss phases in both tray states
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' }}
+        run: node tests/tactical-advice-browser.mjs "${{ matrix.browser }}"
+      - name: Compare live fixed-direction Ram and automatic control at normal speed
+        if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_RAM_PAINT_BASE_DOCS: ${{ env.KELP_VISUAL_BASE_DOCS }}
+          KELP_RAM_PAINT_BASE_SHA256: d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6
+          KELP_RAM_PAINT_OUT: test-results/ram-fixed-paint-${{ matrix.browser }}
+          KELP_RAM_PAINT_VIDEO: '1'
+        run: node tests/ram-fixed-paint-browser.mjs
+      - name: Retain a compact screen gallery and exact measurements
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-coast-visibility-${{ matrix.browser }}
+          path: |
+            test-results/coast-visual/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual/${{ matrix.browser }}-atlas/failures.json
+            test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-contrast.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/390-??-previous-contrast.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/*-FAILED.png
+            test-results/coast-visual/${{ matrix.browser }}-atlas/*-FAILED-pixels.json
+            test-results/coast-visual/${{ matrix.browser }}-contacts/
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/observations.json
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/failures.json
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/360-??-contrast-open.png
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/*-FAILED.png
+            test-results/coast-visual-small/${{ matrix.browser }}-atlas/*-FAILED-pixels.json
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Retain tactical layouts and exact boss phase observations
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-tactical-advice-${{ matrix.browser }}
+          path: |
+            test-results/tactical-${{ matrix.browser }}/report.json
+            test-results/tactical-${{ matrix.browser }}/first-320-0-*.png
+            test-results/tactical-${{ matrix.browser }}/first-390-8-*.png
+            test-results/tactical-${{ matrix.browser }}/first-568-0-*.png
+            test-results/tactical-${{ matrix.browser }}/phase-568-*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Retain comparative live Ram clips and preselected same-aim frames
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-ram-direction-${{ matrix.browser }}
+          path: |
+            test-results/ram-fixed-paint-${{ matrix.browser }}/witness.json
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-settings.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-capture-failed.json
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-capture-failed.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-heading.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-east-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-south-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-automatic-release-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/*-dial-drag-*.png
+            test-results/ram-fixed-paint-${{ matrix.browser }}/clips/*-south.webm
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+
+  repair-interactions:
+    name: Practice, roster and targeting (${{ matrix.browser }})
+    needs: release-hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the exact browser
+        id: repair_browser
+        run: npx playwright install --with-deps --only-shell "${{ matrix.browser }}"
+      - name: Verify the exact published predecessor and candidate workers
+        id: repair_origins
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/kelp-3390-interaction-baseline"
+          mkdir -p "$prior"
+          git archive 69477a63a8860d0c896b1242a27b69d3fa53bc00 docs package.json | tar -x -C "$prior"
+          printf '%s  %s\n' d6a878f1219f00bad6f4c4eb8741b94e5c00925ad3d8af214fe30c676f07f5e6 "$prior/docs/sw.js" | sha256sum --check --status
+          printf '%s\n' "KELP_TARGETING_OLD_DOCS=$prior/docs" "KELP_ROSTER_OLD_DOCS=$prior/docs" >> "$GITHUB_ENV"
+          worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
+          signature=$(sha256sum docs/sw.js)
+          printf '%s\n' "KELP_TARGETING_RELEASE=$worker" "KELP_ROSTER_CANDIDATE_SHA256=${signature%% *}" >> "$GITHUB_ENV"
+      - name: Record actual mobile targeting controls in use
+        id: record_targeting
+        if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/placed-targeting-browser.mjs chromium record
+      - name: Verify the five native targeting clips and visible action receipts
+        if: ${{ !cancelled() && steps.record_targeting.outcome == 'success' }}
+        run: node tools/verify-native-targeting-capture.mjs
+      - name: Retain native targeting chapter sources and exact actions
+        if: ${{ always() && !cancelled() && matrix.browser == 'chromium' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-targeting-native-frames
+          path: |
+            test-results/targeting/*/chromium/clips.json
+            test-results/targeting/*/chromium/native-capture-verified.json
+            test-results/targeting/*/chromium/*.webm
+            test-results/targeting/*/chromium/*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+      - name: Practice with all 16 towers and free refits without ranked writes
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/practice-sandbox-browser.mjs "${{ matrix.browser }}"
+      - name: Carry cumulative campaign unlocks into earned Freeplay
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+          KELP_SCORE3_ENGINES: ${{ matrix.browser }}
+          KELP_ROSTER_OUT: test-results/campaign-roster-${{ matrix.browser }}
+        run: node tests/campaign-roster-browser.mjs
+      - name: Test every placed targeting control, keyboard and live offline autoplay
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Verify live Ram aim on active, quiet, and missed trails
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+        run: node tests/ram-trail-warning-browser.mjs "${{ matrix.browser }}"
+      - name: Prove both save formats against the pinned older model
+        if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node --test tests/campaign-roster-custody.test.mjs tests/targeting-custody.test.mjs
+      - name: Exercise cumulative roster protection through the actual predecessor
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+        run: node tests/campaign-roster-rollback-browser.mjs "${{ matrix.browser }}"
+      - name: Exercise targeting storage through the actual predecessor worker
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/targeting-rollback-browser.mjs "${{ matrix.browser }}"
+      - name: Retain focused native interaction reports and screenshots
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: kelp-focused-interactions-${{ matrix.browser }}
+          path: |
+            test-results/practice-sandbox-${{ matrix.browser }}/
+            test-results/campaign-roster-${{ matrix.browser }}/witness.json
+            test-results/campaign-roster-${{ matrix.browser }}/*-keel-w12-visible.png
+            test-results/campaign-roster-${{ matrix.browser }}/*-earned-freeplay.png
+            test-results/roster-rollback/${{ matrix.browser }}/*/*-compatible-play.png
+            test-results/targeting/*/${{ matrix.browser }}/checks.json
+            test-results/targeting/*/${{ matrix.browser }}/320-*-both-paid-branches.png
+            test-results/targeting/*/${{ matrix.browser }}/568-*-both-paid-branches.png
+            test-results/targeting/*/${{ matrix.browser }}/320-*-ranked-workshop-III-*.png
+            test-results/targeting/*/${{ matrix.browser }}/568-*-ranked-workshop-III-*.png
+            test-results/targeting/*/${{ matrix.browser }}/568-keel-rank-IV-identity-*.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-planning-cost.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-live-cost.png
+            test-results/targeting/*/${{ matrix.browser }}/320-urchin-after-cycle.png
+            test-results/ram-trail-warning/*/${{ matrix.browser }}/checks.json
+            test-results/ram-trail-warning/*/${{ matrix.browser }}/*.png
+            test-results/*ram-trail-failure.png
+            test-results/*targeting-failure*.png
+          retention-days: 3
+          if-no-files-found: warn
+          compression-level: 0
+
   release-hygiene:
     name: Release hygiene
     runs-on: ubuntu-24.04
@@ -130,7 +445,7 @@ jobs:
   # Keep the previous stable check name. No lane can be ignored merely
   # because the expensive suites now run concurrently.
   verify:
-    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses]
+    needs: [release-hygiene, runtime-checks, campaign-ui, portrait-courses, coast-visibility, repair-interactions]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -141,7 +456,9 @@ jobs:
           RUNTIME: ${{ needs.runtime-checks.result }}
           CAMPAIGN: ${{ needs.campaign-ui.result }}
           PORTRAIT: ${{ needs.portrait-courses.result }}
+          VISIBILITY: ${{ needs.coast-visibility.result }}
+          INTERACTIONS: ${{ needs.repair-interactions.result }}
         run: |
-          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT"; do
+          for result in "$HYGIENE" "$RUNTIME" "$CAMPAIGN" "$PORTRAIT" "$VISIBILITY" "$INTERACTIONS"; do
             test "$result" = success || exit 1
           done

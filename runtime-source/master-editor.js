@@ -15,6 +15,33 @@ const position=(x,y,h)=>'style="left:'+100*x/420+'%;top:'+100*y/h+'%"';
 const count=c=>c.effects.length;
 const summary=c=>count(c)?count(c)+' of '+levels[c.id].pads.length+' sites customized':'Map defaults on all sites';
 const description=c=>levels[c.id].name+' · '+difficulties[c.mode].name+' · '+c.waves+' waves';
+function groupedSites(rows){
+ const groups=new Map();
+ for(const [i,note] of rows){
+  if(!groups.has(note))groups.set(note,[]);
+  groups.get(note).push(i+1)
+ }
+ return [...groups].map(([note,sites])=>'<p><b>Site'+(sites.length===1?' ':'s ')+sites.join(', ')+':</b> '+note+'</p>').join('')
+}
+function siteComparison(saved,next,state){
+ const list=c=>groupedSites(c.effects.map(([i,key])=>[i,siteEffects[key]]))||'<p>Map defaults on all sites.</p>';
+ const comparable=saved&&state==='ready'&&saved.id===next.id&&saved.layout===next.layout&&saved.sites===next.sites;
+ let text;
+ if(comparable){
+  const old=new Map(saved.effects),now=new Map(next.effects),changes=[];
+  for(let i=0;i<levels[next.id].pads.length;i++){
+   const from=old.get(i)||'map',to=now.get(i)||'map';
+   if(from!==to)changes.push([i,siteEffects[from]+' → '+siteEffects[to]])
+  }
+  text='<p><strong>Site changes</strong></p>'+(groupedSites(changes)||'<p>No site changes.</p>')
+ }else{
+  text=saved&&state==='ready'?'<p>'+ (saved.id!==next.id?'Different islands.':'Different site layouts.')+
+    ' Site numbers are separate.</p><p><strong>Saved sites</strong></p>'+list(saved):
+    '<p>'+(state==='review'?'Review the saved setup to compare its sites.':'Saved site settings are unavailable.')+'</p>';
+  text+='<p><strong>Replacement sites</strong></p>'+list(next)
+ }
+ return '<div data-site-changes>'+text+'</div>'
+}
 const messages={
  locked:'Master’s Watch requires all 216 ranked stars.',changed:'That setup or progress changed. Check the slots and try again.',
  storage:'Saved challenges are unavailable. Check this device’s storage and try again.',
@@ -60,7 +87,7 @@ export class MasterEditor{
     options.map(([key,name])=>button('<b>'+name+'</b><small>'+{map:'Keep map effect',neutral:'Standard reload',fast:'−20% reload time',slow:'+25% reload time'}[key]+'</small>',
       'masterEffect','data-key="'+key+'" aria-pressed="'+(key===value)+'"')).join('')+'</div><p>Keel recovery and Loom cuts unchanged.</p>';
   return topOfSheet('Customize sites','Master’s Watch')+
-   '<p class="masterMeta"><b>'+l.name+' · '+l.pads.length+' sites</b><span>'+summary(config)+'</span></p>'+
+   '<p class="masterMeta"><b>'+l.name+' · '+l.pads.length+' sites</b><span>Sites changed: '+count(config)+'</span></p>'+
    '<div class="masterPool"><div class="masterPlate" style="--pW:'+420/h*100+'cqh;--pH:'+h/420*100+'cqw">'+
    '<img src="./'+l.scene.painting+'" alt="'+l.name+' map with its paths and bell towers">'+gate+boxes+'</div></div>'+
    '<section class="masterSiteInfo" data-open="'+(site!==null)+'"><div class="masterMeta"><label>Site <select name="masterSite">'+
@@ -91,10 +118,11 @@ export class MasterEditor{
  confirmation(){
   const op=this.choice;
   if(!op)return this.setup();
-  const {operation,i,name,config}=op,remove=operation==='delete',create=operation==='save';
+  const {operation,i,name,config,state}=op,remove=operation==='delete',create=operation==='save';
   return topOfSheet(remove?'Delete this challenge?':create?'Name this challenge':'Replace this challenge?','Saved challenges · Slot '+i)+
    '<section class="inset stack masterConfig">'+(create?'':('<p>'+ (remove?'Delete ':'Replace ')+'“'+escape(name)+'” in slot '+i+'?</p>'))+
-   (!create&&!remove?'<div class="dispatch"><p><strong>Saved</strong> · '+(config?description(config)+' · '+summary(config):'Unavailable')+'</p><p><strong>Replace</strong> · '+description(this.config)+' · '+summary(this.config)+'</p></div>':'')+
+   (!create&&!remove?'<div class="dispatch"><p><strong>Saved</strong> · '+(state==='review'?'Needs review':config?description(config)+' · '+summary(config):'Unavailable')+
+   '</p><p><strong>Replace</strong> · '+description(this.config)+' · '+summary(this.config)+'</p>'+siteComparison(config,this.config,state)+'</div>':'')+
    (remove?'':'<label>Challenge name<input name="masterName" type="text" maxlength="56" value="'+escape(name)+'"></label>')+
    '<p class="note">Only this slot changes. Your campaign is untouched.</p><div class="masterPair">'+
    button('Cancel','dismiss')+button(remove?'Delete slot '+i:create?'Save challenge':'Replace slot '+i,'masterCommit','',create?'primary':'minor masterDanger')+
@@ -134,17 +162,23 @@ export class MasterEditor{
  mount(node,p){
   this.unmount();
   if(p!=='masterSites')return;
-  const plate=node.querySelector('.masterPlate');
+  const plate=node.querySelector('.masterPlate'),panel=node.querySelector('.masterSiteInfo');
   if(!plate)return;
+  let dy=0;
   const fit=()=>{
    const pads=[...plate.querySelectorAll('.masterPad')],box=plate.getBoundingClientRect();
    if(!box.width)return;
    plate.inert=this.site!==null&&matchMedia('(max-height:680px) and (orientation:portrait)').matches;
    const positions=this.level.pads.map(({x,y})=>({x:x*box.width/420,y:y*box.height/this.level.height}));
+   // Compact edit mode is already inert: slide its preview as a unit to keep
+   // the selected stand above the actual controls. The original map is rebuilt
+   // unpanned when returning to the map, with the same hit regions and focus.
+   const next=plate.inert?Math.min(0,Math.floor(panel.getBoundingClientRect().top-box.top+dy-positions[this.site].y-32)):0;
+   if(next!==dy)plate.style.transform='translateY('+(dy=next)+'px)';
    pads.forEach((pad,i)=>{pad.style.clipPath=padMask(i,positions,44)})
   };
   // The image and buttons share one box, including on rotation.
-  this.observer=new ResizeObserver(fit);this.observer.observe(plate);fit()
+  this.observer=new ResizeObserver(fit);this.observer.observe(plate);this.observer.observe(panel);fit()
  }
  unmount(){this.observer?.disconnect();this.observer=null}
  async commit(data){

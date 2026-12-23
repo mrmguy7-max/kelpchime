@@ -1,9 +1,12 @@
 import {trophyTrial} from './trophy-challenge.private.js';
 import {playerStorage,trophyProjection} from './trophy-projection.private.js';
-import {levels} from './levels.js';
+import {levels,levelFor} from './levels.js';
+import {difficulties,types} from './catalog.js';
+import {journey} from './navigation.js';
+import {normalScore} from './scores.js';
 import {Game} from './game.js';
 import {icon,statusAmount} from './icons.js';
-import {minor,topOfSheet} from './panels.js';
+import {minor,receipt,topOfSheet} from './panels.js';
 
 const reef=levels[8];
 export const presets=Object.freeze([
@@ -26,6 +29,36 @@ export function makePracticeGame(preset,emit){
   g.side=preset;
   g.s.wave=preset.wave-1;g.s.money=preset.bank;
   return g;
+}
+
+const baseSetup=Object.freeze({id:journey[0],difficulty:'classic',wave:1,free:false});
+const sandboxLevel=({id,difficulty,free})=>journey.includes(id)&&Object.hasOwn(difficulties,difficulty)
+ ?levelFor(id,difficulty,normalScore(difficulty),free,1):null;
+export function clampSandbox(config=baseSetup){
+ const wave=Number.isInteger(config.wave)?config.wave:1,l=sandboxLevel(config);
+ return l?{id:config.id,difficulty:config.difficulty,wave:Math.min(l.waves.length,Math.max(1,wave)),free:!!config.free}:{...baseSetup}
+}
+class Sandbox extends Drill {
+ get open(){return types}
+}
+export function sandboxPractice(config,emit,store=playerStorage()){
+ if(!config||!trophyProjection(store).unlocks.practice)return;
+ const {id,difficulty,wave,free}=clampSandbox(config);
+ const g=new Sandbox(id,emit,difficulty,{revision:normalScore(difficulty),free});
+ const mode=free?'Freeplay wave ':'Wave ';
+ g.side={key:'sandbox',label:'Practice Sandbox',sandbox:true,wave,name:g.level.name,
+   mode,config:{id,difficulty,wave,free},hint:'All towers. Free builds and upgrades. No stars.'};
+ g.s.wave=wave-1;g.s.money=0;
+ return g
+}
+const option=(value,title,selected)=>`<option value="${value}" ${selected?'selected':''}>${title}</option>`;
+export function sandboxWaveChoices(draft){
+ return [false,true].map(free=>{
+  const tag=free?'Freeplay':'Campaign';
+  const l=sandboxLevel({...draft,free});
+  return `<optgroup label="${tag}">${l.waves.map((_,i)=>option((free?'f':'')+(i+1),
+    (free?'Freeplay wave ':'Wave ')+(i+1),draft.free===free&&draft.wave===i+1)).join('')}</optgroup>`
+ }).join('')
 }
 
 // Watch the actual gate each swimmer used, including Jellypod children. Keep
@@ -61,11 +94,11 @@ export function rescueWatch(emit=()=>{}){
 
 // Only accessible preferences and audio choices carry in. All edits here
 // expire on exit. This object has no storage adapter or campaign ledger.
-export function practiceBook(settings={},challenge=false,master=null){
+export function practiceBook(settings={},challenge=false,trial=null){
   const prefs={muted:false,music:true,contrast:false,speed:1,pauseEdit:true,still:false,
     musicVolume:42,sfxVolume:70,reduced:false,...settings,autoNext:false};
   return {
-    side:true,current:master?.s.id??(challenge?19:reef.id),difficulty:master?.s.difficulty??(challenge?'surge':'classic'),
+    side:true,current:trial?.s.id??(challenge?19:reef.id),difficulty:trial?.s.difficulty??(challenge?'surge':'classic'),
     prefs,chart:{receipt:null},checkpoint:()=>false,save:()=>false,finish:()=>false
   }
 }
@@ -82,10 +115,17 @@ const tile=p=>`<button type="button" class="choice" data-do="drill" data-key="${
 const action=(key,label)=>'<button class="primary" data-do="'+key+'">'+label+'</button>';
 const exit=()=>minor('home','home','Return to campaign');
 const startPractice=()=>minor('exercises','left','Practice menu');
-export function practiceMenu(){
-  return topOfSheet('Practice','Lace Reef · Classic')+`<section class="inset stack drills">
-    <p>Try the 15 standard towers. Experiments give you extra shells. No saves, stars or campaign progress.</p>
-    ${presets.map(tile).join('')}${minor('dismiss','left','Return to campaign')}</section>`
+export function practiceMenu(config){
+  const draft=clampSandbox(config);
+  return topOfSheet('Practice','Unranked')+`<section class="inset stack drills">
+    <h3>Sandbox</h3><p>Try all 16 towers, including Leviathan Keel, on any island. Builds and upgrades are free. Practice one wave at a time without earning stars or changing campaign saves.</p>
+    <div class="sandboxFields">
+      <label>Island <select id="sandboxIsland">${journey.map(i=>option(i,levels[i].ordinal+' · '+levels[i].name,draft.id===i)).join('')}</select></label>
+      <label>Difficulty <select id="sandboxDifficulty">${Object.entries(difficulties).map(([key,v])=>option(key,v.name,draft.difficulty===key)).join('')}</select></label>
+      <label>Wave <select id="sandboxWave">${sandboxWaveChoices(draft)}</select></label>
+    </div>${action('sandboxStart','Plan selected wave')}
+    <h3>Guided Lace Reef drills</h3><p>Try the island's standard towers and set budgets.</p>${presets.map(tile).join('')}
+    ${minor('dismiss','left','Return to campaign')}</section>`
 }
 export function rescueBrief(){
   return topOfSheet('Rescue Watch','Breakwater Mouth · Surge')+`<section class="inset stack drills">
@@ -99,7 +139,7 @@ export function rescueBrief(){
 }
 export function sidePause(g){
   return topOfSheet('Paused',g.side.label+' · '+g.rules.name)+`<section class="inset stack">
-    <div class="statusline"><span>Wave ${g.s.wave+1}</span>${statusAmount('heart',g.s.life,'hearts')}${statusAmount('shell',g.s.money,'shells')}</div>
+    <div class="statusline"><span>${g.side.mode||'Wave '}${g.s.wave+1}</span>${statusAmount('heart',g.s.life,'hearts')}${g.side.sandbox?'<b>Free builds</b>':statusAmount('shell',g.s.money,'shells')}</div>
     ${action('resume','Resume')}
     ${minor('forecast','wave','Watch rules and wave forecast')}
     <div class="twocol">${minor('guide','book','Field guide')}${minor('settings','options','Settings')}</div>
@@ -108,18 +148,20 @@ export function sidePause(g){
     ${(g.gates||g.side.reward||g.side.master)?'':startPractice()}${exit()}</section>`
 }
 export function sideReport(g){
-  const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.wave;
-  const next=!fail&&(g.gates&&wave===5||g.side.master&&wave<g.side.wave);
+  const s=g.s,fail=s.mode==='lost',wave=fail?s.wave+1:s.receipt.wave;
+  const next=s.mode==='plan'&&(g.gates&&wave===5||g.side.master&&wave<g.side.wave);
   const label=g.side.reward||g.side.master?g.side.label:g.gates?'Rescue Watch':'Practice';
   const title=fail?'Bell tower breached':next?'Wave '+wave+' defended':g.gates?'Both towers saved':g.side.master?'Master’s Watch cleared':g.side.reward?'Unranked watch cleared':'Practice wave cleared';
   const gates=g.gates?.map(({stops,leaks},i)=>
     '<p><b>'+['A · West','B · East'][i]+'</b> · '+stops+' stopped · '+leaks+' escaped</p>').join('');
-  const lines=fail?'No clear pay. Reset to try a new defense.':
-    'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award;
-  return topOfSheet(title,label+' · Wave '+wave,next?'dismiss':null)+`<section class="inset stack drills">
-    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span>${statusAmount('heart',s.life,'hearts')}${statusAmount('shell',s.money,'shells')}</div>
+  const itemize=!fail&&g.side.master&&g.level.interest;
+  const lines=g.side.sandbox?'<p>Try another setup or choose a different wave.</p>':
+    itemize?receipt(s.receipt,'Wave '+wave):'<p>'+(fail?'No clear pay. Reset to try a new defense.':
+    'Bounties +'+s.receipt.bounty+' · Clear pay +'+s.receipt.award)+'</p>';
+  return topOfSheet(title,label+' · '+(g.side.mode||'Wave ')+wave,next?'dismiss':null)+`<section class="inset stack drills">
+    <div class="statusline"><span>${s.kills-(g.before||0)} stopped</span>${statusAmount('heart',s.life,'hearts')}${g.side.sandbox?'<b>Free builds</b>':itemize?'':statusAmount('shell',s.money,'shells')}</div>
     ${gates?'<div class="dispatch"><strong>This wave</strong>'+gates+'</div>':''}
-    <p>${lines}</p>
+    ${lines}
     ${g.badgeResult==='earned'||g.badgeResult==='kept'?'<p role="status" class="note">'+g.side.label+' completion badge '+(g.badgeResult==='earned'?'earned.':'already earned.')+'</p>':g.badgeResult==='changed'?'<p class="note">Progress changed. No completion badge was recorded.</p>':g.badgeResult==='unsaved'?'<p class="note">The completion badge could not be saved.</p><button class="minor" data-do="retryBadge">Retry saving badge</button>':''}
     ${next?'<p>'+(g.gates?rescue.advice[1]:'Keep your towers and shells. Start the next wave when ready.')+'</p>'+action('dismiss','Plan wave '+(wave+1)):
       '<small class="note">'+(g.side.reward?'Completion badges save separately. No campaign stars or progress change.':'No campaign rewards or changes to campaign saves.')+'</small>'+action('reset',g.gates?'Try the rescue again':g.side.master?'Replay this challenge':'Try the same wave')}

@@ -6,7 +6,7 @@ import {serve} from '../tools/serve.mjs';
 import {launch,contextFor,watchPage,compact,phone,desktop,iphone} from './ui.mjs';
 import {Game} from '../docs/game.js';
 import {normalScore} from '../docs/scores.js';
-import {levels} from '../docs/levels.js';
+import {levelFor,levels} from '../docs/levels.js';
 import {clone,openWatch} from './scenario.mjs';
 import {pinnedPrior} from './pinned-prior.mjs';
 import {installEarnedActivities} from './earned-activities.mjs';
@@ -152,7 +152,13 @@ async function ironReturn(t,layout){
  await openWatch(t,iron(layout),{speed:2,autoNext:true,autoDelay:0,pauseEdit:true});
  await t.act('resume');
  if(await t.button('trayOpen').count())await t.act('trayOpen');
- const before=await score(p);assert.equal(Object.keys(before.icons).length,6);
+ const before=await score(p);
+ // The current campaign carries Shoalkeeper into Iron Narrows. The real
+ // pinned renderer still has exactly its original six portraits.
+ const names=layout===levels[2].layout?
+   ['bomb','dart','kelp','lens','loom','shoal','urchin']:['bomb','dart','kelp','lens','loom','urchin'];
+ assert.deepEqual(Object.keys(before.icons).sort(),names,'actual Iron Narrows portraits for this edition');
+ assert.ok(Object.values(before.icons).every(n=>n>1000),'all Iron Narrows roster portraits already paint');
  const saved=await away(t,2,'layers');
  await t.panel('pause').waitFor();await idle(p);
  assert.equal(await t.autoChoice().inputValue(),'instant');
@@ -237,16 +243,23 @@ async function returnToExercises(t){
    console.log(t.label,name,'restored during battle without changing campaign storage')
  }
 }
-async function islands(t,list){
+async function islands(t,list,current){
  const {p}=t;
  await t.unlock(17);await t.act('chart');
  for(const id of list){
-   const l=levels[id];
+   const l=levels[id],roster=current?levelFor(id,'classic',normalScore('classic')).open:l.open;
    await t.act('sea','[data-id="'+l.chapter+'"]');await t.act('island','[data-id="'+id+'"]');await t.act('sail');
    await ready(p);
    if(l.open.includes('ram'))await t.issue(['build',0,'ram']);
-   const last=l.open.at(-1);
+   // Cumulative Ferry ends with Ram, just built above. A second real
+   // tap on the same active card would intentionally clear the choice.
+   const selected=current?await p.locator('.kit button[data-do=pick][aria-pressed="true"]')
+    .evaluateAll(buttons=>buttons.map(b=>b.dataset.type)):[];
+   assert(selected.length<=1,'one prior focused tower at most');
+   const last=current?roster.toReversed().find(key=>key!==selected[0]):roster.at(-1);
+   assert.ok(last&&roster.includes(last),'a distinct legal near-end card');
    await t.act('pick','[data-type="'+last+'"]');
+   assert.equal(await t.button('pick','[aria-pressed="true"]').getAttribute('data-type'),last,'the real choice exists before loss/restore');
    const x=()=>p.locator('.towerStrip').evaluate(node=>node.scrollLeft),offset=await x();
    // On a fresh visit each edition uses its own course and key.
    // Do not inherit the current worktree's layout names in the pinned app.
@@ -265,8 +278,8 @@ async function islands(t,list){
     if(!l.reefTrial)assert.ok(await p.evaluate(()=>probe.images.slice(-6).some(src=>src.includes('seawork-ram.webp'))))
    }
    assert.equal(await t.button('pick','[aria-pressed="true"]').getAttribute('data-type'),last);
-   assert.equal(await x(),offset);assert.equal(Object.keys((await score(p)).icons).length,l.open.length);
-   console.log(t.label,l.ordinal,l.name,(await score(p)).lit+'% lit',l.open.length,'portraits');
+   assert.equal(await x(),offset);assert.deepEqual(Object.keys((await score(p)).icons).sort(),[...roster].sort());
+   console.log(t.label,l.ordinal,l.name,(await score(p)).lit+'% lit',roster.length,'portraits');
    await t.act('pause');await t.act('chart')
  }
 }
@@ -279,11 +292,11 @@ async function run(name,layout=null,origin=url,whole=true){
  try{
    t=await watchPage(c,origin,'recovery-'+name+(layout?'-current':'-pinned-original'),{before:p=>p.addInitScript(surfaces)});
    await t.offlineReady();await c.setOffline(true);
-   if(name==='maps')await islands(t,levels.map(l=>l.id));
+   if(name==='maps')await islands(t,levels.map(l=>l.id),true);
    else{
     await ironReturn(t,layout);await sameBackingSize(t);await failures(t);await overlap(t);
     if(whole){
-     await islands(t,[0,4,8,17]);
+     await islands(t,[0,4,8,17],!!layout);
      if(name==='compact'){
       // Side-mode recovery starts in a separate eligible profile. The
       // campaign navigation above intentionally opens the unearned finale.

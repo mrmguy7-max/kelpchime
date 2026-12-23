@@ -5,7 +5,7 @@ import {keelReason} from './keel.js';
 export const hotkeys='1234567890QWERTY';
 
 // Browsing and focus never select a tower or hold a wave.
-export function towerPicker(open,startAt=0){
+export function towerPicker(open,startAt=0,sandbox=false){
   const root=document.createElement('div');
   root.className='kit';
   const arrow=(dir,label)=>`<button class="browse" type="button" data-do="browse" data-id="${dir}"
@@ -14,8 +14,8 @@ export function towerPicker(open,startAt=0){
     const k=gear[type],hot=hotkeys[i];
     return `<button class="pick" type="button" style="--tone:${k.color}" data-do="pick" data-type="${type}"
       aria-keyshortcuts="${hot}" title="${k.name} · ${k.info}">
-      ${type==='keel'?'<i class="newTower" hidden>New</i>':''}${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${coin(k.cost)}${type==='keel'?'<span class="keelStatus" hidden></span>':''}</span>
-      <span class="sr"> shells · ${i+1} of ${open.length}</span>
+      ${type==='keel'?'<i class="newTower" hidden>New</i>':''}${sprite(type)}<span class="tier"><b>${k.name}</b><small>${k.tag}</small>${sandbox?'<span class="coins">Free</span>':coin(k.cost)}${type==='keel'?'<span class="keelStatus" hidden></span>':''}</span>
+      <span class="sr">${sandbox?'':' shells'} · ${i+1} of ${open.length}</span>
       <span class="hotkey" aria-hidden="true">${hot}</span></button>`
   }).join('');
   root.innerHTML=arrow(-1,'previous')+`<div class="towerStrip" role="group" aria-label="Available towers">${choices}</div>`+arrow(1,'next');
@@ -23,8 +23,15 @@ export function towerPicker(open,startAt=0){
   const keel=root.querySelector('.newTower'),keelCard=keel?.closest('button'),keelStatus=keelCard?.querySelector('.keelStatus');
   const keelPrice=keelCard?.querySelector('.coins');
   let anchor=startAt,step,visible,width;
+  function hint(){
+    const unseen=keel&&!keel.hidden&&strip.clientWidth>0&&
+      keelCard.offsetLeft+keelCard.offsetWidth>strip.scrollLeft+strip.clientWidth+1;
+    next.classList.toggle('keelMore',!!unseen);
+    next.setAttribute('aria-label',unseen?'Show next towers. New: Leviathan Keel':'Show next towers')
+  }
   function position(){
     if(root.clientWidth!==width)return;
+    hint();
     const total=strip.scrollWidth,w=strip.clientWidth;
     if(total<=w)return;
     const x=Math.max(0,Math.min(total-w,strip.scrollLeft)),end=x+w>=total-1;
@@ -43,7 +50,7 @@ export function towerPicker(open,startAt=0){
     // A compact roster still fits two full-size thumb cards. Full names
     // wrap inside cards instead of being replaced by different game names.
     if(!root.classList.toggle('scrollable',open.length>Math.floor(width/88))){
-      root.style.removeProperty('--card');return
+      root.style.removeProperty('--card');hint();return
     }
     const space=strip.clientWidth;
     visible=Math.max(2,Math.floor(space/89));
@@ -82,12 +89,12 @@ export function towerPicker(open,startAt=0){
     if(keel){
       keel.hidden=!newKeel;
       keelStatus.hidden=!limit;keelPrice.hidden=!!limit;
-      keelStatus.textContent=limit==='cap'?'1 per watch':'Between waves';
-      keelCard.setAttribute('aria-description',keelReason[limit]||'');
+      keelStatus.textContent=limit==='cap'?(sandbox?'1 per attempt':'1 per watch'):'Between waves';
+      keelCard.setAttribute('aria-description',keelReason[limit]||'');hint();
     }
     for(const card of cards){
       card.setAttribute('aria-pressed',String(card.dataset.type===type));
-      card.classList.toggle('dim',gear[card.dataset.type].cost>money)
+      card.classList.toggle('dim',!sandbox&&gear[card.dataset.type].cost>money)
     }
   }
   return {root,layout,browse,reveal,update,count:open.length,anchor:()=>anchor}
