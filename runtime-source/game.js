@@ -1,7 +1,7 @@
 import {levelFor,levels} from './levels.js';
 import {hasLayout} from './map-layout.js';
 import {scoreAllowed} from './scores.js';
-import {pressurePilot} from './coast-scores.js';
+import {pressurePilot,pressurePilotV2} from './coast-scores.js';
 import {bossTick,bossMotion,bossResolve,validBossState} from './bosses.js';
 import {at} from './routes.js';
 import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,updateLinks,options,bearing,savedLink,resetGear,maxShove,priorityOf} from './tactics.js';
@@ -34,6 +34,7 @@ const damage=(e,n)=>Math.round(n*(1+e.vulnerable/100));
 
 function rewind(s,refit){
   Object.assign(s,s.checkpoint,{checkpoint:null,rewound:refit,tick:0,mode:'plan',next:0,bell:0,bounty:0,enemies:[],leaks:[],flights:[]});
+  for(const t of s.towers)if(t?.type==='keel')delete t.keelCadenceV1;
 }
 
 
@@ -65,9 +66,9 @@ function changeCourse(game,level){
 }
 
 export class Game {
-  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false,loomAtlas=null,pressureV1=pressurePilot(id,difficulty,revision,free)}={}) {
+  constructor(id=0,emit=()=>{},difficulty='classic',{seed=1,free=false,revision=1,layout=levels[id]?.layout,localRoster=false,loomAtlas=null,pressureV1=pressurePilot(id,difficulty,revision,free),pressureV2=pressurePilotV2(id,difficulty,revision,free)&&(!pressurePilot(id,difficulty,revision,free)||pressureV1)}={}) {
     if(!safeKey(difficulties,difficulty))throw new RangeError('Unknown difficulty');
-    this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster,pressureV1);
+    this.level=levelFor(id,difficulty,revision,free,seed,layout,localRoster,pressureV1,pressureV2);
     if(!this.level)throw new RangeError('Unknown course');
     this.loomExperiment=loomAtlas;
     this.rules=difficulties[difficulty];
@@ -79,12 +80,14 @@ export class Game {
     };
     if(revision>1)this.s.scoreRevision=revision;
     if(pressureV1&&pressurePilot(id,difficulty,revision,free))this.s.pressureV1=1;
+    if(pressureV2&&pressurePilotV2(id,difficulty,revision,free))this.s.pressureV2=1;
     if(this.level.reefTrial)this.s.reefCourse=1;
     if(this.level.fixture)this.s.fixture=this.level.fixture;
     if(this.level.layout)this.s.layout=this.level.layout;
     this.paused=false;
   }
   get wave() {return this.level.waves[this.s.wave]}
+  swimmerSpeed(kind){const b=beasts[kind];return b.speed*(b.boss?1:this.wave.swimmerSpeed??1)}
   clearPay(i=this.s.wave) {return this.level.waves[i]?.pay??this.level.stipend}
   get open() {return keelOffered(this)?[...this.level.open,'keel']:this.level.open}
   get maxLife() {return this.level.hearts||LIFE}
@@ -170,7 +173,7 @@ export class Game {
     if(this.paused||s.mode!=='plan') return false;
     const {towers,money,life,kills,uses,serial,uid,receipt}=s;
     if(s.recharted)delete s.recharted;
-    for(const t of towers)if(t?.type==='keel')t.keelAutoV2=1;
+    for(const t of towers)if(t?.type==='keel'){t.keelAutoV2=1;if(s.scoreRevision===3)t.keelCadenceV1=1}
     s.checkpoint=copy({towers,money,life,kills,uses,serial,uid,receipt});
     towers.forEach((t,i)=>{if(t){t.credit=0;t.cooldown=0;resetGear(this,t,i)}});
     Object.assign(s,{tick:0,next:0,bell:this.peals,mode:'sail',rewound:false,leaks:[],bounty:0,receipt:null});
@@ -241,7 +244,7 @@ export class Game {
     }
     const factor=1-e.slow*(info.boss?.48:1);
     const push=this.s.scoreRevision>1?bossMotion(this,e):1;
-    e.d+=info.speed*factor*(e.dash?2.25:1)*push/HZ;
+    e.d+=this.swimmerSpeed(e.kind)*factor*(e.dash?2.25:1)*push/HZ;
     if(e.dash) e.dash--;
     accrue(e);
   }
@@ -300,7 +303,7 @@ export class Game {
       this.emit({kind:'lost'});
     } else if(s.next===queue.length&&!s.enemies.length) {
       s.bell=0;s.flights=[];
-      s.towers.forEach((t,i)=>{if(t){t.cooldown=0;resetGear(this,t,i)}});
+      s.towers.forEach((t,i)=>{if(t){t.cooldown=0;resetGear(this,t,i);if(t.type==='keel')delete t.keelCadenceV1}});
       const interest=this.interest(s.checkpoint.money);
       s.checkpoint=null;
 
@@ -329,12 +332,13 @@ export class Game {
     if(!s||!validInt(s.id,0,levels.length-1)||!['plan','sail','lost','won'].includes(s.mode))return null;
     if(!safeKey(difficulties,s.difficulty)||expected!==s.difficulty||typeof s.free!=='boolean'||!validInt(s.seed,0,4294967295))return null;
     const revision=s.scoreRevision??1;
-    if(!scoreAllowed(expected,revision)||s.pressureV1!==undefined&&(s.pressureV1!==1||!pressurePilot(s.id,expected,revision,s.free)))return null;
+    if(!scoreAllowed(expected,revision)||s.pressureV1!==undefined&&(s.pressureV1!==1||!pressurePilot(s.id,expected,revision,s.free))||
+      s.pressureV2!==undefined&&(s.pressureV2!==1||!pressurePilotV2(s.id,expected,revision,s.free)||pressurePilot(s.id,expected,revision,s.free)&&s.pressureV1!==1))return null;
     // A missing geometry marker is the original complete geometry, even for
     // the expanded score. Do not reinterpret saved swimmers or tower IDs.
     const layout=hasLayout(s.id)?s.layout??null:levels[s.id].layout;
     let game;
-    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout,loomAtlas,pressureV1:s.pressureV1===1})}catch{return null}
+    try{game=new Game(s.id,emit,expected,{seed:s.seed,free:s.free,revision,layout,loomAtlas,pressureV1:s.pressureV1===1,pressureV2:s.pressureV2===1})}catch{return null}
     const current=game.level;
     const retired=revision===1&&current.retiredRoutes&&s.layout===undefined;
     if(!retired&&s.layout!==current.layout)return null;
@@ -388,7 +392,7 @@ export class Game {
       if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
         !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
         !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;
-      if(!validKeelAim(l,t))return false;
+      if(!validKeelAim(l,t)||t.keelCadenceV1!==undefined&&(s.scoreRevision!==3||!['sail','lost'].includes(s.mode)))return false;
       if(t.crest!==undefined&&(t.type!=='keel'||owner!==s||!['sail','lost'].includes(s.mode)))return false;
       if(t.type==='keel'&&(t.link!==null||t.patrol!==null||t.aim!=='First'||t.cooldown||t.window||t.charge))return false;
       const p=t.patrol;
@@ -407,7 +411,7 @@ export class Game {
     // beyond the Bell (dash 2.25x times haste at most 1.29x), and the swimmer
     // cannot have been farther ahead than its total recorded displacement.
     const movement=(e,end)=>validNum(e.d,0,end)&&validNum(e.pushed,0,maxShove(e.kind)+.0001)&&
-      validNum(e.high,e.d,Math.max(end,Math.min(e.d+e.pushed+.0001,end+3*beasts[e.kind].speed/HZ)))&&validNum(e.lastHigh,0,e.high);
+      validNum(e.high,e.d,Math.max(end,Math.min(e.d+e.pushed+.0001,end+3*game.swimmerSpeed(e.kind)/HZ)))&&validNum(e.lastHigh,0,e.high);
     // Older rollback engines can leave optional cosmetic attribution behind.
     if(Array.isArray(s.enemies))for(const e of s.enemies)if(e){delete e.defeatedBy;if(e.burnBy!==undefined&&(!e.burn||!validInt(e.burnBy,1,s.uid)))delete e.burnBy;}
     const enemy=e=>e&&validInt(e.id,1,s.serial)&&safeKey(beasts,e.kind)&&validInt(e.lane,0,l.routes.length-1)&&
@@ -441,7 +445,7 @@ export class Game {
       s.kills<s.checkpoint.kills||s.uses<s.checkpoint.uses||s.towers.some(t=>t?.credit))return null;
     if(['sail','lost'].includes(s.mode))for(const [i,t]of s.towers.entries())if(t?.type==='keel'){
       const before=s.checkpoint.towers[i];
-      if(before?.uid!==t.uid||before.grade!==t.grade||before.keelAutoV2!==t.keelAutoV2||JSON.stringify(before.keelAim)!==JSON.stringify(t.keelAim)||s.tick>0&&t.crest===undefined||
+      if(before?.uid!==t.uid||before.grade!==t.grade||before.keelAutoV2!==t.keelAutoV2||before.keelCadenceV1!==t.keelCadenceV1||JSON.stringify(before.keelAim)!==JSON.stringify(t.keelAim)||s.tick>0&&t.crest===undefined||
         t.crest!==undefined&&!validKeelPhase(game,t,i))return null
     }
     if(s.checkpoint?.towers.some((t,i)=>t?.type==='keel'&&s.towers[i]?.uid!==t.uid))return null;

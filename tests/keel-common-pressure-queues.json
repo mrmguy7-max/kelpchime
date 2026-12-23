@@ -1,0 +1,4002 @@
+[
+  {
+    "id": 0,
+    "name": "Kitewater Reach",
+    "wave": 32,
+    "oldQueue": 59,
+    "newQueue": 65,
+    "oldReward": 133,
+    "newReward": 133,
+    "originalScale": 2.9054,
+    "newScale": 2.9054,
+    "newSpeed": 1.2,
+    "lanes": [
+      0
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 519
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 527
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 566
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 605
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 39
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 48
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 79
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 81
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 102
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 115
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 118
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 127
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 156
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 157
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 162
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 167
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 177
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 200
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 206
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 242
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 258
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 304
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 330
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 350
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 369
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 424
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 431
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 445
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 447
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 448
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 458
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 472
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 481
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 484
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 514
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 517
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 556
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 581
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 599
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 603
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 624
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 643
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 645
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 666
+      }
+    ]
+  },
+  {
+    "id": 1,
+    "name": "Gullhook",
+    "wave": 32,
+    "oldQueue": 57,
+    "newQueue": 63,
+    "oldReward": 126,
+    "newReward": 126,
+    "originalScale": 2.6012,
+    "newScale": 2.6012,
+    "newSpeed": 1.2,
+    "lanes": [
+      0
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 519
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 527
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 566
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 605
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 39
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 48
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 79
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 81
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 102
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 115
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 118
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 127
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 156
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 157
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 162
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 167
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 177
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 206
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 258
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 304
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 330
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 350
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 369
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 424
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 431
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 445
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 447
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 448
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 458
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 472
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 481
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 484
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 514
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 517
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 556
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 581
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 599
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 603
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 624
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 643
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 645
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 666
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Iron Narrows",
+    "wave": 32,
+    "oldQueue": 54,
+    "newQueue": 60,
+    "oldReward": 115,
+    "newReward": 115,
+    "originalScale": 2.4066,
+    "newScale": 2.4066,
+    "newSpeed": 1.2,
+    "lanes": [
+      0
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 519
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 527
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 566
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 605
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 39
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 48
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 79
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 115
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 118
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 127
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 156
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 157
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 167
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 177
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 206
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 258
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 304
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 330
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 350
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 369
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 424
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 431
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 445
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 447
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 448
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 458
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 472
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 481
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 484
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 514
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 517
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 556
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 581
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 599
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 603
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 624
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 643
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 645
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 666
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Twin Inlets",
+    "wave": 32,
+    "oldQueue": 26,
+    "newQueue": 32,
+    "oldReward": 71,
+    "newReward": 71,
+    "originalScale": 2.33,
+    "newScale": 2.33,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 191
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 231
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 270
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 272
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 510
+      }
+    ],
+    "queue": [
+      {
+        "kind": "crownB",
+        "lane": 0,
+        "tick": 43
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 59
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 79
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 96
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 113
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 128
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 129
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 146
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 162
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 163
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 165
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 180
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 196
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 197
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 199
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 213
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 230
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 230
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 231
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 232
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 234
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 291
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 329
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 332
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 334
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 367
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 405
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 434
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 436
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 444
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 482
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Ferry Switch",
+    "wave": 38,
+    "oldQueue": 30,
+    "newQueue": 36,
+    "oldReward": 81,
+    "newReward": 81,
+    "originalScale": 2.294,
+    "newScale": 2.9822,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 216
+      },
+      {
+        "kind": "o",
+        "lane": 1,
+        "tick": 223
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 273
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 495
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 537
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 579
+      }
+    ],
+    "queue": [
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 17
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 40
+      },
+      {
+        "kind": "o",
+        "lane": 1,
+        "tick": 54
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 95
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 99
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 136
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 145
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 173
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 184
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 186
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 190
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 192
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 232
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 235
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 272
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 298
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 315
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 318
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 339
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 358
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 360
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 381
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 421
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 423
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 456
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 459
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 492
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 495
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 528
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 564
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 599
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 635
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 671
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 706
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Drift Fleet",
+    "wave": 38,
+    "oldQueue": 54,
+    "newQueue": 60,
+    "oldReward": 115,
+    "newReward": 115,
+    "originalScale": 2.4105,
+    "newScale": 2.4105,
+    "newSpeed": 1.2,
+    "lanes": [
+      0
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 455
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 478
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 508
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 516
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 554
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 593
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 38
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 47
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 77
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 86
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 92
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 112
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 116
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 124
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 133
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 152
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 155
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 163
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 173
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 193
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 193
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 201
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 213
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 253
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 298
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 323
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 343
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 361
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 375
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 382
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 387
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 388
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 389
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 400
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 402
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 406
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 409
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 409
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 422
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 428
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 432
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 434
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 435
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 439
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 442
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 449
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 455
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 462
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 471
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 473
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 504
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 507
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 544
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 570
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 587
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 590
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 611
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 630
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 632
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 653
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Drydock",
+    "wave": 38,
+    "oldQueue": 72,
+    "newQueue": 78,
+    "oldReward": 125,
+    "newReward": 125,
+    "originalScale": 2.1126,
+    "newScale": 2.1126,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 450
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 491
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 537
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 545
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 584
+      }
+    ],
+    "queue": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 44
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 56
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 64
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 70
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 71
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 78
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 86
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 89
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 94
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 100
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 108
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 108
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 116
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 122
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 122
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 128
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 130
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 133
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 142
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 142
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 146
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 149
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 152
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 154
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 155
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 162
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 166
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 168
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 175
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 178
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 179
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 182
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 184
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 185
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 189
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 195
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 201
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 208
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 218
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 225
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 233
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 240
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 247
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 251
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 255
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 262
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 269
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 277
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 284
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 291
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 292
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 301
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 303
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 315
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 321
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 327
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 338
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 339
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 352
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 377
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 380
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 385
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 413
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 420
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 456
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 459
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 463
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 466
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 474
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 496
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 499
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Tide Moorings",
+    "wave": 38,
+    "oldQueue": 35,
+    "newQueue": 41,
+    "oldReward": 84,
+    "newReward": 84,
+    "originalScale": 2.12,
+    "newScale": 2.12,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 449
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 452
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 492
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 496
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 543
+      }
+    ],
+    "queue": [
+      {
+        "kind": "skiffB",
+        "lane": 0,
+        "tick": 43
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 71
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 143
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 143
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 150
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 157
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 165
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 173
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 180
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 187
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 195
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 202
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 209
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 212
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 214
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 217
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 224
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 231
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 239
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 247
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 247
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 254
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 261
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 263
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 281
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 286
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 303
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 315
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 343
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 349
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 352
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 382
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 384
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 384
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 387
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 418
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 421
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 422
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 424
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 462
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 464
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "name": "Slackwater Steps",
+    "wave": 32,
+    "oldQueue": 57,
+    "newQueue": 63,
+    "oldReward": 126,
+    "newReward": 126,
+    "originalScale": 2.7641,
+    "newScale": 2.7641,
+    "newSpeed": 1.2,
+    "lanes": [
+      0
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 519
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 527
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 566
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 605
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 39
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 48
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 79
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 81
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "m",
+        "lane": 0,
+        "tick": 102
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 115
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 118
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 127
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 156
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 157
+      },
+      {
+        "kind": "o",
+        "lane": 0,
+        "tick": 162
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 167
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 177
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 206
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 258
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 304
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 330
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 350
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 369
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 424
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 431
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 445
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 447
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 448
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 458
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 472
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 481
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 484
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 514
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 517
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 556
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 581
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 599
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 603
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 624
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 643
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 645
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 666
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "name": "Breakwater Mouth",
+    "wave": 32,
+    "oldQueue": 64,
+    "newQueue": 70,
+    "oldReward": 145,
+    "newReward": 145,
+    "originalScale": 2.4227,
+    "newScale": 2.4227,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 519
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 527
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 566
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 605
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 9
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 20
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 39
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 48
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 60
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 79
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 88
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 99
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 109
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 115
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 118
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 122
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 127
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 135
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 136
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 139
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 150
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 156
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 157
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 167
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 177
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 190
+      },
+      {
+        "kind": "r",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 197
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 205
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 206
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 218
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 233
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 258
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 275
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 284
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 290
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 303
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 304
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 318
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 322
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 330
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 341
+      },
+      {
+        "kind": "c",
+        "lane": 0,
+        "tick": 350
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 369
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 424
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 431
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 438
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 441
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 444
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 445
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 447
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 448
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 458
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 465
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 472
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 481
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 484
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 514
+      },
+      {
+        "kind": "s",
+        "lane": 0,
+        "tick": 517
+      }
+    ]
+  },
+  {
+    "id": 20,
+    "name": "Convoy Wake",
+    "wave": 38,
+    "oldQueue": 62,
+    "newQueue": 68,
+    "oldReward": 131,
+    "newReward": 131,
+    "originalScale": 2.4762,
+    "newScale": 2.4762,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 465
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 488
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 518
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 526
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 564
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 603
+      }
+    ],
+    "queue": [
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 9
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 17
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 47
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 52
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 55
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 77
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 86
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 94
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 94
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 98
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 100
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 119
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 121
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 124
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 133
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 138
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 140
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 141
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 161
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 161
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 163
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 172
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 181
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 201
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 201
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 201
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 210
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 222
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 226
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 244
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 247
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 262
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 268
+      },
+      {
+        "kind": "j",
+        "lane": 0,
+        "tick": 286
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 289
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 307
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 310
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 332
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 351
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 370
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 383
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 390
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 395
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 397
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 398
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 404
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 408
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 411
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 415
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 417
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 423
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 430
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 437
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 440
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 443
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 444
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 446
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 447
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 450
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 451
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 457
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 463
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 470
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 479
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 482
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 513
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 515
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "name": "Far Moorings",
+    "wave": 38,
+    "oldQueue": 39,
+    "newQueue": 45,
+    "oldReward": 91,
+    "newReward": 91,
+    "originalScale": 2.1512,
+    "newScale": 2.1512,
+    "newSpeed": 1.2,
+    "lanes": [
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 265
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 312
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 348
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 384
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 420
+      },
+      {
+        "kind": "c",
+        "lane": 1,
+        "tick": 456
+      }
+    ],
+    "queue": [
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 0
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 20
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 30
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 35
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 46
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 50
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 61
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 67
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 69
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 77
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 81
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 93
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 104
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 106
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 111
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 111
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 142
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 144
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 146
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 173
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 178
+      },
+      {
+        "kind": "r",
+        "lane": 1,
+        "tick": 185
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 190
+      },
+      {
+        "kind": "m",
+        "lane": 1,
+        "tick": 192
+      },
+      {
+        "kind": "b",
+        "lane": 1,
+        "tick": 203
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 205
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 213
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 221
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 225
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 228
+      },
+      {
+        "kind": "f",
+        "lane": 0,
+        "tick": 236
+      },
+      {
+        "kind": "b",
+        "lane": 0,
+        "tick": 247
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 265
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 268
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 288
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 296
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 298
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 326
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 329
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 341
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 357
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 360
+      },
+      {
+        "kind": "f",
+        "lane": 1,
+        "tick": 388
+      },
+      {
+        "kind": "s",
+        "lane": 1,
+        "tick": 390
+      },
+      {
+        "kind": "j",
+        "lane": 1,
+        "tick": 394
+      }
+    ]
+  }
+]

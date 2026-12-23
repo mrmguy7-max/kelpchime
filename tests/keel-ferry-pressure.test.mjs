@@ -5,8 +5,9 @@ import {normalScore} from '../docs/scores.js';
 import {keelChoices} from '../docs/keel.js';
 import {currentCheckpoint,clone} from './scenario.mjs';
 const id=4,mode='tempest',revision=normalScore(mode);
-const paid=()=>currentCheckpoint(id,38,mode).game;
-const finish=g=>{assert(g.start());while(g.s.mode==='sail')g.step()};
+// Preserve the previous approved pursuit exactly; current common stats + new pursuit are separately qualified.
+const paid=()=>{const g=currentCheckpoint(id,38,mode).game;delete g.s.pressureV2;return Game.restore(g.s)};
+const finish=g=>{g.paused=false;assert(g.start());for(const line of [g.s.towers,g.s.checkpoint.towers])for(const t of line)if(t?.type==='keel')delete t.keelCadenceV1;while(g.s.mode==='sail')g.step()};
 test('fresh final pursuit is versioned and exact; old in-flight watch preserves its original 26 swimmers',()=>{
  const g=paid(),oldState=clone(g.s);assert.equal(g.s.pressureV1,1);delete oldState.pressureV1;
  const old=Game.restore(oldState);assert(old);assert.equal(old.wave.queue.length,26);assert.equal(g.wave.queue.length,30);
@@ -17,7 +18,7 @@ test('fresh final pursuit is versioned and exact; old in-flight watch preserves 
 test('final pursuit needs help across every standalone max Keel choice and both branches, but five real paid strategies clear',()=>{
  let solo=0;
  for(const i of new Game(id).level.pads.keys())for(const branch of [0,1]){
-  const g=new Game(id,undefined,mode,{revision});g.s.wave=g.level.waves.length-1;g.s.money=825;if(!g.build(i,'keel'))continue;
+  const g=new Game(id,undefined,mode,{revision,pressureV2:false});g.s.wave=g.level.waves.length-1;g.s.money=825;if(!g.build(i,'keel'))continue;
   for(const b of [0,branch,branch])assert(g.upgrade(i,b));
   for(const aim of [undefined,...keelChoices(g,i,g.s.towers[i])]){
    const a=new Game(id,undefined,mode,{revision});a.s=clone(g.s);if(aim)a.s.towers[i].keelAim=aim;finish(a);assert.notEqual(a.s.mode,'won');solo++

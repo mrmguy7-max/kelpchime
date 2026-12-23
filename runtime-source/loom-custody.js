@@ -15,7 +15,7 @@ const forked=s=>[s?.towers,s?.checkpoint?.towers].some(ts=>Array.isArray(ts)&&ts
 export const loomSide=k=>k+'.loom1';
 export function restoreLoomWatch(s,emit,mode=s?.difficulty){
  try{
-  const layout=s?.layout??null,level=forked(s)&&levelFor(s.id,mode,s.scoreRevision,!!s.free,s.seed,layout);
+  const layout=s?.layout??null,level=forked(s)&&levelFor(s.id,mode,s.scoreRevision,!!s.free,s.seed,layout,false,s.pressureV1===1,s.pressureV2===1);
   const atlas=level&&registeredLoomAtlas(level);
   return Game.restore(s,emit,mode,atlas||null)
  }catch{return null}
@@ -45,7 +45,7 @@ export class LoomCustody extends KeelCustody{
   let probe=this.loomWatches.get(key);
   if(probe?.encoded!==encoded){
    const record=parse(encoded),slot=parse(record?.slot),state=slot?.state;
-   probe={encoded,record,slot,ok:[1,2].includes(record?.v)&&[4,5,6].includes(slot?.schema)&&valid(state,parts[1],+parts[3],parts[2]==='free',record.v===1)};
+   probe={encoded,record,slot,ok:[1,2].includes(record?.v)&&[4,5,6,7].includes(slot?.schema)&&valid(state,parts[1],+parts[3],parts[2]==='free',record.v===1)};
    this.loomWatches.set(key,probe)
   }
   const {record,slot}=probe;
@@ -108,7 +108,7 @@ export class LoomCustody extends KeelCustody{
  ownLoomSlot(key,settled){
   const p=keyParts.exec(key);if(!p)return false;
   const parked=parse(this.raw.getItem(loomSide(key))),slot=parse(parked?.slot);
-  return [1,2].includes(parked?.v)&&[4,5,6].includes(slot?.schema)&&pending(slot,settled)&&
+  return [1,2].includes(parked?.v)&&[4,5,6,7].includes(slot?.schema)&&pending(slot,settled)&&
    valid(slot.state,p[1],+p[3],p[2]==='free',parked.v===1)
  }
  unchangedSettledLoomBase(key,settled){

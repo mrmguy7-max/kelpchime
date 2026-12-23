@@ -5,7 +5,7 @@ import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam,ramTrailMask} from './tactics.js';
 import {preview} from './board.js';
 
-import {keelBuy,keelOutlets,keelChoices,keelChoiceIndex,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
+import {keelBuy,keelOutlets,keelChoices,keelChoiceIndex,keelDelay,keelPower,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {loomDraftView} from './loom-controller.js';
 import {currentLoomQuote} from './loom-experiment.js';
@@ -126,7 +126,7 @@ export function summary(t,g,i,note=false){
  const extra=a.shots?'×'+a.shots:a.links?'×'+a.links:a.burn?' + burn':' hit';
  let hit=({buoy:'Relay',chorus:'Echo',urchin:a.spots+' traps',well:a.power+'/100',kiln:'Pressure',loom:a.power+' cut',shoal:a.visits+' visits'})[t.type]||a.power+extra;
  if(t.type==='keel'){
-  if(note)return a.power+' damage · '+a.cap+' per crest';
+  if(note)return keelPower(g,t)+' damage · '+a.cap+' per crest';
   const {paths}=outletStatus(g,i,t),d=keelDelay(g,t)/HZ,detail=paths.map((q,j)=>(j+1)+' · Gate '+q.lanes.map(letter).join('+')).join(' / ');
   return `<span class="stats keelStats" id="keelCoverage">${i==null?'One at a time':detail||'No active channel'}<small>${a.cap} hits per crest · ${d.toFixed(2)}s recovery</small>${t.uid?'<small class="keelNote">'+keelNote(g,paths)+'</small>':''}</span>`;
  }

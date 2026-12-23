@@ -10,7 +10,7 @@ import {orders} from './plans.mjs';
 import {Memory} from './score3-custody-fixture.mjs';
 
 const ids=[0,1,18];
-const game=(id,pressureV1,mode='tempest',free=false)=>new Game(id,undefined,mode,{revision:3,free,...(pressureV1===undefined?{}:{pressureV1})});
+const game=(id,pressureV1,mode='tempest',free=false)=>new Game(id,undefined,mode,{revision:3,free,pressureV2:false,...(pressureV1===undefined?{}:{pressureV1})});
 const pay=(g,q)=>{while(q.length&&g[q[0][0]](q[0][1],q[0][2]))q.shift()};
 const finish=(g,q)=>{g.paused=false;while(g.s.mode==='plan'||g.s.mode==='sail'){if(g.s.mode==='plan'){pay(g,q);assert(g.start())}while(g.s.mode==='sail'){g.step();assert(g.s.tick<10000)}}};
 test('pressure pilot has exactly four affected late Tempest schedules and no changed earlier or bonus waves',()=>{

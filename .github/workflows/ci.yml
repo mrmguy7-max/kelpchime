@@ -29,6 +29,14 @@ jobs:
       - name: Reject high-severity dependency advisories
         id: runtime_dependency_audit
         run: npm audit --audit-level=high
+      - name: Pin literal reviewed pre-cadence Loom reader for save rollback checks
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/kelp-pre-cadence-loom"
+          mkdir -p "$prior"
+          test "$(git rev-parse 8f4732b34763008e24925103544f5f3b43f89ae8:docs)" = 91fb73859277979bcc57aa3e3a74c7d7bdb1a9a1
+          git archive 8f4732b34763008e24925103544f5f3b43f89ae8 docs tools tests package.json | tar -x -C "$prior"
+          printf '%s\n' "KELP_CADENCE_PRIOR_DOCS=$prior/docs" >> "$GITHUB_ENV"
       - name: Check the game, snapshots and offline shell
         run: npm run check
       - name: Verify all three campaigns and alternate strategies
@@ -36,7 +44,9 @@ jobs:
         run: npm run test:balance && npm run test:hard-score
       - name: Exercise every current schedule, paid wave score, and the six-wave encore
         if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
-        run: npm run test:score3-diversity && npm run test:score3-balance
+        run: |
+          node "$KELP_CADENCE_PRIOR_DOCS/../tools/test-score3-balance.mjs"
+          npm run test:score3-diversity && npm run test:score3-balance
       - name: Install Chromium and WebKit
         id: runtime_browsers
         if: ${{ !cancelled() && steps.runtime_dependencies.outcome == 'success' && steps.runtime_dependency_audit.outcome == 'success' }}
@@ -392,6 +402,9 @@ jobs:
       - name: Test placed tower defeat tally and live increments
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node tests/tower-kills-browser.mjs "${{ matrix.browser }}"
+      - name: Verify shared Keel cadence, native crests and older active saves
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/keel-cadence-browser.mjs "${{ matrix.browser }}"
       - name: Set actual Loom anchors, pay for two wires and reopen cold at native sizes
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         env:

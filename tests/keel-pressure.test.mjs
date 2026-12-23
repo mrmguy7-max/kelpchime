@@ -39,13 +39,14 @@ test('ordinary earned Lace Reef W14 proves all-outlet loss, no forecast debit, b
   assert.equal(quick.s.money,38);assert.equal(tank.s.money,38);
   assert.deepEqual(groups(quick),[[1],[0]]);
   assert.deepEqual(groups(tank),[]);
-  assert.deepEqual(play(quick),{hearts:6,crests:22,vents:6,stops:55});
+  // The universal cadence leaves more swimmers to the paid Quick vent; both still clear every swimmer.
+  assert.deepEqual(play(quick),{hearts:6,crests:14,vents:16,stops:55});
   assert.deepEqual(play(tank),{hearts:0,crests:0,vents:8,stops:9});
   const failed=restore(tank);assert(failed.retry());
   assert.equal(failed.s.money,38);
   assert(failed.sell(kilnSite));assert.equal(failed.s.money,278);
   assert.deepEqual(groups(failed),[[1],[0]]);
-  assert.deepEqual(play(failed),{hearts:6,crests:22,vents:0,stops:55})
+  assert.deepEqual(play(failed),{hearts:6,crests:14,vents:0,stops:55})
  }
 });
 
