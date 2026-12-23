@@ -16,7 +16,16 @@ const {enqueue,limits}=await import('../docs/wake.js');
 const s=shield(Game);
 const level=Game.restore(s).level;
 const tau=2*Math.PI;
-const hash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+// The historical renderer digest predates tower defeat and burn-owner metadata.
+ // Preserve the original simulation oracle (including global kills) byte-for-byte;
+ // the live cold-restore equality below and tower-kills.test cover the new fields.
+ const legacySimulationView=x=>{
+   const s=structuredClone(x);
+   for(const line of [s.towers,s.checkpoint?.towers||[]])for(const t of line)if(t)delete t.kills;
+   for(const e of s.enemies)delete e.burnBy;
+   return s
+ };
+ const hash=x=>createHash('sha256').update(JSON.stringify(legacySimulationView(x))).digest('hex');
 const cash=[233,153,43];
 const known=[
  '6a77f93286d0d8eeb4bd5c8ad294a7c3d2f79cc35f1f06439c5d591d9e70d563',
@@ -50,7 +59,7 @@ for(const branch of [0,1])test('mastery '+branch+' · full state trace matches t
    copy.paused=false;
    g.step();copy.step();
    assert.deepEqual(copy.s,g.s,'restore at tick '+n);
-   digest.update(JSON.stringify(g.s));assert(++n<750)
+   digest.update(JSON.stringify(legacySimulationView(g.s)));assert(++n<750)
  }
  assert.deepEqual([n,g.s.wave,g.s.money,g.s.kills-s.kills,g.s.life],[583,15,163,54,6]);
  assert.deepEqual(g.s.receipt,{wave:15,bounty:88,award:32,interest:0,balance:163});

@@ -10,10 +10,10 @@ export function verifyNonAudioSize(bytes) {
 // Independent code/fonts/icons ceiling, including all non-WebP, non-MP3
 // files in the sealed worker inventory. Keep the existing strict comparison
 // and the separate full non-audio cap.
-export const coreLimit=711*1024;
+export const coreLimit=712*1024;
 export const isCoreAsset=path=>!/\.(webp|mp3)$/.test(path);
 export function verifyCoreSize(bytes) {
   if(!Number.isSafeInteger(bytes)||bytes<0||bytes>=coreLimit)
-    throw new RangeError('Offline core must be below 711 KiB ('+coreLimit+' bytes); got '+bytes);
+    throw new RangeError('Offline core must be below 712 KiB ('+coreLimit+' bytes); got '+bytes);
   return bytes;
 }

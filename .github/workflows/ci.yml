@@ -389,6 +389,9 @@ jobs:
       - name: Test every placed targeting control, keyboard and live offline autoplay
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Test placed tower defeat tally and live increments
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        run: node tests/tower-kills-browser.mjs "${{ matrix.browser }}"
       - name: Set actual Loom anchors, pay for two wires and reopen cold at native sizes
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         env:

@@ -36,7 +36,7 @@ export function accrue(e){
   for(const m of e.traces){
     const fresh=Math.max(0,e.high-m.end);
     m.end=Math.max(m.end,e.high);m.debt+=fresh*m.rate/100;
-    const dealt=Math.floor(m.debt+.0000001);e.hp-=dealt;m.debt=Math.max(0,m.debt-dealt);m.left--;
+    const dealt=Math.floor(m.debt+.0000001);if(e.hp>0&&dealt>=e.hp)e.defeatedBy=m.by;e.hp-=dealt;m.debt=Math.max(0,m.debt-dealt);m.left--;
   }
   e.traces=e.traces.filter(m=>m.left>0);
 }
@@ -317,6 +317,13 @@ export function strike(e,a,power=a.power,secondary=false,weak=1) {
     if(a.mark&&a.mark>=e.vulnerable){e.mark=43;e.vulnerable=a.mark}
   }
 }
+function ownedStrike(uid,e,a,power=a.power,secondary=false,weak=1){
+  if(!e||e.hp<=0)return;
+  const burn=a.burn&&a.burn>=e.heat;
+  strike(e,a,power,secondary,weak);
+  if(e.hp<=0)e.defeatedBy=uid;
+  if(burn)e.burnBy=uid;
+}
 const reload=(g,i,n)=>Math.max(1,Math.round(n*g.reloadScale(i)));
 
 export function prepare(g){
@@ -344,7 +351,7 @@ function echo(g,t,i,first,power){
     if(!hits.length)continue;
     hits.sort((a,b)=>g.left(a)-g.left(b)||a.id-b.id);hits.length=Math.min(hits.length,a.copies||1);
     c.cooldown=reload(g,j,a.delay);
-    for(const e of hits)strike(e,{strip:a.strip,pierce:true},Math.round(a.power+power*a.echo));
+    for(const e of hits)ownedStrike(c.uid,e,{strip:a.strip,pierce:true},Math.round(a.power+power*a.echo));
     event(g,c,j,hits,{partner:i});
 
     break;
@@ -403,7 +410,7 @@ function fireTrap(g,t,i,a){
     }
     if(!mine.armed)continue;
     const e=g.s.enemies.find(e=>e.hp>0&&e.lane===mine.lane&&Math.abs(e.d-mine.d)<10);
-    if(e){strike(e,a);mine.armed=false;event(g,t,i,[e],{detonate:true});triggered=true}
+    if(e){ownedStrike(t.uid,e,a);mine.armed=false;event(g,t,i,[e],{detonate:true});triggered=true}
   }
   return triggered;
 }
@@ -414,7 +421,7 @@ function trip(g,t,i,a){
     const targets=[],wire=[];
     for(const v of fired.victims){
       const e=g.s.enemies.find(q=>q.id===v.id);
-      if(e){strike(e,a,v.wire===1?a.power:Math.round(a.power*.8));targets.push(e);wire.push(v.wire)}
+      if(e){ownedStrike(t.uid,e,a,v.wire===1?a.power:Math.round(a.power*.8));targets.push(e);wire.push(v.wire)}
     }
     if(targets.length)event(g,t,i,targets,{end:fired.quote.points[0],ends:fired.quote.points,wire});
     return;
@@ -427,7 +434,7 @@ function trip(g,t,i,a){
 
 
       if(hits.includes(e))continue;
-      hits.push(e);strike(e,a);
+      hits.push(e);ownedStrike(t.uid,e,a);
     }
   }
   if(a.strands===2) {
@@ -438,7 +445,7 @@ function trip(g,t,i,a){
         const d=loomFollowDistance(g.level.routes[c.lane],c.d);
         return d!==null&&e.lastHigh<d&&e.high>=d
       });
-      if(extra){hits.push(e);follow.push(e.id);strike(e,a,Math.round(a.power*.8))}
+      if(extra){hits.push(e);follow.push(e.id);ownedStrike(t.uid,e,a,Math.round(a.power*.8))}
     }
   }
   if(hits.length)event(g,t,i,hits,{end:target.end,...(follow.length?{follow}:{})});
@@ -453,7 +460,7 @@ function patrol(g,t,i,a){
     near(school.pos,g.point(x))-near(school.pos,g.point(y))||x.id-y.id);
   if(!candidates.length){school.left=0;school.wait=8;event(g,t,i,[base],{home:true,from:school.pos,duration:8});return true}
   const next=candidates[0],pos=xy(g.point(next)),hit=school.seen.includes(next.id);
-  strike(next,a,Math.round(a.power*(hit?.34:1)));
+  ownedStrike(t.uid,next,a,Math.round(a.power*(hit?.34:1)));
   const origin=school.pos;school.seen.push(next.id);school.pos=pos;school.left--;
   event(g,t,i,[next],{from:origin,homeAfter:!school.left?xy(base):null,duration:school.left?a.gap:12});
   school.wait=school.left?a.gap:12;return true;
@@ -473,13 +480,13 @@ export function settle(g){
     let hit=[];
     if(f.type==='bomb'){
       hit=s.enemies.filter(e=>e.hp>0&&near(g.point(e),f.end)<=sq(a.radius));
-      for(const e of hit){const secondary=!!a.splash&&e.id!==f.victim;strike(e,a,secondary?a.splash:f.power,secondary)}
+      for(const e of hit){const secondary=!!a.splash&&e.id!==f.victim;ownedStrike(f.uid,e,a,secondary?a.splash:f.power,secondary)}
       g.emit({kind:'impact',type:f.type,index:f.index,grade:f.grade,...f.end,range:a.radius,affected:hit.map(e=>e.id)});
       hitEcho(g,f,hit);
     }else if(f.type==='hook'){
       const r=f.back?a.width:a.width*.84;
       hit=lineHits(g,f.start,f.end,r);
-      for(const e of hit)strike(e,f.back?a:{...a,slow:0},Math.round(f.power*(f.back?.67:1)));
+      for(const e of hit)ownedStrike(f.uid,e,f.back?a:{...a,slow:0},Math.round(f.power*(f.back?.67:1)));
       if(!f.echoed&&hit.length)hitEcho(g,f,hit);
       if(!f.back){remaining.push({...f,due:s.tick+a.trip,back:true,echoed:hit.length>0})}
     }else if(f.type==='ram'){
@@ -488,7 +495,7 @@ export function settle(g){
       for(const e of hit){
         const info=beasts[e.kind],pos=xy(g.point(e)),d=e.d;
         const n=displace(e,info.boss?0:info.armor?Math.round(a.shove*.32):a.shove);
-        strike(e,a);
+        ownedStrike(f.uid,e,a);
         if(n>0)changes.push({id:e.id,lane:e.lane,d,after:e.d,at:pos,to:xy(g.point(e))});
       }
       g.emit({kind:'surge',index:f.index,uid:f.uid,type:f.type,grade:f.grade,start:f.start,end:f.end,
@@ -526,7 +533,7 @@ function priorities(g,t,inRange){
 export function fire(t,index,units) {
   const g=this,a=stat(t),p=g.level.pads[index],key=t.type;
   if(linked.includes(key))return;
-  if(key==='keel')return fireKeel(g,t,index,units,strike);
+  if(key==='keel')return fireKeel(g,t,index,units,(e,a)=>ownedStrike(t.uid,e,a));
   if(key==='urchin')return fireTrap(g,t,index,a);
   if(key==='loom')return trip(g,t,index,a);
   if(key==='kiln')t.charge=Math.min(a.tank,t.charge+1);
@@ -584,7 +591,7 @@ export function fire(t,index,units) {
     }
     case 'shoal':{
       t.patrol={base:xy(origin),pos:xy(center),left:a.visits-1,wait:a.gap,seen:[first.id]};
-      strike(first,a,power);event(g,t,index,[first],{...info,duration:a.gap});break;
+      ownedStrike(t.uid,first,a,power);event(g,t,index,[first],{...info,duration:a.gap});break;
     }
     case 'well':{
       for(const e of targets)e.traces.push({by:t.uid,site:index,end:e.high,rate:power*(beasts[e.kind].boss?a.bossBonus||1:1),left:a.span,debt:0});
@@ -593,7 +600,7 @@ export function fire(t,index,units) {
     case 'kiln':{
       const pressure=t.charge/a.tank;
       const attack=pressure<1&&a.hold?{...a,pierce:false,stun:0}:a;
-      for(const e of inRange)strike(e,attack,Math.floor(power*(.45+a.bonus*pressure*pressure)));
+      for(const e of inRange)ownedStrike(t.uid,e,attack,Math.floor(power*(.45+a.bonus*pressure*pressure)));
       t.charge=0;
       event(g,t,index,inRange.slice(0,4),{...info,pressure});break;
     }
@@ -610,7 +617,7 @@ export function fire(t,index,units) {
         targets.push(next);
       }
       const hits=key==='kelp'?inRange:a.radius?units.filter(e=>e.hp>0&&near(g.point(e),center)<=sq(a.radius)):targets;
-      for(const e of hits)strike(e,a,power,false,g.s.scoreRevision>1&&['dart','lens','ember'].includes(key)?bossHit(g,e,origin):1);
+      for(const e of hits)ownedStrike(t.uid,e,a,power,false,g.s.scoreRevision>1&&['dart','lens','ember'].includes(key)?bossHit(g,e,origin):1);
       event(g,t,index,targets,info);
     }
   }

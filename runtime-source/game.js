@@ -215,8 +215,8 @@ export class Game {
     if(e.mark&&!--e.mark)e.vulnerable=0;
     if(e.strip)e.strip--;
     if(e.burn) {
-      if(!--e.pulse) {e.hp-=damage(e,e.heat);e.pulse=10}
-      if(!--e.burn)e.heat=e.pulse=0;
+      if(!--e.pulse) {const dealt=damage(e,e.heat);if(e.hp>0&&dealt>=e.hp)e.defeatedBy=e.burnBy;e.hp-=dealt;e.pulse=10}
+      if(!--e.burn){e.heat=e.pulse=0;delete e.burnBy;}
       if(e.hp<=0)return;
     }
     if(e.stun) {e.stun--;return}
@@ -264,6 +264,8 @@ export class Game {
     if(e.hp<=0) {
       const reward=this.level.contract?0:b.reward;
       s.money+=reward;s.bounty+=reward;s.kills++;
+      const owner=e.defeatedBy&&s.towers.find(t=>t?.uid===e.defeatedBy);
+      if(owner)owner.kills=(owner.kills||0)+1;
       this.emit({kind:'pop',what:e.kind,reward,...p});
       if(e.kind==='j') for(let i=0;i<3;i++) this.spawn('s',e.lane,e.d-i*16);
       return;
@@ -354,6 +356,7 @@ export class Game {
       if(!t||!game.open.includes(t.type)||!validInt(t.grade,0,5)||!validInt(t.cooldown,0,220)||
         !validInt(t.uid,1,owner.uid)||!aims.includes(t.aim)||!validInt(t.credit,0,game.rules.planCredit?invested(t):0)||
         !validInt(t.window,0,128)||!validInt(t.charge,0,150))return false;
+      if(t.kills!==undefined&&!validInt(t.kills))delete t.kills;
       if(t.aimExtra!==undefined&&priorityOf(t)===t.aim)delete t.aimExtra;
       if(t.link!==null&&!validInt(t.link,0,40000))return false;
       if(t.azimuth!==undefined&&(t.type!=='ram'||compass(t.azimuth)!==t.azimuth))return false;
@@ -401,6 +404,8 @@ export class Game {
     // cannot have been farther ahead than its total recorded displacement.
     const movement=(e,end)=>validNum(e.d,0,end)&&validNum(e.pushed,0,maxShove(e.kind)+.0001)&&
       validNum(e.high,e.d,Math.max(end,Math.min(e.d+e.pushed+.0001,end+3*beasts[e.kind].speed/HZ)))&&validNum(e.lastHigh,0,e.high);
+    // Older rollback engines can leave optional cosmetic attribution behind.
+    if(Array.isArray(s.enemies))for(const e of s.enemies)if(e){delete e.defeatedBy;if(e.burnBy!==undefined&&(!e.burn||!validInt(e.burnBy,1,s.uid)))delete e.burnBy;}
     const enemy=e=>e&&validInt(e.id,1,s.serial)&&safeKey(beasts,e.kind)&&validInt(e.lane,0,l.routes.length-1)&&
       movement(e,l.routes[e.lane].length)&&e.max===game.health(e.kind)&&validInt(e.hp,1,e.max)&&
       validNum(e.slow,0,1)&&[0,40,60].includes(e.vulnerable)&&validInt(e.burn,0,60)&&validInt(e.strip,0,114)&&
