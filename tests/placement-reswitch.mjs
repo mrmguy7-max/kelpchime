@@ -75,12 +75,32 @@ try{
     assert.equal(after.count,1);assert.deepEqual(after.map,before.map);
     assert.match(await t.button('build').innerText(),/Build Mortar/);
     await t.screenshot('kept-pad');t.noErrors();
-    // A Tower that needs physical crossings has a real unavailable site.
-    // Above we keep legal ranged placements even if current rank is short.
+    // Glass Bell, Site 6 has no fixed post. A crossing can be bought only
+    // after a real independently validated custom anchor and explicit Apply.
     await t.unlock(13);await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
     await t.site(6);await change();await which('loom');
-    assert.equal(await t.button('build').count(),0,'Loom with no crossing cannot purchase');
-    assert.match(await t.p.locator('#towerTray').innerText(),/Needs a crossing/);
+    const kept=await frame();assert.equal(kept.at,5);assert.equal(kept.type,'loom');
+    assert.equal(await t.button('build').count(),0,'no direct purchase without a fixed post');
+    assert.match(await t.p.locator('#towerTray').innerText(),/No fixed post here/);
+    const steady=({at,type,money,count,phase,map,tick})=>({at,type,money,count,phase,map,tick});
+    const anchorAction=async key=>{
+      const button=t.button(key),box=await button.boundingBox();
+      assert(box?.width>=43.9&&box.height>=43.9,key+' stays reachable');
+      if(touch)await t.act(key);else{await button.focus();await t.p.keyboard.press('Enter')}
+    };
+    await anchorAction('loomBuild');
+    assert.equal(await t.button('loomApply').isEnabled(),false,'empty preview cannot spend');
+    await anchorAction('loomHint');
+    assert.match(await t.p.locator('#loomDraftStatus').innerText(),/Anchor 1: mooring/);
+    assert.match(await t.button('loomApply').innerText(),/80 shells/);
+    assert.equal(await t.button('loomApply').isEnabled(),true,'actual validated quote is buildable');
+    assert.deepEqual(steady(await frame()),steady(kept),'preview never spends or changes pad/camera');
+    await anchorAction('loomAbort');
+    assert.equal(await t.p.locator('#loomDraftStatus').count(),0);
+    assert.deepEqual(steady(await frame()),steady(kept),'cancel preserves pad, camera and funds');
+    assert.equal((await frame()).focus,'loomBuild','focus returns to the clear anchor action');
+    assert.equal(await t.button('build').count(),0,'cancel cannot invent a fixed post');
+    console.log(label,'Glass Bell Site 6: legal custom quote canceled; no payment and same pad');
     await change();assert.equal(await t.button('pick','[data-type="keel"]').count(),0,'Keel wave lock is still enforced');
     await which('dart');assert.match(await t.button('build').innerText(),/Build Harpoon/);
     assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),'5');
