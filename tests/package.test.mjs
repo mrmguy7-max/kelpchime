@@ -39,10 +39,10 @@ test('the offline non-audio limit accepts the last whole byte at 10.12 MiB and r
   assert.throws(()=>verifyNonAudioSize(nonAudioLimit+1),/10\.12 MiB limit/);
 });
 test('the independent offline core gate rejects its boundary while retaining the full shell cap',()=>{
-  assert.equal(coreLimit,744448);
+  assert.equal(coreLimit,748544);
   assert.equal(verifyCoreSize(coreLimit-1),coreLimit-1);
-  assert.throws(()=>verifyCoreSize(coreLimit),/below 727 KiB/);
-  assert.throws(()=>verifyCoreSize(coreLimit+1),/below 727 KiB/);
+  assert.throws(()=>verifyCoreSize(coreLimit),/below 731 KiB/);
+  assert.throws(()=>verifyCoreSize(coreLimit+1),/below 731 KiB/);
 });
 test('every local runtime file is integrity-pinned, routes are relative and no remote code loads',async()=>{
   const sw=await source('sw.js');

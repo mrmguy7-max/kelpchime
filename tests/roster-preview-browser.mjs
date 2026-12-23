@@ -52,6 +52,14 @@ export async function verifyRosterPreview(browser,url){
   assert.equal(await t.money(),money);assert.deepEqual(await board(p),map);
   assert.equal(await t.button('changeTower').count(),1);
   const close=await t.button('cancel').boundingBox();assert(close.width>=43.9&&close.height>=43.9);
+  if(type==='keel'&&width===568&&height===320){
+   const notice=t.p.locator('#placeCoverage');await notice.waitFor({state:'visible'});
+   assert.match(await notice.textContent(),/outlet.*[A-C]/i);
+   const info=await notice.boundingBox(),buy=await t.button('build').boundingBox();
+   assert(info.y>=0&&info.y+info.height<=height+.5,'ordinary planned coverage stays visible');
+   assert([close,buy].every(r=>r.width>=43.9&&r.height>=43.9&&r.y>=0&&r.y+r.height<=height+.5),'planned Keel actions stay pinned and readable');
+   assert.equal(check.scroll,check.height,'ordinary planned Keel copy must not require inner scrolling');
+  }
   await t.act('cancel');assert.equal(await selected(t).count(),0);assert.equal(await t.button('trayOpen').count(),1);
   assert.deepEqual(await board(p),map);notes.push({width,height,type,check})
  }

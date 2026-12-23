@@ -133,6 +133,7 @@ export const shoreSurface=Object.fromEntries(Object.entries(programme).map(([k,c
    tempest[tempestEnd]={...tempest[tempestEnd],pressureName:'Pearled vanguard',pressureCue:'Hold a second coverage window for escorted Pearlbacks and Menders.',
       reinforcements:[['o',0,escorts,95,95],['m',0,id===0?2:1,120,115]]};
  }
+ if(id===4)tempest[tempestEnd]={...tempest[tempestEnd],tailSwap:['r','f',1,2],reinforcements:[['f',1,4,705,42]],pressureName:'The final pursuit',pressureCue:'Flicks chase the last outriders. Keep a second defense along Gate B.'};
  return [id,[{campaign:classic,free:phase(id,bump,6,1,classic.length)},{campaign:surge,free:phase(id,b,6,2,surge.length)},{campaign:tempest,free:phase(id,c,6,3,tempest.length)}]]
 }));
 

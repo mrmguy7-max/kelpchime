@@ -287,7 +287,7 @@ for(const [source,games,Class] of [['stock',levels,Game],['latest',latest,LiveGa
   assert.deepEqual(known.map((n,i)=>n+noOutlet[i]),byMode(l=>!regionEnds.has(l.id)));
   assert(known.every((n,i)=>n>Math.floor((n+noOutlet[i])*.9)),'qualified outlets must retain coverage across the campaign')
  }
- if(source==='stock')assert.deepEqual(wins,[112,53,0]);
+ if(source==='stock')assert.deepEqual(wins,[112,54,0]);
  const nativeBreakwater=source==='latest'&&games[19].layout==='portrait-coast-v1';
  assert.deepEqual(counts,[20,nativeBreakwater?11:10,0]);
  assert.deepEqual(exempt,[3,2,0]);
@@ -295,6 +295,6 @@ for(const [source,games,Class] of [['stock',levels,Game],['latest',latest,LiveGa
  if(source==='stock')assert.deepEqual(bossFreePads,[29,29,29]);
  else assert.deepEqual(bossFreePads.map((n,i)=>n+bossFreeNoOutlet[i]),byMode((l,mode)=>
    !new Class(l.id,undefined,mode).level.waves.at(-1).queue.some(q=>beasts[q.kind].boss)));
- if(source==='stock')assert.deepEqual(bossFreeWins,[27,18,0]);
+ if(source==='stock')assert.deepEqual(bossFreeWins,[27,19,0]);
  console.log(JSON.stringify({ordinary:counts,placementWins:wins,examined:known,noOutlet,regional:exempt,bossFree,bossFreeWins,bossFreePads,elapsedMs:Math.round(performance.now()-budgetStart)}))
 });

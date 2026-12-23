@@ -110,12 +110,12 @@ test('actual side workouts, rescue, bonus and Mastery use their own scheduled ga
   assertDirect(g,[wave]);assertDirected(g,[wave]);assert(!g.open.includes('keel'))
  }
 });
-test('Keel coverage is pre-buy and remains a non-interactive fixed targeting row mirroring actual outlets',()=>{
+test('Keel coverage is pre-buy and provides a fixed targeting row and real Cycle control mirroring actual outlets',()=>{
  const g=releaseGame(levels.find(l=>l.name==='Stormwall').id),i=4;
  g.s.wave=g.level.waves.length-1;
  g.s.money=1000;
  const buy=controls(g,{index:i,type:'keel'},{});
- assert.match(buy.notice,/^1 outlet · B$/);
+ assert.match(buy.notice,/^1 outlet · A$/);
  assert.match(buy.action,/data-price="235".*aria-describedby="placeCoverage"/);
  assert(g.build(i,'keel'));
  for(const grade of [0,1,2,4]){
@@ -124,10 +124,10 @@ test('Keel coverage is pre-buy and remains a non-interactive fixed targeting row
   const panel=controls(g,{index:i},{}).panel;
   const [trades,fixed]=panel.split('<div class="workshopFooter">');assert(fixed);
   assert.match(trades,/class="workshopBody placedWorkshop" role="region"/);
-  assert.match(fixed,/class="targeting targetRead keelDuty"[\s\S]+data-target-value>1 outlet<\/b>/);
+  assert.match(fixed,/class="keelDuty"[\s\S]+data-target-value>1 outlet/);
   assert.ok(fixed.includes('Gates '+groups.join(' / ')));assert.doesNotMatch(trades,/keelDuty/);
-  assert.doesNotMatch(panel,/data-do="(?:aim|turn|point)"/);
-  if(grade===4)assert.deepEqual(groups,['B+A+C']);
+  assert.doesNotMatch(panel,/data-do="(?:aim|point)"/);assert.match(panel,/data-do="turn"/);
+  if(grade===4)assert.deepEqual(groups,['C+A+B']);
  }
 });
 

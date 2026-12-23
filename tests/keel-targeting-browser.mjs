@@ -26,8 +26,8 @@ const contexts=[
  {key:'ferry-heavy',name:'Ferry Switch',wave:12,i:1,grades:[0,1],rank:3,gates:['1'],next:true,width:390,height:844,contrast:true},
  {key:'kite-left-base',name:'Kitewater Reach',wave:12,i:0,grades:[],rank:1,gates:['0'],left:true,width:1366,height:768},
  {key:'kite-left-ii',name:'Kitewater Reach',wave:12,i:0,grades:[0],rank:2,gates:['0'],left:true,width:390,height:844,reduced:true},
- {key:'lace-dual-long',name:'Lace Reef',wave:14,i:1,grades:[0,0,0],rank:4,gates:['0','1'],width:390,height:844},
- {key:'lace-dual-heavy',name:'Lace Reef',wave:14,i:1,grades:[0,1,1],rank:4,gates:['0','1'],width:568,height:320,contrast:true}
+ {key:'lace-dual-long',name:'Lace Reef',wave:14,i:1,grades:[0,0,0],rank:4,gates:['0','1'],newGates:['1','0'],width:390,height:844},
+ {key:'lace-dual-heavy',name:'Lace Reef',wave:14,i:1,grades:[0,1,1],rank:4,gates:['0','1'],newGates:['1','0'],width:568,height:320,contrast:true}
 ].filter(c=>!only||only.includes(c.key));
 assert(contexts.length);
 const rows=[],failures=[],videos=[];
@@ -127,14 +127,14 @@ async function paid(t,c,g){
 }
 async function describe(t,g,c,mode,gate){
  const text=await dock(t).innerText();
- assert.match(text,baseline?/Automatic channels/i:mode==='plan'?/Automatic · updates each wave/i:/Automatic · locked this wave/i);
+ assert.match(text,baseline?/Automatic channels/i:mode==='plan'?/Updates each wave/i:/Locked this wave/i);
  assert.match(text,new RegExp(c.gates.length+(c.gates.length===1?' outlet':' outlets')));
- const values=gate??c.gates.map(k=>k.split('').map(i=>'ABC'[i]).join('+')).join(' / ');
- assert.ok(text.includes('Gates '+values),c.key+' expected gates '+values+': '+text);
+ const values=gate??(baseline?c.gates:c.newGates??c.gates).map(k=>k.split('').map(i=>'ABC'[i]).join('+')).join(' / ');
+ assert.ok(text.includes(values),c.key+' expected gates '+values+': '+text);
  const rect=await workshopGlyphs(dock(t),{button:false}),actions=await stickyWorkshop(t.p);
  if(!baseline){
   const note=t.p.locator('#keelCoverage .keelNote');
-  assert.match(await note.innerText(),/Arrows show the crest moving toward the Bell/);
+  assert.match(await note.innerText(),/Arrows show crest travel, not swimmer push/);
   if(c.next)assert.match(await note.innerText(),new RegExp('Not scheduled: '+(values==='A'?'B':'A')+'[.]'));
   await revealWorkshop(note);await workshopGlyphs(note,{button:false});
  }
@@ -182,8 +182,8 @@ try{
     assert.ok((a[1].cursor-a[0].cursor)%25===0,'physical crest step');
     assert(a.every(p=>p.cursor>=p.start+25&&p.cursor<p.end&&p.wave===c.wave));
     assert.equal(read.events.some(e=>e[0]===c.wave&&e[2]===+j),true);
-    if(c.left)assert(a[0].point.x<a[0].begin.x&&a[1].point.x<a[0].point.x,'this real route goes left from the guide start');
-    assert.equal(a[0].lanes.join(''),c.gates[+j]);
+    if(c.left)assert(baseline?a[0].point.x<a[0].begin.x&&a[1].point.x<a[0].point.x:a[0].point.x>a[0].begin.x&&a[1].point.x>a[0].point.x,'the selected real stretch follows the actual guide direction');
+    assert.equal(a[0].lanes.join(''),(baseline?c.gates:c.newGates??c.gates)[+j]);
     for(const [n,f]of a.entries()){
      await writeFile(resolve(out,k+'-outlet'+(+j+1)+'-frame'+(n+1)+'.png'),Buffer.from(f.png.split(',')[1],'base64'));
      delete f.png

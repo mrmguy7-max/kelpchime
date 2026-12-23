@@ -5,7 +5,7 @@ import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam,ramTrailMask} from './tactics.js';
 import {preview} from './board.js';
 
-import {keelBuy,keelOutlets,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
+import {keelBuy,keelOutlets,keelChoices,keelChoiceIndex,keelDelay,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {loomDraftView} from './loom-controller.js';
 import {currentLoomQuote} from './loom-experiment.js';
@@ -30,7 +30,7 @@ function keelNote(g,paths){
  const open=g.wave.lanes,quiet=g.level.routes.flatMap((_,i)=>open.includes(i)?[]:[letter(i)]);
  const unserved=open.filter(i=>!paths.some(p=>p.lanes.includes(i))).map(letter);
  const names=a=>a.join('+');
- return (paths.length?'Arrows show the crest moving toward the Bell.':'No reachable channel this wave.')+
+ return (paths.length?'Arrows show crest travel, not swimmer push.':'No reachable channel this wave.')+
   (unserved.length&&paths.length?' Not covered: '+names(unserved)+'.':'')+
   (quiet.length?' Not scheduled: '+names(quiet)+'.':'')
 }
@@ -216,10 +216,14 @@ function placedTarget(g,t,i){
    (warning?'<span id="targetNote" class="ramTrailWarn">'+warning+'</span>':'')+'</div>'
  }
  if(type==='keel'){
-  const {count,gates}=outletStatus(g,i,t);
-  return '<div class="targeting targetRead keelDuty"><small>Automatic · '+(g.s.mode==='sail'?'locked this wave':'updates each wave')+'</small>'+
-    '<span><b data-target-value>'+count+'</b>'+(gates?' · Gates '+gates:'')+'</span></div>'
+  const {count,gates}=outletStatus(g,i,t),planning=g.s.mode==='plan',choices=planning?keelChoices(g,i,t):[],idx=planning?keelChoiceIndex(g,i,t):-1;
+  const q=t.keelAim,preferred=q?'Gate '+letter(q.lane)+' · '+Math.round(100*q.point/g.level.routes[q.lane].length)+'%':'';
+  const fallback=q&&(planning?idx<0:!keelOutlets(g,i,t).some(p=>p.lane===q.lane&&Math.abs((p.start+p.end)/2-q.point)<=35));
+  const value=q?preferred:count+(gates?' · Gates '+gates:'');
+  const note=fallback?'Unavailable; Auto this wave.':q?(planning?'Along route · '+count:'Changes between waves.'):planning?'Updates each wave.':'Locked this wave.';
+  return '<div class="keelDuty">'+targetRow(q?'Manual':'Auto',value,note,planning&&(choices.length>1||choices.length&&g.level.routes.length>1||q)?'turn':null,'Cycle')+'</div>'
  }
+
  if(type==='kelp'||type==='kiln'){
   const note=placementNotice(g,{i,t,type,legal:true});
   return targetRow('Automatic',type==='kelp'?'Area pulse':'Pressure vent',note||(type==='kelp'?'Slows swimmers in its radius.':'Charges and vents in reach.'))
