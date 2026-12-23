@@ -81,11 +81,17 @@ try{
      const type=g.open.find(type=>preview(g,{index:i,type})?.legal);
      assert(type,'deepest native pad must have real valid build');
      await t.site(i+1);await t.act('pick','[data-type="'+type+'"]');const placing=await model(t.p);
-     assert.deepEqual(before.p,placing.p,'choosing a paid pad moved the actual map');
+     // The placement card may translate the unchanged portrait picture
+     // just enough to expose the selected real pad; never resize or alter it.
+     assert.deepEqual({...placing.p,y:before.p.y},before.p,'placement changed map scale or X framing');
+     assert(placing.p.y<=before.p.y,'placement must not move the scene downward');
+     if(width>=height)assert.deepEqual(placing.p,before.p,'landscape camera changed');
+     assert.equal(placing.pads[i].site,String(i),'selected real pad was covered by its own placement card');
      assert.equal(placing.s.money,before.s.money);assert.equal(placing.s.count,before.s.count);
      assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),String(i));
      assert(g.build(i,type));await t.act('build');const after=await model(t.p);
      assert.deepEqual(after.s,{wave:0,money:g.s.money,count:1},'deliberate purchase has the exact engine cost');
+     assert.deepEqual(after.p,before.p,'purchase must restore the exact closed camera');
      assert.equal(t.issues.length,errors);
      out.push({name:l.name,id:l.id,profile:mode,engine,width,height,deepest:before.deep,paid:i+1,loadedOffline:true});
      console.log(name,l.name,'deepest=',Math.round(before.deep),', paid site',i+1,', cached current art');

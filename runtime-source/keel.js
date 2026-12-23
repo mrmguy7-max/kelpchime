@@ -6,6 +6,8 @@ export const KEEL_WAVE=11;
 const gap={classic:30,surge:64,tempest:108};
 const memo=new WeakMap(), forecast=new WeakMap(), choicesMemo=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
+// Manual coordinates use the same rounded route midpoint as the actual solver.
+export const keelMatches=(q,aim)=>!!q&&!!aim&&q.lane===aim.lane&&Math.abs(Math.round((q.start+q.end)/2)-aim.point)<=35;
 export const keelOffered=(g,wave=g.s.wave)=>g.side?.sandbox||!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
 // A saved active crest keeps the original timing and damage until that wave finishes.
 const currentCadence=(g,t)=>g.s.scoreRevision===3&&(!sailing(g)||t.keelCadenceV1===1);
@@ -127,7 +129,7 @@ function solve(l,p,grade,open,homes,aim,enumerate=false,autoV2=false,queue=[]){
  const manual=aim&&alternatives.filter(q=>q.lane===aim.lane).sort((a,b)=>Math.abs(point(a)-aim.point)-Math.abs(point(b)-aim.point))[0];
  // An inactive or shifted/blocked preferred stretch falls back to Auto for this wave;
  // retain the preference, rather than silently jumping to another gate.
- const selected=manual&&Math.abs(point(manual)-aim.point)<=35;
+ const selected=keelMatches(manual,aim);
  const first=selected?manual:auto,out=first?[first]:[];
  if(max&&first){
   const extra=q=>q.lanes.filter(lane=>!first.lanes.includes(lane)).length;
@@ -185,11 +187,11 @@ export function pressureQuote(g,i,branch){
  const base=homes.filter(h=>h.i!==i),p=l.pads[k],g0=keel.grade;
  const queue=l.waves[wave].queue;
  const a=solve(l,p,g0,open,homes,keel.keelAim,false,true,queue),b=solve(l,p,g0,open,[...base,{p:l.pads[i],r:gear.kiln.levels[grade].range}],keel.keelAim,false,true,queue);
- const chosen=paths=>!!keel.keelAim&&paths.some(q=>q.lane===keel.keelAim.lane&&Math.abs((q.start+q.end)/2-keel.keelAim.point)<=35);
+ const chosen=paths=>paths.some(q=>keelMatches(q,keel.keelAim));
  const lostChoice=chosen(a)&&!chosen(b);
  const before=labels(a)+(lostChoice?' (selected stretch)':''),after=labels(b)+(lostChoice&&b.length?' (Auto stretch)':''),covered=new Set(b.flatMap(q=>q.lanes));
  const loss=lostChoice||b.length<a.length||a.some(q=>q.lanes.some(n=>!covered.has(n)));
- const quote=loss?{stamp,branch,wave:wave+1,before,after,zero:!b.length,live:s.mode==='sail',
+ const quote=loss?{stamp,branch,wave:wave+1,before,after,zero:!b.length,...(lostChoice?{lostChoice}:{}),live:s.mode==='sail',
   price:g.upgradeCost(t),
   safe:t.grade===1&&a.map(gates).join()===solve(l,p,g0,open,base,keel.keelAim,false,true,queue).map(gates).join(),
   name:t.grade===1?'Reservoir':'High tide'}:undefined;

@@ -5,7 +5,7 @@ import {number,coin,icon,sprite} from './icons.js';
 import {reach,autoRam,ramTrailMask} from './tactics.js';
 import {preview} from './board.js';
 
-import {keelBuy,keelOutlets,keelChoices,keelChoiceIndex,keelDelay,keelPower,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
+import {keelBuy,keelOutlets,keelChoices,keelChoiceIndex,keelDelay,keelPower,keelMatches,keelRestriction,keelReason,pressureQuote,keelPressureBlock} from './keel.js';
 import {loomContacts,loomUpgrade} from './loom-preview.js';
 import {loomDraftView} from './loom-controller.js';
 import {currentLoomQuote} from './loom-experiment.js';
@@ -218,7 +218,7 @@ function placedTarget(g,t,i){
  if(type==='keel'){
   const {count,gates}=outletStatus(g,i,t),planning=g.s.mode==='plan',choices=planning?keelChoices(g,i,t):[],idx=planning?keelChoiceIndex(g,i,t):-1;
   const q=t.keelAim,preferred=q?'Gate '+letter(q.lane)+' · '+Math.round(100*q.point/g.level.routes[q.lane].length)+'%':'';
-  const fallback=q&&(planning?idx<0:!keelOutlets(g,i,t).some(p=>p.lane===q.lane&&Math.abs((p.start+p.end)/2-q.point)<=35));
+  const fallback=q&&(planning?idx<0:!keelOutlets(g,i,t).some(p=>keelMatches(p,q)));
   const value=q?preferred:count+(gates?' · Gates '+gates:'');
   const note=fallback?'Unavailable; Auto this wave.':q?(planning?'Along route · '+count:'Changes between waves.'):planning?'Updates each wave.':'Locked this wave.';
   return '<div class="keelDuty">'+targetRow(q?'Manual':'Auto',value,note,planning&&(choices.length>1||choices.length&&g.level.routes.length>1||q)?'turn':null,'Cycle')+'</div>'
@@ -264,9 +264,10 @@ function pressureStory(q,name='Keel'){
 }
 function pressurePanel(g,i,sel){
  const q=pressureQuote(g,i,sel.pressure.branch),cash=g.s.money;
- if(!q?.zero)return `<div class="pressureQuote"><b>Keel coverage changed</b><span>Review this upgrade again.</span></div><div class="orders pressureActions"><button data-do="keepPressure" class="minor">Back</button></div>`;
- return `<div class="pressureQuote" id="pressureTerms"><b>${pressureStory(q,'Leviathan Keel')}</b><span>${q.live?'This wave is unchanged. ':''}${q.safe?'Quick vent keeps coverage.':'The Keel cannot fire on that wave.'}</span>${sel.autoCancelled?'<span>Auto-start cancelled for this wave.</span>':''}</div>
- <div class="orders pressureActions"><button data-do="keepPressure" class="minor">Keep rank ${q.name==='Reservoir'?'II':'III'}</button>${price('confirmPressure','<span>'+(g.side?.sandbox?'Choose ':'Buy ')+q.name+'</span>',q.price,cash,'primary','aria-describedby="pressureTerms"')}</div>`
+ if(!q?.zero&&!q?.lostChoice)return `<div class="pressureQuote"><b>Keel coverage changed</b><span>Review this upgrade again.</span></div><div class="orders pressureActions"><button data-do="keepPressure" class="minor">Back</button></div>`;
+ const impact=q.zero?(q.safe?'Quick vent keeps coverage.':'The Keel cannot fire on that wave.'):'Selected stretch unavailable; Keel uses Auto.';
+ return `<div class="pressureQuote" id="pressureTerms"><b>${pressureStory(q,'Leviathan Keel')}</b><span>${q.live?'This wave is unchanged. ':''}${impact}</span>${sel.autoCancelled?'<span>Auto-start cancelled for this wave.</span>':''}${sel.pressureRefreshed?'<b>Forecast changed. Confirm again.</b>':''}</div>
+ <div class="orders pressureActions"><button data-do="keepPressure" class="minor">Keep rank ${q.name==='Reservoir'?'II':'III'}</button>${price('confirmPressure','<span>'+(sel.pressureRefreshed?'Confirm ':g.side?.sandbox?'Choose ':'Buy ')+q.name+'</span>',q.price,cash,'primary','aria-describedby="pressureTerms"')}</div>`
 }
 function workshop(g,t,i,sel) {
   const s=g.s,k=gear[t.type],refund=g.refund(i),cash=s.money,next=k.levels[1],full=invested(t)===refund,b=branchOf(t);
@@ -309,7 +310,7 @@ export function controls(g,sel,prefs,seconds=null) {
   let title=waveForecast(g);
   if(type) {
     const k=gear[type],previewed=preview(g,sel),pace=g.reloadScale(i);
-    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:pace!==1?(pace>1?'Slow site ':'Fast site ')+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i):summary({type,grade:0},g,i)}</div>`;
+    title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:pace!==1?(pace>1?'Slow site ':'Fast site ')+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i):summary({type,grade:0,...(type==='keel'?{keelCadenceV1:1}:{})},g,i)}</div>`;
   }
   let action,notice;
   if(i!=null&&!type)return {title,action:control('cancel','close','Cancel placement','minor closePick')};

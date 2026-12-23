@@ -4,7 +4,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {serve} from '../tools/serve.mjs';
 import {revealWorkshop,workshopGlyphs} from './workshop-native.mjs';
 import {launch,contextFor,watchPage} from './ui.mjs';
-import {openWatch,clone} from './scenario.mjs';
+import {openWatch,clone,currentCheckpoint} from './scenario.mjs';
 import {keelOutlets,pressureQuote} from '../docs/keel.js';
 import {runKey} from '../docs/storage.js';
 import {paidLace,kilnSite,keelSite,outlets,restore} from './keel-pressure-scenario.mjs';
@@ -168,7 +168,8 @@ async function planning(t,size,keelBranch){
  }
  report.push({kind:'paid-plan',size,keelBranch,risk,terms});t.noErrors()
 }
-async function live(t){
+async function live(t,size){
+ const suffix=size.width===390?'':'-'+size.width;
  const g=paidLace(13,0,true,true);
  assert.equal(g.s.money,110);assert(g.start());assert.equal(g.s.tick,0);
  const risk=pressureQuote(g,kilnSite,1);assert.equal(risk.wave,14);
@@ -177,15 +178,15 @@ async function live(t){
  await t.act('site',id(kilnSite));
  await turnBranch(t,1);
  const slot=runKey(g.s.id,g.s.difficulty,false,g.s.scoreRevision,g.s.layout);
- const live=await pressureGeometry(t,'combat-next',slot);
- await shot(t,'combat-next');
+ const live=await pressureGeometry(t,'combat-next'+suffix,slot);
+ await shot(t,'combat-next'+suffix);
  assert.match(live.rows[0].text,outletText);
  assert.match(live.rows[0].text,/This wave is unchanged/);
  assert.equal(live.state?.mode,'sail');assert.equal(live.state.wave,12);
  assert.equal(live.state.towers[kilnSite].grade,1);
  assert.deepEqual(coverage(restore({s:live.state})),[[0],[1]]);
  await t.p.waitForFunction(()=>document.querySelector('#pressureTerms')?.innerText.includes('Auto-start cancelled'),null,{timeout:55000});
- const settled=await pressureGeometry(t,'combat-settled',slot);
+ const settled=await pressureGeometry(t,'combat-settled'+suffix,slot);
  assert.match(settled.rows[0].text,/Auto-start cancelled/);
  assert.doesNotMatch(settled.rows[0].text,/This wave is unchanged/);
  assert.equal(settled.state?.wave,13);
@@ -195,14 +196,41 @@ async function live(t){
  assert.equal(await t.money(),purse,'stale combat quote must not purchase after a transition');
  assert.equal((await read(t)).towers[kilnSite].grade,1);
  assert.equal(await t.p.locator(':focus').getAttribute('data-do'),'keepPressure');
+ const refreshed=await pressureGeometry(t,'combat-refreshed'+suffix,slot);
+ assert.match(refreshed.rows[0].text,/Forecast changed\. Confirm again\./);
+ assert.match(refreshed.rows[2].text,/Confirm Reservoir/);
+ await shot(t,'combat-refreshed'+suffix);
  await t.act('confirmPressure');
  assert.equal(await t.money(),purse-95);
  assert.equal((await read(t)).towers[kilnSite].grade,3);
  const prefs=(await t.log()).prefs;
  assert.equal(prefs.autoNext,true);assert.equal(prefs.autoDelay,0);assert.equal(prefs.pauseEdit,false);
  await close(t);assert.match(await t.button('start').innerText(),/wave 14/i);
- report.push({kind:'live-stale-instant',purse,mode:'plan',grade:3,live:{tick:live.state.tick,terms:live.rows},settled:settled.rows});
+ report.push({kind:'live-stale-instant',size,purse,mode:'plan',grade:3,refreshed:refreshed.rows,live:{tick:live.state.tick,terms:live.rows},settled:settled.rows});
  t.noErrors()
+}
+async function manualCase(t,size){
+ const g=currentCheckpoint(8,44,'tempest').game;
+ for(const[i,t]of g.s.towers.entries())if(t)assert(g.sell(i));assert.equal(g.s.money,3843);
+ const read=()=>t.state(8,'tempest',false,3),k=8,p=4;
+ await openWatch(t,clone(g.s),{pauseEdit:false,autoNext:false});
+ await t.act('site',id(k));await t.act('pick','[data-type="keel"]');await t.act('build');
+ await t.act('site',id(k));for(let n=0;n<6;n++)await t.act('turn');
+ assert.deepEqual((await read()).towers[k].keelAim,{lane:0,point:521});
+ for(let j=0;j<3;j++)await turnBranch(t,0);
+ assert.equal((await read()).towers[k].grade,4);assert.equal(await t.money(),3843-825);
+ assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Along route/);await close(t);
+ await t.act('site',id(p));await t.act('pick','[data-type="kiln"]');await t.act('build');await t.act('site',id(p));await turnBranch(t,0);
+ const purse=await t.money(),old=await read();assert.equal(purse,2873);
+ await turnBranch(t,1);assert.equal(await t.money(),purse);assert.deepEqual(await read(),old);
+ const quote=await pressureGeometry(t,'manual-lost-'+size.width);
+ assert.match(quote.rows[0].text,/selected stretch/);assert.match(quote.rows[0].text,/Selected stretch unavailable; Keel uses Auto/);
+ await shot(t,'manual-lost-'+size.width);await t.act('keepPressure');assert.equal(await t.money(),purse);assert.deepEqual(await read(),old);
+ await turnBranch(t,1);await t.act('confirmPressure');assert.equal(await t.money(),purse-95);
+ const now=await read();assert.equal(now.towers[p].grade,3);assert.deepEqual(now.towers[k].keelAim,old.towers[k].keelAim);
+ await close(t);await t.act('site',id(k));assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Unavailable; Auto this wave/);
+ assert.match(await t.p.locator('#keelCoverage').innerText(),/1 . Gate A.+2 . Gate B/s);await shot(t,'manual-auto-'+size.width);
+ report.push({kind:'manual-boundary',size,purse,after:now.money,quote:quote.rows});t.noErrors();await close(t);
 }
 async function recovery(t){
  const g=paidLace();
@@ -255,7 +283,9 @@ try{
    });
    const t=await watchPage(c,host.url,'keel-pressure-'+engine+'-'+size.width);
    for(const b of [0,1])await planning(t,size,b);
-   if(size.width===390){await live(t);await recovery(t);await reverse(t)}
+   if(size.width===390){await live(t,size);await recovery(t);await reverse(t)}
+   if(size.width===568)await live(t,size);
+   if(size.width===390||size.width===568)await manualCase(t,size)
    assert.deepEqual(unexpected,[])
   }finally{await c.close()}
  }

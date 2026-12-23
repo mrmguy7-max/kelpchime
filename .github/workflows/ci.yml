@@ -173,6 +173,9 @@ jobs:
         env:
           KELP_SHOTS: '1'
         run: node tests/keel-cue-focus-browser.mjs "${{ matrix.browser }}"
+      - name: Keep real wave notices readable and safe for trusted taps
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
+        run: node tests/notice-placement-browser.mjs "${{ matrix.browser }}"
       - name: Verify the offline Editor, named slots, and scoped Reset
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/master-editor-browser.mjs "${{ matrix.browser }}"
@@ -205,6 +208,8 @@ jobs:
             test-results/keel-pressure-${{ matrix.browser }}/
             test-results/keel-targeting-${{ matrix.browser }}/
             test-results/${{ matrix.browser }}-keel-*.png
+            test-results/notice-placement-${{ matrix.browser }}/
+            test-results/${{ matrix.browser }}-notice-*.png
             test-results/${{ matrix.browser }}-cache-*.png
             test-results/${{ matrix.browser }}-short-guide-*.png
             test-results/boss-roster-${{ matrix.browser }}-*-boss-roster-failure.png

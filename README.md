@@ -22,7 +22,8 @@ Choose **Set sail** and tap a plus sign near an inside bend. A Harpoon can cover
 
 Open **Activities** on the home screen. Clear all 24 islands on Classic or higher to unlock Practice; completing all 24 on Surge or Tempest also opens Rescue Watch. Clear all 24 on Tempest to open Lean Budget. Each unlock needs one qualifying difficulty, not a mix. Start each practice or rescue wave yourself. **Reset** immediately restores the starting position. Use **Pause → Return to campaign** to leave. Reloading also ends the attempt. Your campaign, Freeplay and saved settings stay as you left them.
 
-- **Practice** uses all 15 standard towers on Lace Reef at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
+- **Practice Sandbox** lets you choose any of the 24 islands, any difficulty, and one campaign or Freeplay wave. All 16 towers, including Leviathan Keel, are available; builds and upgrades are free, with ordinary placement rules still applying. No stars or campaign saves change.
+- **Guided Lace Reef drills** use the 15 standard towers at Classic difficulty. Try the opening with its usual 285 shells or take 5,000 shells into a single wave of armored escorts or splitting swarms. Compare the same formation across both experiments.
 - **Rescue Watch** puts you in charge of Breakwater Mouth on Surge. You inherit two western towers, three hearts and 130 shells. Defend waves 5 and 6. Watch the short eastern channel. Check each gate’s escapes before you plan the second wave.
 
 ## Four seas
@@ -48,7 +49,7 @@ Each difficulty has its own chart. Compared with Classic, Surge adds 10 campaign
 
 ## Keeper of the Four Seas
 
-Earn all 216 ranked stars to unlock the Keeper Bell appearance and **Master’s Watch** from Trophies. Build an unranked watch on an existing island, choose a difficulty and wave count, and keep up to five named setups. Leave each site at its map default or choose Neutral, Fast (20% shorter reload) or Slow (25% longer reload). Keel recovery and Loom crossings stay the same. These watches never change ranked stars, campaign progress, or paid Freeplay.
+Earn all 216 ranked stars to unlock the Keeper Bell appearance and **Master’s Watch** from Trophies. Build an unranked watch on an existing island, choose a difficulty and wave count, and keep up to five named setups. Leave each site at its map default or choose Neutral, Fast (20% shorter reload) or Slow (25% longer reload). Master's Watch uses the selected island's own standard-tower roster; Leviathan Keel is not offered in this separate challenge. Site modifiers do not change Loom crossings. These watches never change ranked stars, campaign progress, or paid Freeplay.
 
 ## Controls
 

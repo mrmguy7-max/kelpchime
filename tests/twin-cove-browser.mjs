@@ -25,6 +25,7 @@ function read({port,sill,contact}){
  const node=(x,y)=>root.elementFromPoint(...xy(x,y));
  const bell=xy(...port),bellEdge=xy(port[0],sill),lowSite=g.level.pads.at(-1);
  const hits=g.level.pads.map(p=>!!node(p.x,p.y)?.closest('button.post'));
+ const padCoordinates=g.level.pads.map(p=>xy(p.x,p.y)),exactHits=g.level.pads.map((p,i)=>node(p.x,p.y)?.closest('button.post')?.dataset.id===String(i));
  const commands=root.querySelector('#commands');
  const shown=[commands.querySelector('.forecast'),...commands.querySelectorAll('button,input,select')].filter(e=>e?.offsetHeight&&e.offsetWidth);
  const toolbarTop=Math.min(...shown.map(e=>e.getBoundingClientRect().top));
@@ -34,19 +35,26 @@ function read({port,sill,contact}){
   height:g.level.height,bolts:g.level.pads.length,
   board:[r.left,r.top,r.width,r.height,b.dx,b.dy,scale],
   bell,bellEdge,bellClear:!obscured(...contact)&&!obscured(...port)&&!obscured(port[0],sill),
-  hits,overlayOnly:g.level.pads.every(({x,y},i)=>hits[i]||simpleOverlay(x,y))&&[[...contact],[...port],[port[0],sill]].every(([x,y])=>!obscured(x,y)||simpleOverlay(x,y)),toolbarTop,xLeft,actualRoute,
+  hits,padCoordinates,exactHits,overlayOnly:g.level.pads.every(({x,y},i)=>hits[i]||simpleOverlay(x,y))&&[[...contact],[...port],[port[0],sill]].every(([x,y])=>!obscured(x,y)||simpleOverlay(x,y)),toolbarTop,xLeft,actualRoute,
   entries:g.level.routes.map(q=>xy(q.knots[0].x,q.knots[0].y)),
   lowSite:xy(lowSite.x,lowSite.y),afterBuild:g.s.towers.filter(Boolean).map(t=>t.type),
   money:g.s.money,lives:g.s.life,
   swimmers:g.s.enemies.map(e=>({kind:e.kind,lane:e.lane,...g.point(e)}))};
 }
-async function inspect(name,t,baseline,expanded=false) {
+async function inspect(name,t,baseline,expanded=false,chosenSite=null) {
  const bits=await t.p.evaluate(read,expected);
  assert.equal(bits.layout,expected.layout,name);assert.equal(bits.height,expected.height,name);
  assert.equal(bits.bolts,8,name);
  if(!expanded){assert(bits.bellClear,name+' Bell overlaps controls: '+JSON.stringify(bits.bellEdge));assert(bits.hits.every(Boolean),name+' obscured site: '+bits.hits)}else assert(bits.overlayOnly||await t.p.locator('#towerWorkshop>.placedWorkshop').isVisible(),'only ordinary open roster/workshop can overlay terrain');
  assert(bits.actualRoute,name+' edge clips an actual route');
- if(baseline)assert.deepEqual(bits.board,baseline.board,name+' moves the map when controls open');
+ if(baseline){
+  if(!archived&&chosenSite!==null&&bits.screen[0]<bits.screen[1]){
+   assert.deepEqual(bits.board.filter((_,i)=>i!==5),baseline.board.filter((_,i)=>i!==5),name+' placement changed scale, X or canvas rect');
+   const dy=bits.board[5]-baseline.board[5];assert(dy<=0,name+' portrait placement shifted downward');
+   for(const [i,xy] of bits.padCoordinates.entries()){const old=baseline.padCoordinates[i];assert.equal(xy[0],old[0]);assert(Math.abs(xy[1]-old[1]-dy)<1e-7,name+' native projected pad not following placement offset')}
+   assert(bits.exactHits[chosenSite],name+' selected pad center is obscured or hits another pad');
+  }else assert.deepEqual(bits.board,baseline.board,name+' moves the map when controls open');
+ }
  assert.equal(await t.p.evaluate(()=>document.documentElement.scrollWidth),bits.screen[0],name+' scrolls horizontally');
  t.noErrors();await t.p.screenshot({path:out+'/'+name+'.png',animations:'disabled'});
  return bits;
@@ -82,7 +90,7 @@ try{
   }
   await t.act('trayOpen');const open=await inspect(label+'-open',t,closed,!archived);
   if(!archived){await t.act('trayClose');await inspect(label+'-roster-collapsed',t,closed);}
-  await t.act('site','[data-id="7"]');if(!archived)await t.act('pick','[data-type="dart"]');const placing=await inspect(label+'-low-site',t,closed,!archived);
+  await t.act('site','[data-id="7"]');if(!archived)await t.act('pick','[data-type="dart"]');const placing=await inspect(label+'-low-site',t,closed,!archived,7);
   const previousMoney=await t.money();await t.act('build');
   const built=await inspect(label+'-built',t,closed);
   assert(built.money<previousMoney);assert.equal(built.afterBuild.length,1);
