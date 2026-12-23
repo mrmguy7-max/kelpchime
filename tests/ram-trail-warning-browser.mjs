@@ -19,7 +19,7 @@ const release=await releaseOf('docs');
 const sha=createHash('sha256').update(await readFile('docs/sw.js')).digest('hex');
 assert.equal(sha,(process.env.KELP_RAM_CANDIDATE_SHA256||process.env.KELP_ROSTER_CANDIDATE_SHA256)?.toLowerCase());
 const engine=process.argv.includes('webkit')?'webkit':'chromium',host=await serve(),browser=await launch(engine);
-const out=join('test-results','ram-trail-warning',release,engine),proof=[];await mkdir(out,{recursive:true});
+const out=join('test-results','ram-trail-warning',release,engine),proof=[],collapse=[];await mkdir(out,{recursive:true});
 const dry='No trail in this direction.',quiet='Gate C is quiet this wave.';
 const reel=async(t,angle)=>{
  const p=t.p,range=p.locator('#azimuth'),r=await range.boundingBox();assert(r&&r.width>=43.8&&r.height>=43.8);
@@ -47,19 +47,26 @@ async function visible(t,what,attr=''){
 const camera=p=>p.locator('#board').evaluate(c=>{
  const r=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();return [r.x,r.y,r.width,r.height,m.a,m.d,m.e,m.f]
 });
-async function clearBoard(t,g,view){
+async function clearBoard(t,g,view,expanded=false){
  assert.deepEqual(await camera(t.p),view,'opening or changing Ram controls never moves the board');
- const pads=await paintedPads(t,g.s.id);
- assert(await t.p.evaluate(pads=>pads.every(([x,y],i)=>document.elementFromPoint(x,y)?.closest('[data-do=site]')?.dataset.id===String(i)),pads));
- const end=g.level.routes.map(r=>r.samples.at(-1));
- assert(await t.p.locator('#board').evaluate((c,points)=>{
+ const pads=await paintedPads(t,g.s.id),end=g.level.routes.map(r=>r.samples.at(-1));
+ const visibility=await t.p.locator('#board').evaluate((c,{pads,end,expanded})=>{
+  const w=document.querySelector('#towerWorkshop'),ordinary=expanded&&!w.hidden&&!!w.querySelector(':scope>.placedWorkshop')&&
+   !document.querySelector('#stage.pointing')&&w.getBoundingClientRect().height>0;
+  const owns=n=>ordinary&&n?.closest('#towerWorkshop')===w;
+  const padHits=pads.map(([x,y],i)=>{const n=document.elementFromPoint(x,y);return n?.closest('[data-do=site]')?.dataset.id===String(i)?'pad':owns(n)?'workshop':'blocked'});
   const r=c.getBoundingClientRect(),m=c.getContext('2d').getTransform();
-  return points.every(({x,y})=>{
+  const mouths=end.map(({x,y})=>{
    const px=Math.max(r.left+1,Math.min(r.right-1,r.x+(m.a*x+m.e)*r.width/c.width));
-   const py=r.y+(m.d*y+m.f)*r.height/c.height;
-   return document.elementFromPoint(px,py)?.closest('#stage')===c.closest('#stage')
-  })
- },end),'Bell mouths must stay outside the targeting controls');
+   const py=r.y+(m.d*y+m.f)*r.height/c.height,n=document.elementFromPoint(px,py);
+   return n?.closest('#stage')===c.closest('#stage')?'stage':owns(n)?'workshop':'blocked';
+  });
+  return {ordinary,padHits,mouths}
+ },{pads,end,expanded});
+ if(expanded)assert(visibility.ordinary,'only the visible ordinary non-pointing workshop may overlap terrain');
+ assert(visibility.padHits.every(hit=>hit==='pad'||expanded&&hit==='workshop'),JSON.stringify(visibility));
+ assert(visibility.mouths.every(hit=>hit==='stage'||expanded&&hit==='workshop'),'Bell mouths must stay clear during actual aiming or after collapse: '+JSON.stringify(visibility));
+ return visibility
 }
 async function one(size,spec){
  const context=await browser.newContext(options(size));let t;
@@ -96,8 +103,17 @@ async function one(size,spec){
    // the warning must be painted in this first return state.
    await workshopGlyphs(note,{button:false});
    await t.p.screenshot({path:join(out,label+'-'+angle+'-placed-initial.png')});
-   await visible(t,'trackRam');await visible(t,'point');await visible(t,'sell');await visible(t,'cancel');await clearBoard(t,g,view);
+   await visible(t,'trackRam');await visible(t,'point');await visible(t,'sell');await visible(t,'cancel');const openMap=await clearBoard(t,g,view,true);
    const s=await t.state(id,'classic',false,3);assert.equal(s.towers[i].azimuth,angle);assert.equal(s.money,paid);
+   const fixedLabel=await t.p.locator('[data-target-value]').textContent();
+   // Ordinary information may cover the lower map, unlike the active compass.
+   // Verify actual Done restores every native site and Bell before reselecting.
+   await t.act('cancel');const restoredMap=await clearBoard(t,g,view);
+   assert.deepEqual(await t.state(id,'classic',false,3),s,'closing the ordinary drawer writes no paid watch data');
+   await hit(t,id,i+1);assert.deepEqual(await t.state(id,'classic',false,3),s,'native reselect preserves the paid fixed Ram');
+   assert.equal(await t.p.locator('[data-target-value]').textContent(),fixedLabel);
+   assert.equal(await t.p.locator('#targetNote').innerText(),expected||'Holds its direction.');
+   collapse.push({viewport:size,map:spec.map,site:spec.site,angle,ordinaryWorkshop:openMap,collapsed:restoredMap});
    if(spec.rankII){
     for(const [j,name] of gear.ram.branches.entries()){
      const b=await visible(t,'upgrade','[data-id="'+j+'"]');
@@ -137,6 +153,6 @@ try{
   if(size.width!==390)await one(size,{map:'Twin Inlets',site:2,wave:1,tag:'dry-paid-rank-ii',rankII:true,angles:[[0,dry]]});
  }
 }finally{
- await writeFile(join(out,'checks.json'),JSON.stringify({engine,release,sha,proof},null,2));
+ await writeFile(join(out,'checks.json'),JSON.stringify({engine,release,sha,proof,collapse},null,2));
  await browser.close();host.server.close()
 }

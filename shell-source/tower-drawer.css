@@ -526,6 +526,7 @@
  #towerWorkshop .towerName small{font-size:11px}
  #towerWorkshop .targeting{padding:6px 7px;gap:6px}
  #towerWorkshop #targetNote,#towerWorkshop .targetAction{font-size:12px}
+ #towerWorkshop #targetNote{line-height:1.4}
  #towerWorkshop .placedWorkshop :is(.step,.branch) small{font-size:12px;line-height:1.2}
  #towerWorkshop .max{font-size:13px;line-height:1.24}
  #towerWorkshop .max b{flex-shrink:0;white-space:nowrap}
