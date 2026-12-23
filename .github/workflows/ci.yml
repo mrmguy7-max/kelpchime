@@ -161,6 +161,13 @@ jobs:
       - name: Verify automatic Keel outlets and true crest direction after paid refits
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         run: node tests/keel-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Verify sparse native crest samples never cross emitted pulse boundaries
+        if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' && matrix.browser == 'chromium' }}
+        env:
+          KELP_KEEL_CASES: kite-left-ii
+          KELP_KEEL_DELAY_CAPTURE: '1'
+          KELP_KEEL_OUT: test-results/keel-targeting-chromium/delayed
+        run: node tests/keel-targeting-browser.mjs chromium
       - name: Keep Keel unlock and keyboard focus visible through cache changes
         if: ${{ !cancelled() && steps.portrait_browser.outcome == 'success' }}
         env:
