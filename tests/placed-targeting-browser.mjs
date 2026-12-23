@@ -19,6 +19,7 @@ import {clone,loadWatch,openWatch} from './scenario.mjs';
 import {assertWorker,releaseOf} from './release-origin.mjs';
 import {placedFixture} from './placed-target-fixture.mjs';
 import {finalApproach} from './save-controls-fixture.mjs';
+import {effectiveLoomWatch,finishLoomQuote} from './loom-shared-qualification.mjs';
 
 const engine=process.argv.includes('webkit')?'webkit':'chromium';
 const record=process.argv.includes('record'),preview=process.argv.includes('preview');
@@ -48,7 +49,8 @@ async function nativeTargetName(t){
 }
 const keyOf=s=>runKey(s.id,s.difficulty,s.free,s.scoreRevision,s.layout);
 const raw=(t,key)=>t.p.evaluate(k=>localStorage.getItem(k),key);
-const gameState=async(t,s)=>JSON.parse(await raw(t,keyOf(s))).state;
+const gameState=async(t,s)=>s.towers.some(x=>x?.type==='loom')?
+  effectiveLoomWatch(t,keyOf(s)):JSON.parse(await raw(t,keyOf(s))).state;
 const frames=p=>p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 const camera=p=>p.locator('#board').evaluate(c=>{
  const r=c.getBoundingClientRect(),v=c.getContext('2d').getTransform();
@@ -274,6 +276,7 @@ async function review(t,type,sample){
    assert(glyphs.some(r=>r.text===label)&&glyphs.some(r=>r.text===price),text);
    const note=b.locator('small'),message=await note.textContent();
    if(await note.evaluate(n=>n.classList.contains('pressureHint')))assert.match(message,/^Wave .*Keel: /);
+   else if(type==='loom'&&branch===1)assert.equal(message,'Place two wires that cover different parts of the trail.');
    else assert.equal(message,gear[type].notes[branch]);
    assert(glyphs.some(r=>r.text===message&&r.rects.length),text);
   }
@@ -308,6 +311,7 @@ async function review(t,type,sample){
    if(type==='dart'&&sample.viewport.width===320&&branch===1){
     data.tabs=await tabToWorkshop(t.button('upgrade',ids));await t.p.keyboard.press('Enter');
    }else await action(t,'upgrade',ids);
+   if(type==='loom'&&branch===1)await finishLoomQuote(t,(key,attr)=>action(t,key,attr),keyOf(g.s),branch);
    assert.equal((await gameState(t,g.s)).towers[i].grade,2+branch);
    data.identityIII=await workshopIdentity(t.p);assert.equal(data.identityIII.rank,'Rank III');
    assert.equal(await t.money(),initial-char.price[1]);
@@ -321,13 +325,15 @@ async function review(t,type,sample){
    assert(parts.length&&parts.every(text=>crownLook.glyphs.some(q=>q.text===text&&q.rects.length)),crownLook.text);
    const detail=await note.innerText();
    if(await note.evaluate(n=>n.classList.contains('pressureHint')))assert.match(detail,/^Wave .*Keel: /);
-   else if(type==='loom')assert.match(detail,/base cut.*(post[s]? here)/s);
+   else if(type==='loom'&&branch===0)assert.match(detail,/base cut.*(post[s]? here)/s);
+   else if(type==='loom')assert.match(detail,/Both wires slow swimmers/);
    else assert.equal(detail,char.perks[branch]);
    await physical(t,t.button('sell'),{scroll:false,records:data.crown});
    await physical(t,t.button('cancel'),{scroll:false,records:data.crown});
    if([320,568].includes(sample.viewport.width)&&['dart','urchin','ram','keel','loom'].includes(type))
     await t.p.screenshot({path:join(output,sample.name+'-ranked-workshop-III-'+branch+'.png')});
    await action(t,'upgrade',ids);
+   if(type==='loom'&&branch===1)await finishLoomQuote(t,(key,attr)=>action(t,key,attr),keyOf(g.s),branch,true);
    assert.equal((await gameState(t,g.s)).towers[i].grade,4+branch);
    const revealIdentity=type==='keel'&&sample.viewport.width===568;
    data.identityIV=await workshopIdentity(t.p,{reveal:revealIdentity});assert.equal(data.identityIV.rank,'Rank IV');

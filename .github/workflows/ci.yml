@@ -344,6 +344,13 @@ jobs:
           worker=$(node --input-type=module -e "import {releaseOf} from './tests/release-origin.mjs'; console.log(await releaseOf('docs'))")
           signature=$(sha256sum docs/sw.js)
           printf '%s\n' "KELP_TARGETING_RELEASE=$worker" "KELP_ROSTER_CANDIDATE_SHA256=${signature%% *}" >> "$GITHUB_ENV"
+          sha256sum --check --status tests/loom-offline-files.sha256
+          [[ "$(find docs -type f | wc -l)" == "$(wc -l < tests/loom-offline-files.sha256)" ]]
+          printf '%s  %s\n' f416151724646a2a6cc2ca7bbbe8cd89f987fd66ecdc7e6fb6eacbe9f3c88aae \
+            tests/four-seas-3390-integer-loom-direct-upgrade-fixture.json | sha256sum --check --status
+          printf '%s\n' "KELP_LOOM_APP_WORKER=$worker" "KELP_PRIVATE_LOOM_FUTURE_WORKER=$worker" \
+            "KELP_PRIVATE_LOOM_FUTURE_WORKER_SHA256=${signature%% *}" "KELP_PRIVATE_LOOM_EXACT_OLD_DOCS=$prior/docs" \
+            "KELP_PRIVATE_LOOM_EXACT_FUTURE_DOCS=$PWD/docs" >> "$GITHUB_ENV"
       - name: Record actual mobile targeting controls in use
         id: record_targeting
         if: ${{ !cancelled() && matrix.browser == 'chromium' && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
@@ -377,6 +384,25 @@ jobs:
       - name: Test every placed targeting control, keyboard and live offline autoplay
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         run: node tests/placed-targeting-browser.mjs "${{ matrix.browser }}"
+      - name: Set actual Loom anchors, pay for two wires and reopen cold at native sizes
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+          KELP_LOOM_APP_AUTHORIZED_ORIGIN: 'http://127.0.0.1:4173'
+          KELP_LOOM_APP_PRIVATE_URL: 'http://127.0.0.1:4173/kelpchime/'
+        run: |
+          set -euo pipefail
+          mkdir -p test-results
+          node tools/serve.mjs >test-results/loom-serve.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --fail --silent --output /dev/null "$KELP_LOOM_APP_PRIVATE_URL"
+          node tests/loom-native-check.mjs "${{ matrix.browser }}"
+      - name: Upgrade the original integer-post Loom directly and reopen cold offline
+        if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
+        env:
+          KELP_HOSTED_VISUAL_QA: '1'
+        run: node tests/loom-native-skip-version-check.mjs "${{ matrix.browser }}"
       - name: Verify live Ram aim on active, quiet, and missed trails
         if: ${{ !cancelled() && steps.repair_browser.outcome == 'success' && steps.repair_origins.outcome == 'success' }}
         env:
@@ -413,6 +439,8 @@ jobs:
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-planning-cost.png
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-live-cost.png
             test-results/targeting/*/${{ matrix.browser }}/320-urchin-after-cycle.png
+            test-results/loom-app-native-${{ matrix.browser }}/
+            test-results/loom-native-migration-${{ matrix.browser }}/
             test-results/ram-trail-warning/*/${{ matrix.browser }}/checks.json
             test-results/ram-trail-warning/*/${{ matrix.browser }}/*.png
             test-results/*ram-trail-failure.png
