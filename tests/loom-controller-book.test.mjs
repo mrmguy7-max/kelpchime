@@ -45,7 +45,7 @@ test('real Practice controller panel commits free exact anchor with legacy Cycle
  const g=newGame(6);g.side={sandbox:true};g.s.money=0;
  const d=openLoomDraft(g,{index:7,type:'loom'},'build');
  assert.ok(d);
- assert.match(loomDraftView(g,d),/Find spot/);
+ assert.match(loomDraftView(g,d),/Cycle legal anchors/);
  assert.equal(d.apply().code,'incomplete');
  d.choose(ranks(6,7)[0]);assert.match(loomDraftView(g,d),/solid bank|mooring/);
  assert.equal(d.apply().code,'legal');

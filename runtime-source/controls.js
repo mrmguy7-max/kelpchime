@@ -233,7 +233,7 @@ function placedTarget(g,t,i){
   const choices=q?(list.filter(p=>p.key!==q.key).length):0;
   const alternatives=choices?choices+' other '+(choices===1?'choice.':'choices.'):'No other legal choice.';
   if(type==='loom'){
-   if(t.loomV1)return targetRow('Tether',t.loomV1.points.length+' custom '+(t.loomV1.points.length===1?'anchor':'anchors'),g.s.mode==='plan'?'':'Move between waves.',g.s.mode==='plan'?'loomMove':null,'Move');
+   if(t.loomV1)return targetRow('Tether',t.loomV1.points.length+' custom '+(t.loomV1.points.length===1?'anchor':'anchors'),g.s.mode==='plan'?'Cycle or tap bank.':'Move between waves.',g.s.mode==='plan'?'loomMove':null,'Anchors');
    const set=g.loomExperiment&&g.s.mode==='plan'?'<button class="minor loomOpen" data-do="loomMove">Set anchor</button>':'';
    if(!q)return targetRow('Tether','No post in reach','Needs an anchor across the route.')+set;
    const n=q.crossings.length,post=(list.some(p=>p.key===q.key)?'':'Saved ')+q.label;
@@ -365,3 +365,4 @@ export function quickUpdate(g,sel) {
   const ring=document.querySelector('[data-do="ring"]');
   if(ring)ring.disabled=!s.bell||!creatures;
 }
+
