@@ -7,7 +7,10 @@ const gap={classic:30,surge:64,tempest:108};
 const memo=new WeakMap(), forecast=new WeakMap(), choicesMemo=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
 export const keelOffered=(g,wave=g.s.wave)=>g.side?.sandbox||!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
-export const keelDelay=(g,t)=>t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
+// A saved active crest keeps the original timing and damage until that wave finishes.
+const currentCadence=(g,t)=>g.s.scoreRevision===3&&(!sailing(g)||t.keelCadenceV1===1);
+export const keelDelay=(g,t)=>currentCadence(g,t)?(t.grade>=4?54:Math.round(gear.keel.levels[t.grade].delay*.85)):t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
+export const keelPower=(g,t)=>currentCadence(g,t)?(t.grade>=4?600:Math.round(gear.keel.levels[t.grade].power*.85)):gear.keel.levels[t.grade].power;
 // The same restriction guards actual purchases and explains a blocked pick.
 export const keelRestriction=g=>g.s.towers.some(t=>t?.type==='keel')?'cap':g.s.mode!=='plan'?'wave':'';
 export const keelReason={cap:'One Leviathan Keel per watch',wave:'Build Keel between waves'};
@@ -138,6 +141,7 @@ function solve(l,p,grade,open,homes,aim,enumerate=false,autoV2=false,queue=[]){
 export function validKeelAim(l,t){
  const a=t.keelAim;
  if(t.keelAutoV2!==undefined&&(t.type!=='keel'||t.keelAutoV2!==1))return false;
+ if(t.keelCadenceV1!==undefined&&(t.type!=='keel'||t.keelCadenceV1!==1))return false;
  return a===undefined||t.type==='keel'&&a&&Object.keys(a).length===2&&Number.isInteger(a.lane)&&a.lane>=0&&a.lane<l.routes.length&&Number.isInteger(a.point)&&a.point>=22&&a.point<l.routes[a.lane].length-12
 }
 export function keelChoices(g,i,t){
@@ -200,7 +204,7 @@ export function keelPressureBlock(g,i){
  return sites.length===1?'Brine Kiln at site '+sites[0]+' blocks this wave’s outlet.':'Kiln pressure blocks this wave’s outlet.'
 }
 export function fireKeel(g,t,i,units,strike){
- const a=gear.keel.levels[t.grade], power={power:a.power},recharge=keelDelay(g,t),tick=g.s.tick;
+ const a=gear.keel.levels[t.grade], power={power:keelPower(g,t)},recharge=keelDelay(g,t),tick=g.s.tick;
  const windows=keelOutlets(g,i,t), phases=t.crest??=windows.map(()=>({next:0,cursor:null,seen:[]}));
  const seenOnTick=new Set();
  for(const [j,q]of windows.entries()){

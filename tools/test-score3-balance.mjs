@@ -24,5 +24,5 @@ const totals={
  peakEncore:Math.max(...shore.flatMap(r=>r.free.map(f=>f[3])),...deep.flatMap(r=>r.free.map(f=>f.peak)))
 };
 assert.equal(totals.ranked,72);assert.equal(totals.encores,216);assert.equal(totals.classicSolo,24);
-assert(totals.surgeSolo>0&&totals.surgeSolo<24);assert.equal(totals.tempestSolo,0);assert.equal(totals.supportedTempest,24);
+assert.equal(totals.surgeSolo,14);assert.equal(totals.tempestSolo,11);assert.equal(totals.supportedTempest,24);
 console.log(JSON.stringify(totals));

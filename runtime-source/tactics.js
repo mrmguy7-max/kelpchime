@@ -161,7 +161,7 @@ export function carriageLead(g,i,t) {
    if(e.hp<=0)continue;
    const route=g.level.routes[e.lane];
 
-   const d=predict(e,t.cooldown||(g.level.reefTrial?1:3));
+   const d=predict(g,e,t.cooldown||(g.level.reefTrial?1:3));
    if(d>=route.length)continue;
    const meet=at(route,d);
    if(near(meet,site)<=r)list.push({id:e.id,lane:e.lane,max:e.max,kind:e.kind,d,meet})
@@ -169,14 +169,14 @@ export function carriageLead(g,i,t) {
  const hit=priorities(g,t,list)[0];
  return hit?.meet
 }
-function predict(e,ticks){
+function predict(g,e,ticks){
  let d=e.d,dash=e.dash;
  const type=beasts[e.kind];
  for(let k=1;k<=ticks;k++){
    if(e.stun>=k)continue;
    if(e.kind==='r'&&(e.age+k)%90===55&&e.chill<=k)dash=15;
    const pace=1-(e.chill>k?e.slow:0)*(type.boss?.48:1);
-   d+=type.speed*pace*(dash?2.25:1)/HZ;
+   d+=(g.swimmerSpeed?.(e.kind)??type.speed)*pace*(dash?2.25:1)/HZ;
    if(dash)dash--
  }
  return d
@@ -191,9 +191,9 @@ export function interception(g,index,t) {
   const type=beasts[e.kind],r=g.level.routes[e.lane];
 
 
-  const paceAhead=type.speed/HZ;
+  const paceAhead=(g.swimmerSpeed?.(e.kind)??type.speed)/HZ;
   if(e.d<Math.min(27,stat(t).shove)&&near(at(r,e.d+paceAhead*12),p)<=sq(radius))continue;
-  const d=predict(e,10);
+  const d=predict(g,e,10);
   if(d>=r.length)continue;
   const meet=xy(at(r,d));
   if(near(meet,p)>sq(radius))continue;
@@ -579,7 +579,7 @@ export function fire(t,index,units) {
   switch(key) {
     case 'bomb':{
       const duration=19;
-      const pace=first.stun?0:beasts[first.kind].speed*(1-first.slow)*(first.dash?1.6:1);
+      const pace=first.stun?0:(g.swimmerSpeed?.(first.kind)??beasts[first.kind].speed)*(1-first.slow)*(first.dash?1.6:1);
       const end=at(g.level.routes[first.lane],first.d+pace*duration/HZ);
       if(flight(g,t,index,duration,origin,end,{victim:first.id,power,relay:info.relay}))event(g,t,index,[end],{...info,duration});
       break;

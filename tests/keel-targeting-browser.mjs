@@ -17,6 +17,9 @@ const engine=process.argv[2]||'chromium',browserType=engine==='webkit'?webkit:ch
 const baseline=process.env.KELP_KEEL_BASE_DOCS,record=process.env.KELP_KEEL_RECORD==='1';
 const docs=resolve(baseline||'docs'),out=resolve(process.env.KELP_KEEL_OUT||'test-results/keel-targeting-'+engine);
 const only=process.env.KELP_KEEL_CASES?.split(','),clipKeys=process.env.KELP_KEEL_RECORD_CASES?.split(',');
+// Diagnostic: deliberately retain a late single frame of the first crest to
+// exercise the exact cross-pulse alias that a sparse native renderer can cause.
+const delayCapture=process.env.KELP_KEEL_DELAY_CAPTURE==='1';
 const sw=await readFile(resolve(docs,'sw.js')),sha=createHash('sha256').update(sw).digest('hex');
 if(process.env.KELP_KEEL_SW_SHA256)assert.equal(sha,process.env.KELP_KEEL_SW_SHA256);
 const worker=sw.toString().match(/const RELEASE="([0-9a-f]+)"/)?.[1];assert(worker);
@@ -71,10 +74,10 @@ async function saveClip(clip,name){
  videos.push({name,folder:name+'-recorded-frames',frames:timeline.length,markers})
 }
 async function hooks(t,slot){
- await t.p.evaluate(async i=>{
+ await t.p.evaluate(async ({i,delayCapture})=>{
   const [{Board},{keelOutlets},{sampleChannel}]=await Promise.all([import('./board.js'),import('./keel.js'),import('./swim.js')]);
   const {draw,emit}=Board.prototype;
-  const rec=window.keelNative={world:{},frames:{},events:[],lifecycle:[],perf:[],watch:null};
+  const rec=window.keelNative={world:{},frames:{},events:[],observed:{},restarts:{},delayed:{},lifecycle:[],perf:[],watch:null};
   Board.prototype.emit=function(e){
    if(e.kind==='crest'&&e.index===i){rec.firstCrest??=Date.now();rec.events.push([this.game.s.wave+1,this.game.s.tick,e.outlet])}
    return Reflect.apply(emit,this,[e])
@@ -89,17 +92,38 @@ async function hooks(t,slot){
    const key=s.mode+'/'+s.wave;
    if(rec.lifecycle.at(-1)?.key!==key)rec.lifecycle.push({key,...rec.watch});
    if(s.mode==='sail')paths.forEach((q,j)=>{
-    const cursor=t.crest?.[j]?.cursor,rows=rec.frames[j]??=[];
-    if(!Number.isFinite(cursor)||rows.length>=2||rows.at(-1)?.cursor===cursor)return;
+    const phase=t.crest?.[j],cursor=phase?.cursor;
+    let rows=rec.frames[j]??=[];
+    if(!Number.isFinite(cursor)||cursor<=q.start||rows.length>=2)return;
+    // `next` is assigned once when fireKeel emits this exact crest, remains
+    // constant until a new crest starts, and is validated by validKeelPhase.
+    // A native renderer can miss the rest of a short pulse entirely; never
+    // mistake its next visible pulse for movement within the previous one.
+    const emitted=rec.events.findLast(e=>e[0]===s.wave+1&&e[2]===j);
+    if(!emitted)return;
+    const identity=phase.next,started=emitted[1];
+    const sample={wave:s.wave+1,tick:s.tick,cursor,phase:identity,started};
+    const observations=rec.observed[j]??=[];
+    if(!observations.some(p=>p.tick===sample.tick&&p.phase===identity))observations.push(sample);
+    if(delayCapture){
+     const delayed=rec.delayed[j]??={first:null,next:null};
+     if(!delayed.first){if(cursor<q.start+75)return;delayed.first=sample}
+     else if(!delayed.next){
+      if(delayed.first.phase===identity||cursor>=delayed.first.cursor)return;
+      delayed.next=sample;
+     }
+    }
+    if(rows.length&&rows[0].phase!==identity){(rec.restarts[j]??=[]).push({from:rows[0],to:sample});rows=rec.frames[j]=[]}
+    if(rows.at(-1)?.cursor===cursor)return;
     const route=g.level.routes[q.lane],point=sampleChannel(route,cursor),begin=sampleChannel(route,q.start);
     const raw=document.createElement('canvas');raw.width=this.canvas.width;raw.height=this.canvas.height;
     raw.getContext('2d').drawImage(this.canvas,0,0);
-    rows.push({wave:s.wave+1,tick:s.tick,cursor,start:q.start,end:q.end,lane:q.lane,lanes:q.lanes,
+    rows.push({...sample,start:q.start,end:q.end,lane:q.lane,lanes:q.lanes,
       zoom:this.zoom,dpr:this.dpr,dx:this.dx,dy:this.dy,point,begin,raw})
    });
    return done
   }
- },slot)
+ },{i:slot,delayCapture})
 }
 function sameBoard(a,b,key){
  assert.deepEqual(a.canvas,b.canvas,key+' viewport');assert.deepEqual(a.transform,b.transform,key+' world transform');
@@ -174,14 +198,17 @@ try{
    await t.act('cancel');
    await t.p.waitForFunction(n=>Object.values(window.keelNative?.frames||{}).filter(a=>a.length>=2).length===n,
      c.gates.length,{timeout:45000});
-   const read=await t.p.evaluate(()=>{const {frames,events,watch,lifecycle,perf}=window.keelNative;return {
-    events,watch,lifecycle,perf,frames:Object.fromEntries(Object.entries(frames).map(([j,a])=>[j,a.map(({raw,...p})=>({...p,png:raw.toDataURL()}))]))
+   const read=await t.p.evaluate(()=>{const {frames,events,watch,lifecycle,perf,observed,restarts,delayed}=window.keelNative;return {
+    events,watch,lifecycle,perf,observed,restarts:Object.fromEntries(Object.entries(restarts).map(([j,a])=>[j,a.map(({from:{raw,...from},to})=>({from,to}))])),delayed,frames:Object.fromEntries(Object.entries(frames).map(([j,a])=>[j,a.map(({raw,...p})=>({...p,png:raw.toDataURL()}))]))
    }});
    for(const [j,a]of Object.entries(read.frames)){
-    assert.equal(a.length,2);assert(a[1].tick>a[0].tick&&a[1].cursor>a[0].cursor);
+    assert.equal(a.length,2);const pair=a.map(({png,...p})=>p);
+    assert.equal(a[0].phase,a[1].phase,JSON.stringify(pair));assert.equal(a[0].started,a[1].started,JSON.stringify(pair));
+    assert(a[1].tick>a[0].tick&&a[1].cursor>a[0].cursor,JSON.stringify(pair));
     assert.ok((a[1].cursor-a[0].cursor)%25===0,'physical crest step');
     assert(a.every(p=>p.cursor>=p.start+25&&p.cursor<p.end&&p.wave===c.wave));
-    assert.equal(read.events.some(e=>e[0]===c.wave&&e[2]===+j),true);
+    assert.equal(read.events.some(e=>e[0]===c.wave&&e[1]===a[0].started&&e[2]===+j),true,JSON.stringify(pair));
+    if(delayCapture){const d=read.delayed[j];assert(d?.first&&d?.next&&d.first.phase!==d.next.phase,JSON.stringify(d));assert(d.first.cursor>d.next.cursor,JSON.stringify(d));assert(read.restarts[j]?.length,JSON.stringify(d))}
     if(c.left)assert(baseline?a[0].point.x<a[0].begin.x&&a[1].point.x<a[0].point.x:a[0].point.x>a[0].begin.x&&a[1].point.x>a[0].point.x,'the selected real stretch follows the actual guide direction');
     assert.equal(a[0].lanes.join(''),(baseline?c.gates:c.newGates??c.gates)[+j]);
     for(const [n,f]of a.entries()){
@@ -204,11 +231,12 @@ try{
    if(clip){await saveClip(clip,k);clip=null}
    assert.deepEqual(outsiders,[]);t.noErrors();
    const durations=read.perf.sort((a,b)=>a-b),p95=durations[Math.floor(durations.length*.95)];
-   rows.push({c,worker,plan,live,next,events:read.events,watch:read.watch,lifecycle:read.lifecycle,frames:read.frames,drawP95Ms:p95});
+   rows.push({c,worker,plan,live,next,events:read.events,watch:read.watch,lifecycle:read.lifecycle,frames:read.frames,observed:read.observed,restarts:read.restarts,delayed:read.delayed,drawP95Ms:p95});
    console.log(worker,engine,k,'native + paid',read.frames[0].map(x=>[x.tick,x.cursor]),next?.text||'');
   }catch(e){
-   failures.push({case:c.key,error:e.stack});
-   console.error(c.key,e.stack);
+   const capture=t?await t.p.evaluate(()=>{const n=window.keelNative;if(!n)return null;const {events,watch,observed,restarts,delayed,frames}=n;return {events,watch,observed,restarts:Object.fromEntries(Object.entries(restarts).map(([j,a])=>[j,a.map(({from:{raw,...from},to})=>({from,to}))])),delayed,frames:Object.fromEntries(Object.entries(frames).map(([j,a])=>[j,a.map(({raw,...p})=>p)]))}}).catch(()=>null):null;
+   failures.push({case:c.key,error:e.stack,capture});
+   console.error(c.key,e.stack,JSON.stringify(capture));
    if(t)await snap(t,c.key+'-FAILED').catch(()=>{});
   }finally{
    if(clip){await clip.session.send('Page.stopScreencast').catch(()=>{});await clip.session.detach().catch(()=>{})}

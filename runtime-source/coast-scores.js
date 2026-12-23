@@ -6,6 +6,8 @@ import {reefAbyss} from './score3-reef-abyss.js';
 
 export const COAST_SCORE=3;
 export const pressurePilot=(id,mode,revision,free)=>revision===COAST_SCORE&&mode==="tempest"&&!free&&[0,1,4,18].includes(id);
+// Shared Keel stats are balanced through these exact ranked Tempest finales.
+export const pressurePilotV2=(id,mode,revision,free)=>revision===COAST_SCORE&&mode==='tempest'&&!free&&[0,1,2,3,4,5,6,7,18,19,20,21].includes(id);
 export const coastLength=(chapter,mode)=>12+6*chapter+10*['classic','surge','tempest'].indexOf(mode);
 const data={...shoreSurface,...reefAbyss};
 const encoreNames=['First echo','Crossing tide','Wide wake','Shifting current','Close company','Far horizon'];
@@ -16,7 +18,7 @@ const shuffleDelay=(seed,id,i,lane)=>((Math.imul(seed^Math.imul(id+1,1664525)^(i
 
 // Scheduling and pay are the only new inputs. The callers supply the exact
 // registered board, and the prior stock score supplies the old health curve.
-export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
+export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true,pressureV2=false){
  const tier=['classic','surge','tempest'].indexOf(mode),spec=data[l.id]?.[tier];
  if(!spec)return null;
  const count=coastLength(l.chapter,mode),old=stock.waves.length,source=free?spec.free:spec.campaign;
@@ -30,7 +32,7 @@ export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
   if(!pressureV1&&row){const {pressure,echoTicks,reinforcements,tailSwap,pressureName,pressureCue,...legacy}=row;row=legacy}
   if(!row||!!row.notation===!!row.voices)fail(i,'expected exactly one notation or voice list');
   const {notation,voices,pace=1,pay,name,cue,pressure=1,echoTicks=0,reinforcements=[],tailSwap,pressureName,pressureCue}=row;
-  const scale=round(round(row.scale??(free?end*(.95+.036*i):ramp(i)))*pressure);
+  let scale=round(round(row.scale??(free?end*(.95+.036*i):ramp(i)))*pressure);
   if(!finite(scale,.45,previous*1.5)||!finite(pace,.8,1.2)||name!==undefined&&!text(name)||cue!==undefined&&!text(cue))fail(i,'invalid scale, timing or copy');
   if(pay!==undefined&&(!Number.isInteger(pay)||!finite(pay,0,145)||l.contract&&pay!==l.stipend))fail(i,'invalid clear pay');
   let w,queue;
@@ -64,12 +66,24 @@ export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
   if(queue.length<3||queue.length>128||queue.some(q=>q.tick>3600||q.tick<0))fail(i,'wave exceeds playable bounds');
   for(const q of queue)q.tick+=(l.entryDelay?.[q.lane]||0)+(free?shuffleDelay(seed,l.id,i,q.lane):0);
   queue.sort((a,b)=>a.tick-b.tick);
+  const pursuit=pressureV2&&i===source.length-1;
+  if(pursuit){
+   const reward=q=>q.reduce((n,x)=>n+beasts[x.kind].reward,0),before=reward(queue);
+   const split=new Set(queue.filter(q=>['o','r','c','m'].includes(q.kind)).slice(-6));
+   if(split.size!==6)fail(i,'final pursuit must replace six swimmers');
+   queue=queue.flatMap(q=>split.has(q)?[{...q,kind:'f'},{...q,kind:q.kind==='o'?'f':'s',tick:q.tick+3}]:[q]);
+   for(const q of queue)q.tick=Math.round(q.tick*.85);
+   queue.sort((a,b)=>a.tick-b.tick);
+   if(l.id===4){for(let j=0;j<24;j+=2)queue[j].lane=0;scale=round(scale*1.30)}
+   if(reward(queue)!==before||queue.length>128)fail(i,'final pursuit changed total bounty or bounds');
+  }
   const lanes=[...new Set(queue.map(q=>q.lane))].sort(),boss=queue.filter(q=>beasts[q.kind].boss);
   const expected=!free&&tier>0&&i===count-1&&l.id===chapters[l.chapter].ids.at(-1)?finalBoss[l.chapter]:null;
   if(expected?boss.length!==1||boss[0].kind!==expected:boss.length>0)fail(i,'boss outside its higher-tier region finale');
   if(expected==='skiffB'&&(lanes.length!==2||boss[0].lane!==0))fail(i,'Skiff requires both physical gates and starts at Gate A');
   return {name:expected?newBosses[expected].name:pressureName??name??(free?encoreNames[i]:w?.name??'Changing currents'),
-   cue:pressureCue??cue??(expected?newBosses[expected].info:w?.cue??l.tip),queue,lanes,scale,
+   cue:pursuit?(l.id===4?'Both gates open. Faster swimmers chase the main school; cover both routes.':expected?newBosses[expected].info+' Faster escorts approach.':'A faster final pursuit. Keep a second line of defense.'):(pressureCue??cue??(expected?newBosses[expected].info:w?.cue??l.tip)),queue,lanes,scale,
+   ...(pursuit?{swimmerSpeed:1.20}:{}),
    ...(expected?{alert:newBosses[expected].name+' · Boss'}:{}),...(pay===undefined?{}:{pay})};
  });
 }

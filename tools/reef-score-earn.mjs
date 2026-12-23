@@ -26,7 +26,7 @@ for(const id of classic){
    const nominal=solo.s.money;
    for(const j of g.level.pads.keys())if(j!==i&&solo.s.towers[j])solo.sell(j);
    const r=legal(solo,[],{weak:true,restore:true});
-   if(r.won&&r.hp===r.need)attempts.push({pad:i+1,receipt:nominal,ready,dedicated,restores:r.rcount});
+   if(r.won)attempts.push({pad:i+1,receipt:nominal,ready,dedicated,restores:r.rcount,hearts:r.hp,perfect:r.hp===r.need});
   }
   return attempts.length?{shells:g.s.money,attempts,queue:q,preRank:g.s.towers.map(t=>t?rank(t):0),final}:null;
  };

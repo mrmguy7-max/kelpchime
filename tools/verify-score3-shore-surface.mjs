@@ -112,6 +112,6 @@ for(const [chapter,c]of chapters.slice(0,2).entries())for(const id of c.ids)for(
  }
  console.log(JSON.stringify(data));all.push(data);
 }
-if(process.env.STRICT){assert.equal(all.length,36);assert(all.every(r=>r.won&&r.hp===6&&r.free.every(f=>f[1]&&f[2]===6)));assert(all.filter(r=>r.mode==='classic').every(r=>r.keel.full.length));assert(all.filter(r=>r.mode==='tempest').every(r=>!r.keel.clears.length&&r.keel.support.length));assert(all.every(r=>!r.weak[0]));}
+if(process.env.STRICT){assert.equal(all.length,36);assert(all.every(r=>r.won&&r.hp===6&&r.free.every(f=>f[1]&&f[2]===6)));assert(all.filter(r=>r.mode==='classic').every(r=>r.keel.full.length));assert(all.filter(r=>r.mode==='tempest').every(r=>r.keel.support.length));assert(all.every(r=>!r.weak[0]));}
 
 

@@ -57,7 +57,8 @@ export async function loadWatch(t,state,prefs={},wins={}){
    (chart[key]??={})[i]=credit;
  }
  const keeper={schema:3,selected:mode,scoreRevision:revision,charts:{[mode]:revision===COAST_SCORE?{coastScore:chart}:revision===2?{extended:chart}:chart},prefs:{muted:true,...prefs}};
- const watch={schema:state.towers.some(x=>x?.type==='keel')?5:layout?4:3,state};
+ const protectedRate=state.pressureV2===1||state.towers.some(x=>x?.keelCadenceV1===1);
+ const watch={schema:protectedRate?7:state.towers.some(x=>x?.type==='keel')?5:layout?4:3,state};
  await t.p.evaluate(({keeper,KEY,key,watch})=>{
    localStorage.setItem(KEY,JSON.stringify(keeper));
    localStorage.setItem(key,JSON.stringify(watch))

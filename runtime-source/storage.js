@@ -62,6 +62,10 @@ const slotVersion=id=>levels[id]?.layout?4:schema;
 // Protect only those actual watches (including a dormant Rewind formation)
 // with the next envelope version. The existing key and victory receipt stay.
 const rosterVersion=6;
+// Only in-flight shared-rate Keel watches need the next envelope. Old
+// readers protect these bytes rather than firing on the previous cadence.
+const cadenceVersion=7;
+const cadenceWatch=s=>s?.pressureV2===1&&s.mode!=='won'||['sail','lost'].includes(s?.mode)&&s.towers?.some(t=>t?.type==='keel'&&t.keelCadenceV1===1);
 function rosterWatch(s){
   const local=levels[s?.id]?.open;
   return !!(Array.isArray(local)&&s.scoreRevision===COAST_SCORE&&s.layout===newLayout(s.id)&&
@@ -74,7 +78,7 @@ function incompatible(slot,id,revision,layout=null){
   if(!slot)return false;
   if(hasLayout(id)&&(slot.state?.layout??null)!==layout)return true;
   const permitted=hasLayout(id)&&layout===null?schema:slotVersion(id);
-  return (slot.state?.scoreRevision??1)!==revision||slot.schema>(rosterWatch(slot.state)?rosterVersion:keelSave(slot.state)?5:permitted)||
+  return (slot.state?.scoreRevision??1)!==revision||slot.schema>(cadenceWatch(slot.state)?cadenceVersion:rosterWatch(slot.state)?rosterVersion:keelSave(slot.state)?5:permitted)||
     !hasLayout(id)&&(slot.schema===4||slot.state?.layout!==undefined)&&slot.state?.layout!==levels[id]?.layout
 }
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -315,7 +319,7 @@ export class LogBook {
           if(!raw)continue;
           if(incompatible(raw,id,revision,layout)){chart.bad.add(key);continue}
           const g=(raw.schema===schema||raw.schema===slotVersion(id)||raw.schema===5&&keelSave(raw.state)||
-            raw.schema===rosterVersion&&rosterWatch(raw.state))&&restoreAim(raw.state,raw.aimV1,mode);
+            raw.schema===rosterVersion&&rosterWatch(raw.state)||raw.schema===cadenceVersion&&cadenceWatch(raw.state))&&restoreAim(raw.state,raw.aimV1,mode);
           if(!g||g.s.id!==id||g.s.free!==free)continue;
           const won=runner(chart,'wins',id,layout);
           if(!free&&(won?.runId===g.s.runId||
@@ -510,7 +514,7 @@ export class LogBook {
   slot(s){
     const version=hasLayout(s.id)&&!s.layout?schema:slotVersion(s.id);
     const layout=hasLayout(s.id)?s.layout??null:null;
-    const value={schema:rosterWatch(s)?rosterVersion:keelSave(s)?5:version,state:s};
+    const value={schema:cadenceWatch(s)?cadenceVersion:rosterWatch(s)?rosterVersion:keelSave(s)?5:version,state:s};
     if(extraAim(s))value.aimV1=s.runId;
     if(hasLayout(s.id)){
       const current=this.chart.order[s.free?'freeRuns':'runs'];
@@ -558,7 +562,7 @@ export class LogBook {
     const kind=s.free?'freeRuns':'runs';
     // Just opening an unchanged watch is not a newer save. Leave its
     // original checkpoint byte-for-byte intact, including pre-cove slots.
-    if(hasLayout(s.id)&&!replace&&existing&&(!rosterWatch(s)||slot.schema===rosterVersion)&&
+    if(hasLayout(s.id)&&!replace&&existing&&(!rosterWatch(s)||slot.schema>=rosterVersion)&&
       watchText(slot)===JSON.stringify(s)){
       storeRun(this.chart,kind,s.id,layout,s,slot.savedAt);
       this.pending.delete(key);return true

@@ -78,7 +78,7 @@ try{
  assert.match(await ferry.button('site',post(0)).getAttribute('aria-label'),/cannot build/);
  await snap(ferry,'compact-invalid-post');
  await buy(ferry,1,e.s.money);
- assert.match(await ferry.p.locator('#keelCoverage').innerText(),/1.00s recovery/);
+ assert.match(await ferry.p.locator('#keelCoverage').innerText(),/1.80s recovery/);
  await snap(ferry,'compact-single-outlet');
  await ferry.act('cancel');await pick(ferry);await ferry.act('site',post(2));
  assert.match(await ferry.p.locator('#commands').innerText(),/One Leviathan Keel per watch/);
@@ -99,7 +99,7 @@ try{
  await openWatch(run,clone(g.s),{pauseEdit:false,speed:2,reduced:false});
  await pick(run);await buy(run,i,g.s.money);
  assert.match(await run.p.locator('#keelCoverage').innerText(),/1 · Gate [AB].+2 · Gate [AB]/s);
- assert.match(await run.p.locator('#keelCoverage').innerText(),/14 hits per crest · 3.60s recovery/);
+ assert.match(await run.p.locator('#keelCoverage').innerText(),/14 hits per crest · 1.80s recovery/);
  await snap(run,'phone-dual-preview');
  await run.act('cancel');await measure(run.p);await run.act('start');
  await run.p.waitForFunction(()=>window.keelQA?.canvas[0]&&window.keelQA?.canvas[1],null,{timeout:50000});
