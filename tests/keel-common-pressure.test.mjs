@@ -5,7 +5,8 @@ import{createHash}from'node:crypto';
 import{Game}from'../docs/game.js';
 import{beasts}from'../docs/catalog.js';
 import{levels}from'../docs/levels.js';
-import{keelChoices,keelDelay,keelPower}from'../docs/keel.js';
+import{keelDelay,keelPower}from'../docs/keel.js';
+import{paidKeelAttempts}from'./keel-paid-aim-fixture.mjs';
 import{currentRecipe,spend,sail,clone,currentCheckpoint}from'./scenario.mjs';
 import{orders}from'./plans.mjs';
 import{LogBook,KEY,runKey}from'../docs/storage.js';
@@ -61,15 +62,15 @@ test('Tempest common apex pressure: every paid legal Auto/manual placement and b
   for(const i of g.s.towers.keys())for(const b of [0,1]){
    const a=Game.restore(g.s);a.paused=false;if(!a.build(i,'keel'))continue;for(const n of [0,b,b])assert(a.upgrade(i,n));
    assert.equal(keelDelay(a,a.s.towers[i]),54);assert.equal(keelPower(a,a.s.towers[i]),600);
-   for(const aim of [undefined,...keelChoices(a,i,a.s.towers[i])]){
-    const z=Game.restore(a.s);z.paused=false;if(aim)z.s.towers[i].keelAim=aim;sail(z);
-    const r=aim?counts.manual:counts.auto;r.n++;if(z.s.mode==='won'){r.win++;if(z.s.life===6)r.perfect++}
-    if(id===4){ferry.n++;if(z.s.mode==='won'){ferry.win++;if(z.s.life===6)ferry.perfect++;ferry.best=Math.max(ferry.best,z.s.life)}}
+   for(const {trial:z,manual} of paidKeelAttempts(a,i)){
+    sail(z);
+    const r=manual?counts.manual:counts.auto;r.n++;if(z.s.mode==='won'){r.win++;if(z.s.life===z.maxLife)r.perfect++}
+    if(id===4){ferry.n++;if(z.s.mode==='won'){ferry.win++;if(z.s.life===z.maxLife)ferry.perfect++;ferry.best=Math.max(ferry.best,z.s.life)}}
    }
   }
  }
  console.log('common pursuit',JSON.stringify({counts,ferry}));
- assert.deepEqual(counts,{auto:{n:410,win:74,perfect:26},manual:{n:1614,win:236,perfect:102}});
+ assert.deepEqual(counts,{auto:{n:410,win:74,perfect:26},manual:{n:1608,win:232,perfect:98}});
  assert.deepEqual(ferry,{n:86,win:20,perfect:2,best:6});
 });
 test('fresh pursuit envelope is protected on rollback, prior runs remain exact and forward settled stars survive',async()=>{
@@ -89,8 +90,8 @@ test('Ferry legitimate marginal one-heart formation: both gates visible before a
  const sold=Game.restore(base.s);sold.paused=false;for(const[i,t]of sold.s.towers.entries())if(t)assert(sold.sell(i));let n=0,win=0,auto=0;
  for(const i of sold.s.towers.keys())for(const b of [0,1]){
   const g=Game.restore(sold.s);g.paused=false;if(!g.build(i,'keel'))continue;for(const n of [0,b,b])assert(g.upgrade(i,n));
-  for(const aim of [undefined,...keelChoices(g,i,g.s.towers[i])]){
-   const a=Game.restore(g.s);a.paused=false;if(aim)a.s.towers[i].keelAim=aim;sail(a);n++;if(a.s.mode==='won'){win++;if(!aim)auto++;assert.equal(a.s.life,1)}
+  for(const {trial:a,manual} of paidKeelAttempts(g,i)){
+   sail(a);n++;if(a.s.mode==='won'){win++;if(!manual)auto++;assert.equal(a.s.life,1)}
   }
  }
  assert.deepEqual([n,win,auto],[86,2,0]);
@@ -103,17 +104,29 @@ test('Ferry legitimate marginal one-heart formation: both gates visible before a
 });
 test('all affected paid Tempest finales retain varied practical defenses including Keel support and no-Keel tower combinations',()=>{
  let mixed=0,mixedWin=0,diverse=0,diverseWin=0,diversePerfect=0;const cases=[];
- for(const id of ids){const {g}=paid(id),families=new Set(),before=g.s.life;let m=0,mw=0,d=0,dw=0,dp=0;
+ for(const id of ids){const {g}=paid(id),families=new Set();assert.equal(g.s.life,g.maxLife);let m=0,mw=0,d=0,dw=0,dp=0;
   for(const i of g.s.towers.keys())for(const type of ['keel','dart','urchin','arc','kiln','shoal','bomb','lens','hook','kelp']){
    const a=Game.restore(g.s);a.paused=false;if(a.s.towers[i]&&!a.sell(i))continue;
    if(!a.build(i,type))continue;
    const up=[0,0,0].every(n=>a.upgrade(i,n));
    if(type==='keel'&&!up)continue;
    sail(a);if(type==='keel'){m++;if(a.s.mode==='won')mw++}
-   else{d++;if(a.s.mode==='won'){dw++;if(a.s.life===before){dp++;families.add(type)}}}
+   else{d++;if(a.s.mode==='won'){dw++;if(a.s.life===a.maxLife){dp++;families.add(type)}}}
   }
-  if(m)assert(mw>0);assert(families.size>=3,id+' diverse full-heart families');cases.push({id,m,mw,d,dw,dp,families:[...families]});mixed+=m;mixedWin+=mw;diverse+=d;diverseWin+=dw;diversePerfect+=dp;
+  // Drydock's earned 196-shell reserve cannot fund a mastered Keel by
+  // replacing only one tower. Exhibit an actual four-sale refit that
+  // leaves three supporting towers and still wins the current finale.
+  if(id===6){
+   const a=Game.restore(g.s);a.paused=false;assert.equal(a.s.money,196);
+   for(const i of [0,1,2,3])assert(a.sell(i));
+   assert(a.build(0,'keel'));for(const b of [0,0,0])assert(a.upgrade(0,b));
+   assert.equal(a.s.money,55);assert.equal(a.s.towers.filter(t=>t&&t.type!=='keel').length,3);
+   let crests=0;a.emit=e=>{if(e.kind==='crest'&&e.index===0)crests++};
+   sail(a);m++;assert.equal(a.s.mode,'won');assert.equal(a.s.life,a.maxLife);
+   assert(crests>0&&a.s.towers[0].kills>0,'Keel must contribute to the paid defense');mw++;
+  }
+  assert(m>0,id+' must have a paid Keel support attempt');assert(mw>0,id+' must have a winning paid Keel support case');assert(families.size>=3,id+' diverse full-heart families');cases.push({id,m,mw,d,dw,dp,families:[...families]});mixed+=m;mixedWin+=mw;diverse+=d;diverseWin+=dw;diversePerfect+=dp;
  }
  console.log('paid pressure strategies',JSON.stringify({mixed,mixedWin,diverse,diverseWin,diversePerfect,cases}));
- assert.deepEqual({mixed,mixedWin,diverse,diverseWin,diversePerfect},{mixed:98,mixedWin:98,diverse:730,diverseWin:718,diversePerfect:701});
+ assert.deepEqual({mixed,mixedWin,diverse,diverseWin,diversePerfect},{mixed:99,mixedWin:99,diverse:730,diverseWin:718,diversePerfect:701});
 });
