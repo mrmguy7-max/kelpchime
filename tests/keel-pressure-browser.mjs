@@ -12,7 +12,7 @@ import {paidLace,kilnSite,keelSite,outlets,restore} from './keel-pressure-scenar
 const engine=process.argv[2]||'chromium',dir=resolve('test-results/keel-pressure-'+engine);
 const report=[];await mkdir(dir,{recursive:true});
 let host,browser;
-const outletText=/Wave 14 (?:Leviathan )?Keel: A \/ B → no outlets/;
+const outletText=/Wave 14 (?:Leviathan )?Keel: B \/ A → no outlets/;
 const id=n=>'[data-id="'+n+'"]';
 const cov=t=>t.p.locator('#pressureTerms');
 const branch=(t,b=1)=>t.button('upgrade',id(b));

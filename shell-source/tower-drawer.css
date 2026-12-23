@@ -489,6 +489,10 @@
 @media(orientation:landscape) and (max-height:450px){
  #battle #commands[data-view=editor]:has(.placedWorkshop){min-height:0;max-height:100%;overflow:clip}
  #battle #commands[data-view=editor] #towerWorkshop:has(>.placedWorkshop){flex-shrink:1}
+ /* Compact landscape: a full-width Keel target avoids a narrow vertical
+    text column and preserves a usable >=44px upgrade scrollport. */
+ #towerWorkshop .workshopFooter:has(.keelDuty){grid-template-columns:minmax(0,1fr);gap:2px}
+ #towerWorkshop .workshopFooter:has(.keelDuty) .orders{justify-self:end}
 }
 
 /* Loom only: stable short targets inside the existing local workshop.

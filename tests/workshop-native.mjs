@@ -134,6 +134,12 @@ export async function stickyWorkshop(p){
  const result=[];
  for(const button of await footer.locator('button').all()){
   const action=await button.getAttribute('data-do'),paint=await workshopGlyphs(button);
+  if(action==='turn'){
+   assert(await button.evaluate(e=>!!e.closest('.keelDuty')),'only Keel may pin Cycle to footer');
+   const native=footer.getByRole('button',{name:/Targeting.*Cycle/i});assert.equal(await native.count(),1);assert.equal(await native.getAttribute('data-do'),'turn');
+   assert(paint.paint.some(q=>q.rects.length&&q.text.includes('Cycle')),'Cycle text must be visible');
+   result.push({action,name:'Cycle Keel channel',price:'',box:paint.box});continue
+  }
   assert(action==='sell'||action==='cancel', 'unexpected sticky footer action '+action);
   const coin=button.locator('.coins'),price=await coin.count()?(await coin.textContent()).trim():'';
   const name=price?'Sell '+price+' shells':action==='sell'?'Remove':'Done';

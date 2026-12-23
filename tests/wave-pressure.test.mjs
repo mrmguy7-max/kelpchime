@@ -13,12 +13,13 @@ const ids=[0,1,18];
 const game=(id,pressureV1,mode='tempest',free=false)=>new Game(id,undefined,mode,{revision:3,free,...(pressureV1===undefined?{}:{pressureV1})});
 const pay=(g,q)=>{while(q.length&&g[q[0][0]](q[0][1],q[0][2]))q.shift()};
 const finish=(g,q)=>{g.paused=false;while(g.s.mode==='plan'||g.s.mode==='sail'){if(g.s.mode==='plan'){pay(g,q);assert(g.start())}while(g.s.mode==='sail'){g.step();assert(g.s.tick<10000)}}};
-test('pressure pilot has exactly three affected late Tempest schedules and no changed earlier or bonus waves',()=>{
+test('pressure pilot has exactly four affected late Tempest schedules and no changed earlier or bonus waves',()=>{
  for(let id=0;id<24;id++)for(const mode of ['classic','surge','tempest'])for(const free of [false,true]){
   const old=game(id,false,mode,free),fresh=game(id,undefined,mode,free);
-  const pilot=!free&&mode==='tempest'&&ids.includes(id);
+  const pilot=!free&&mode==='tempest'&&(ids.includes(id)||id===4);
   if(!pilot){assert.deepEqual(old.level.waves,fresh.level.waves);assert.equal(fresh.s.pressureV1,undefined);continue}
   assert.equal(fresh.s.pressureV1,1);assert.equal(old.s.pressureV1,undefined);
+  if(id===4){assert.deepEqual(old.level.waves.slice(0,-1),fresh.level.waves.slice(0,-1));assert.equal(fresh.level.waves.length,38);assert.equal(fresh.level.waves.at(-1).queue.length,old.level.waves.at(-1).queue.length+4);assert.equal(fresh.level.waves.at(-1).scale,old.level.waves.at(-1).scale);continue}
   assert.deepEqual(old.level.waves.slice(0,id===0?12:31),fresh.level.waves.slice(0,id===0?12:31));
   assert.equal(fresh.level.waves.length,coastLength(0,'tempest'));
   for(let i=12;i<32;i++)id===0?assert(fresh.level.waves[i].scale>old.level.waves[i].scale):assert.equal(fresh.level.waves[i].scale,old.level.waves[i].scale);

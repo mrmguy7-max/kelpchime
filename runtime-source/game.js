@@ -8,7 +8,7 @@ import {compass,displace,interrupt,accrue,fire,settle,prepare,mount,refit,turn,u
 import {partners,linked,directed,passive,gear,beasts,difficulties,LIFE,HZ} from './catalog.js';
 
 import {quoteLoom,validateLoom} from './loom-experiment.js';
-import {keelOffered,keelBuy,validKeelPhase} from './keel.js';
+import {keelOffered,keelBuy,validKeelPhase,validKeelAim,cycleKeel} from './keel.js';
 
 export const aims = ['First','Strong','Hunt'];
 export const aimCycle = [...aims,'Last','Weak'];
@@ -101,7 +101,7 @@ export class Game {
   point(e) {return at(this.level.routes[e.lane],e.d)}
   options(i,t=this.s.towers[i]) {return options(this,i,t)}
   bearing(i,t=this.s.towers[i]) {return bearing(this,i,t)}
-  turn(i,key) {return turn(this,i,key)}
+  turn(i,key) {return this.s.towers[i]?.type==='keel'?cycleKeel(this,i):turn(this,i,key)}
   buildCost(type) {return this.side?.sandbox?0:gear[type].cost}
   upgradeCost(t) {return this.side?.sandbox?0:gear[t.type].price[rank(t)-1]}
   build(index,type,preference) {
@@ -170,6 +170,7 @@ export class Game {
     if(this.paused||s.mode!=='plan') return false;
     const {towers,money,life,kills,uses,serial,uid,receipt}=s;
     if(s.recharted)delete s.recharted;
+    for(const t of towers)if(t?.type==='keel')t.keelAutoV2=1;
     s.checkpoint=copy({towers,money,life,kills,uses,serial,uid,receipt});
     towers.forEach((t,i)=>{if(t){t.credit=0;t.cooldown=0;resetGear(this,t,i)}});
     Object.assign(s,{tick:0,next:0,bell:this.peals,mode:'sail',rewound:false,leaks:[],bounty:0,receipt:null});
@@ -387,6 +388,7 @@ export class Game {
       if(t.type==='urchin'&&(!Array.isArray(t.traps)||t.traps.length!==stats(t).spots||
         !t.traps.every(m=>m&&validInt(m.lane,0,l.routes.length-1)&&validNum(m.d,0,l.routes[m.lane].length)&&typeof m.armed==='boolean')||
         !validInt(t.stock,0,stats(t).stock)||!validInt(t.deploy,0,5)||!validInt(t.reload,0,100)))return false;
+      if(!validKeelAim(l,t))return false;
       if(t.crest!==undefined&&(t.type!=='keel'||owner!==s||!['sail','lost'].includes(s.mode)))return false;
       if(t.type==='keel'&&(t.link!==null||t.patrol!==null||t.aim!=='First'||t.cooldown||t.window||t.charge))return false;
       const p=t.patrol;
@@ -439,7 +441,7 @@ export class Game {
       s.kills<s.checkpoint.kills||s.uses<s.checkpoint.uses||s.towers.some(t=>t?.credit))return null;
     if(['sail','lost'].includes(s.mode))for(const [i,t]of s.towers.entries())if(t?.type==='keel'){
       const before=s.checkpoint.towers[i];
-      if(before?.uid!==t.uid||before.grade!==t.grade||s.tick>0&&t.crest===undefined||
+      if(before?.uid!==t.uid||before.grade!==t.grade||before.keelAutoV2!==t.keelAutoV2||JSON.stringify(before.keelAim)!==JSON.stringify(t.keelAim)||s.tick>0&&t.crest===undefined||
         t.crest!==undefined&&!validKeelPhase(game,t,i))return null
     }
     if(s.checkpoint?.towers.some((t,i)=>t?.type==='keel'&&s.towers[i]?.uid!==t.uid))return null;

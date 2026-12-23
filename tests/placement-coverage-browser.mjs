@@ -89,7 +89,7 @@ async function keel(t,size,branch){
  assert(keelBuy(g,i)&&g.s.money>=825);
  await openWatch(t,clone(g.s),{pauseEdit:false});
  await placement(t,i,'keel');
- assert.equal(await notice(t).innerText(),'1 outlet · B');
+ assert.equal(await notice(t).innerText(),'1 outlet · A');
  await t.button('build').scrollIntoViewIfNeeded();
  check(await box(notice(t),'outlets before purchase'));check(await box(t.button('build'),'Keel price'),{button:true});
  const initial=await t.money();

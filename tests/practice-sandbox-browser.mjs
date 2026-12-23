@@ -96,8 +96,8 @@ async function shore(t,size){
  await configure(t,{id:0,difficulty:'classic',wave:1,free:false});
  await buy(t,0,'keel');
  await t.act('site',id(0));
- assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Automatic · updates each wave[\s\S]*Gates A/i);
- assert.match(await t.p.locator('#keelCoverage .keelNote').innerText(),/Arrows show the crest moving toward the Bell/);
+ assert.match(await t.p.locator('#towerWorkshop .keelDuty').innerText(),/Targeting · Auto[\s\S]*Gates A[\s\S]*Updates each wave/i);
+ assert.match(await t.p.locator('#keelCoverage .keelNote').innerText(),/Arrows show crest travel, not swimmer push/);
  for(const b of [0,1,1])await refit(t,b);
  assert.match(await t.p.locator('#posts button'+id(0)).getAttribute('aria-label'),/Dual Breakwater, rank 4/);
  await shot(t,'keel-rankedIV-wave1-'+size.width);
@@ -120,7 +120,7 @@ async function pressure(t,size){
  for(const b of [0,0,0])await refit(t,b);
  await t.act('cancel');
  await buy(t,3,'kiln');await t.act('site',id(3));await refit(t,0);
- const reservoir=t.button('upgrade',id(1));assert.match(await reservoir.innerText(),/Keel: A \/ B → no outlets/);
+ const reservoir=t.button('upgrade',id(1));assert.match(await reservoir.innerText(),/Keel: B \/ A → no outlets/);
  await t.act('upgrade',id(1));
  assert.match(await t.p.locator('#pressureTerms').innerText(),/Quick vent keeps coverage/);
  assert.match(await t.button('confirmPressure').innerText(),/Choose Reservoir[\s\S]*Free/);

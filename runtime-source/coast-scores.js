@@ -5,7 +5,7 @@ import {shoreSurface} from './score3-shore-surface.js';
 import {reefAbyss} from './score3-reef-abyss.js';
 
 export const COAST_SCORE=3;
-export const pressurePilot=(id,mode,revision,free)=>revision===COAST_SCORE&&mode==="tempest"&&!free&&[0,1,18].includes(id);
+export const pressurePilot=(id,mode,revision,free)=>revision===COAST_SCORE&&mode==="tempest"&&!free&&[0,1,4,18].includes(id);
 export const coastLength=(chapter,mode)=>12+6*chapter+10*['classic','surge','tempest'].indexOf(mode);
 const data={...shoreSurface,...reefAbyss};
 const encoreNames=['First echo','Crossing tide','Wide wake','Shifting current','Close company','Far horizon'];
@@ -27,9 +27,9 @@ export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
  const end=spec.campaign.at(-1).scale??ramp(count-1);
  return source.map((value,i)=>{
   let row=typeof value==='string'?{notation:value}:value;
-  if(!pressureV1&&row){const {pressure,echoTicks,reinforcements,pressureName,pressureCue,...legacy}=row;row=legacy}
+  if(!pressureV1&&row){const {pressure,echoTicks,reinforcements,tailSwap,pressureName,pressureCue,...legacy}=row;row=legacy}
   if(!row||!!row.notation===!!row.voices)fail(i,'expected exactly one notation or voice list');
-  const {notation,voices,pace=1,pay,name,cue,pressure=1,echoTicks=0,reinforcements=[],pressureName,pressureCue}=row;
+  const {notation,voices,pace=1,pay,name,cue,pressure=1,echoTicks=0,reinforcements=[],tailSwap,pressureName,pressureCue}=row;
   const scale=round(round(row.scale??(free?end*(.95+.036*i):ramp(i)))*pressure);
   if(!finite(scale,.45,previous*1.5)||!finite(pace,.8,1.2)||name!==undefined&&!text(name)||cue!==undefined&&!text(cue))fail(i,'invalid scale, timing or copy');
   if(pay!==undefined&&(!Number.isInteger(pay)||!finite(pay,0,145)||l.contract&&pay!==l.stipend))fail(i,'invalid clear pay');
@@ -47,8 +47,16 @@ export function coastWaves(l,stock,mode,free,seed,movement,pressureV1=true){
    }
   }
   if(!finite(pressure,1,1.12)||!Number.isInteger(echoTicks)||!finite(echoTicks,0,300)||!Array.isArray(reinforcements)||reinforcements.length>4||
-    (free||tier!==2)&&(pressure!==1||echoTicks||reinforcements.length))fail(i,'invalid late pressure');
+    (free||tier!==2)&&(pressure!==1||echoTicks||reinforcements.length||tailSwap!==undefined))fail(i,'invalid late pressure');
   if(echoTicks)queue.push(...queue.map(q=>({...q,tick:q.tick+echoTicks})));
+  if(tailSwap!==undefined){
+   if(!Array.isArray(tailSwap)||tailSwap.length!==4)fail(i,'invalid tail swap');
+   const [from,to,lane,n]=tailSwap;
+   if(!Object.hasOwn(beasts,from)||!Object.hasOwn(beasts,to)||beasts[from].boss||beasts[to].boss||from===to||!Number.isInteger(lane)||!l.routes[lane]||!Number.isInteger(n)||!finite(n,1,8))fail(i,'invalid tail swap');
+   const targets=queue.filter(q=>q.kind===from&&q.lane===lane).slice(-n);
+   if(targets.length!==n)fail(i,'not enough tail swimmers');
+   for(const q of targets)q.kind=to
+  }
   for(const [kind,lane,n,at,gap] of reinforcements){
     if(!Object.hasOwn(beasts,kind)||beasts[kind].boss||!l.routes[lane]||!Number.isInteger(n)||!finite(n,1,8)||!Number.isInteger(at)||!finite(at,0,1800)||!Number.isInteger(gap)||!finite(gap,0,300))fail(i,'invalid escorted reinforcement');
     for(let j=0;j<n;j++)queue.push({kind,lane,tick:at+j*gap});

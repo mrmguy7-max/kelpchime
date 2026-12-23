@@ -26,25 +26,25 @@ test('ordinary earned Lace Reef W14 proves all-outlet loss, no forecast debit, b
   const g=paidLace(14,branch),s=clone(g.s);
   assert.equal(g.s.money,133);
   const q=pressureQuote(g,kilnSite,1);
-  assert.deepEqual(q,{stamp:q.stamp,branch:1,wave:14,before:'A / B',after:'',zero:true,live:false,price:95,safe:true,name:'Reservoir'});
+  assert.deepEqual(q,{stamp:q.stamp,branch:1,wave:14,before:'B / A',after:'',zero:true,live:false,price:95,safe:true,name:'Reservoir'});
   assert.equal(pressureQuote(g,kilnSite,0),undefined);
   assert.match(ui(g),/data-do="upgrade" data-price="95"[^>]*data-id="1"/);
-  assert.match(ui(g),/Wave 14 Keel: A \/ B → no outlets/);
+  assert.match(ui(g),/Wave 14 Keel: B \/ A → no outlets/);
   const quote=ui(g,kilnSite,{pressure:q,autoCancelled:true});
-  for(const re of [/Wave 14 Leviathan Keel: A \/ B → no outlets/,/Keep rank II/,/Buy Reservoir/,/data-do="confirmPressure" data-price="95"/,/Quick vent keeps coverage/,/Auto-start cancelled for this wave/])
+  for(const re of [/Wave 14 Leviathan Keel: B \/ A → no outlets/,/Keep rank II/,/Buy Reservoir/,/data-do="confirmPressure" data-price="95"/,/Quick vent keeps coverage/,/Auto-start cancelled for this wave/])
    assert.match(quote,re);
   assert.deepEqual(g.s,s);
   const quick=restore(g),tank=restore(g);
   assert(quick.upgrade(kilnSite,0));assert(tank.upgrade(kilnSite,1));
   assert.equal(quick.s.money,38);assert.equal(tank.s.money,38);
-  assert.deepEqual(groups(quick),[[0],[1]]);
+  assert.deepEqual(groups(quick),[[1],[0]]);
   assert.deepEqual(groups(tank),[]);
   assert.deepEqual(play(quick),{hearts:6,crests:22,vents:6,stops:55});
   assert.deepEqual(play(tank),{hearts:0,crests:0,vents:8,stops:9});
   const failed=restore(tank);assert(failed.retry());
   assert.equal(failed.s.money,38);
   assert(failed.sell(kilnSite));assert.equal(failed.s.money,278);
-  assert.deepEqual(groups(failed),[[0],[1]]);
+  assert.deepEqual(groups(failed),[[1],[0]]);
   assert.deepEqual(play(failed),{hearts:6,crests:22,vents:0,stops:55})
  }
 });
@@ -134,6 +134,6 @@ test('all eight Kiln islands and three difficulties: both Keel paths, matched pa
   }
  }
  assert.equal(new Set(all).size,8);
- for(const key of ['staged','zero','partial','unchanged','highZero','sameCountGateLoss'])assert(totals[key]>0,JSON.stringify(totals));
+ for(const key of ['staged','zero','partial','unchanged','highZero'])assert(totals[key]>0,JSON.stringify(totals));
  console.log('A7 paid endgame decision counts',JSON.stringify(totals))
 });

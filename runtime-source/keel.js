@@ -4,7 +4,7 @@ import {gear} from './catalog.js';
 // Geometry comes from the start-of-wave refit and cannot drift on reload.
 export const KEEL_WAVE=11;
 const gap={classic:30,surge:64,tempest:108};
-const memo=new WeakMap(), forecast=new WeakMap();
+const memo=new WeakMap(), forecast=new WeakMap(), choicesMemo=new WeakMap();
 const sailing=g=>g.s.mode==='sail'||g.s.mode==='lost';
 export const keelOffered=(g,wave=g.s.wave)=>g.side?.sandbox||!g.side&&!g.level.fixture&&(g.s.free||wave>=KEEL_WAVE);
 export const keelDelay=(g,t)=>t.grade>=4?gap[g.s.difficulty]:gear.keel.levels[t.grade].delay;
@@ -49,9 +49,11 @@ export function keelOutlets(g,i,t){
  if(checkpoint&&found?.checkpoint===checkpoint&&found.l===l)return found.out;
  const towers=checkpoint?checkpoint.towers:s.towers;
  const homes=holders(l,towers);
- const key=[s.wave,open.join(),...homes.map(h=>h.i+':'+h.r)].join('/');
+ const aim=checkpoint?checkpoint.towers[i]?.keelAim:t.keelAim;
+ const autoV2=checkpoint?checkpoint.towers[i]?.keelAutoV2===1:true;
+ const key=[s.wave,open.join(),autoV2,aim?.lane,aim?.point,...homes.map(h=>h.i+':'+h.r)].join('/');
  if(found?.l===l&&found.key===key){found.checkpoint=checkpoint;return found.out}
- const out=solve(l,p,t.grade,open,homes);
+ const out=solve(l,p,t.grade,open,homes,aim,false,autoV2,g.wave.queue);
  cache.set(slot,{l,key,out,checkpoint});
  return out
 }
@@ -61,11 +63,11 @@ function holders(l,towers){
   return a?.hold?[{i,p:l.pads[i],r:a.range}]:[]
  })
 }
-function solve(l,p,grade,open,homes){
+function solve(l,p,grade,open,homes,aim,enumerate=false,autoV2=false,queue=[]){
  const max=grade>=4,a=gear.keel.levels[grade];
  const near=(p,q,r)=>Math.hypot(p.x-q.x,p.y-q.y)<=r;
  const fringe=l.routes.map(r=>r.samples.findLastIndex(q=>homes.some(h=>near(h.p,q,h.r)))+17);
- const windows=[];
+ const windows=[],alternatives=[];
  for(const [lane,r]of l.routes.entries()){
   if(!open.includes(lane))continue;
   const tail=r.length-12, first=Math.max(22,fringe[lane]);
@@ -74,25 +76,95 @@ function solve(l,p,grade,open,homes){
    const lo=d;
    while(d<tail&&near(p,r.samples[d],a.range))d++;
    if(d-lo<68)continue;
-   const end=d-.5,q={lane,start:Math.max(lo,end-a.span),end};
-   q.shared=max?shared(l,q,fringe):[];
-   q.lanes=[lane];
-   for(const peer of open){
-    if(peer===lane)continue;
-    const cross=q.shared[peer];if(cross&&[...cross.keys()].some(d=>d%8===0))q.lanes.push(peer)
+   const end=d-.5;
+   function make(start,last){
+    const q={lane,start,end:last};
+    q.shared=max?shared(l,q,fringe):[];
+    q.lanes=[lane];
+    for(const peer of open){
+     if(peer===lane)continue;
+     const cross=q.shared[peer];if(cross&&[...cross.keys()].some(d=>d%8===0))q.lanes.push(peer)
+    }
+    return q
    }
-   windows.push(q)
+   const span=Math.min(a.span,end-lo),late=end-span;
+   const lateQ=make(late,end);windows.push(lateQ);
+   if(enumerate||aim||autoV2){
+    const starts=late-lo>=100?[lo,(lo+late)/2,late]:late-lo>=45?[lo,late]:[late];
+    for(const start of starts){
+     const q=start===late?lateQ:make(start,start+span);
+     alternatives.push(q)
+    }
+   }
   }
  }
- const score=q=>q.lanes.length*1000+(q.end-q.start)+160*(q.end/l.routes[q.lane].length);
- windows.sort((a,b)=>score(b)-score(a)||a.lane-b.lane);
- const first=windows[0],out=first?[first]:[];
+ const point=q=>Math.round((q.start+q.end)/2);
+ const key=q=>({lane:q.lane,point:point(q)});
+ if(enumerate)return alternatives.sort((a,b)=>a.lane-b.lane||a.start-b.start).map(key);
+ // Legacy checkpoints preserve the old downstream score exactly so an
+ // in-flight crest never changes phase or starting point after update.
+ const oldScore=q=>q.lanes.length*1000+(q.end-q.start)+160*(q.end/l.routes[q.lane].length);
+ const traffic=l.routes.map((_,lane)=>Math.max(1,queue.filter(s=>s.lane===lane).length));
+ // Expected contact opportunity: useful covered route length, weighted by
+ // scheduled swimmers. Earlier coverage gets a modest tie-break, so surviving
+ // swimmers can still be caught by defenses farther down the route.
+ const scores=new Map();
+ const opportunity=q=>{
+  if(scores.has(q))return scores.get(q);
+  const n=q.lanes.reduce((total,lane)=>{
+   const primary=lane===q.lane,cross=q.shared[lane],length=primary?q.end-q.start:cross?.size||0;
+   const keys=primary?null:[...cross.keys()];
+   const middle=primary?(q.start+q.end)/2:keys.length?(keys[0]+keys.at(-1))/2:l.routes[lane].length;
+   return total+traffic[lane]*length*(1+.16*(1-middle/l.routes[lane].length))
+  },0);scores.set(q,n);return n
+ };
+ const score=autoV2?opportunity:oldScore;
+ if(!autoV2)windows.sort((a,b)=>score(b)-score(a)||a.lane-b.lane);
+ const auto=autoV2?[...alternatives].sort((a,b)=>score(b)-score(a)||a.lane-b.lane||a.start-b.start)[0]:windows[0];
+ const manual=aim&&alternatives.filter(q=>q.lane===aim.lane).sort((a,b)=>Math.abs(point(a)-aim.point)-Math.abs(point(b)-aim.point))[0];
+ // An inactive or shifted/blocked preferred stretch falls back to Auto for this wave;
+ // retain the preference, rather than silently jumping to another gate.
+ const selected=manual&&Math.abs(point(manual)-aim.point)<=35;
+ const first=selected?manual:auto,out=first?[first]:[];
  if(max&&first){
   const extra=q=>q.lanes.filter(lane=>!first.lanes.includes(lane)).length;
-  const second=windows.filter(q=>q!==first&&extra(q)).sort((a,b)=>extra(b)-extra(a)||score(b)-score(a)||a.lane-b.lane)[0];
+  const separate=selected||autoV2;
+  const second=(separate?alternatives:windows).filter(q=>q!==first&&extra(q)&&(!separate||!q.lanes.some(n=>first.lanes.includes(n)))).sort((a,b)=>extra(b)-extra(a)||score(b)-score(a)||a.lane-b.lane)[0];
   if(second)out.push(second)
  }
  return out
+}
+// Store a stable route coordinate, not a volatile option number. Auto is absence of a choice.
+export function validKeelAim(l,t){
+ const a=t.keelAim;
+ if(t.keelAutoV2!==undefined&&(t.type!=='keel'||t.keelAutoV2!==1))return false;
+ return a===undefined||t.type==='keel'&&a&&Object.keys(a).length===2&&Number.isInteger(a.lane)&&a.lane>=0&&a.lane<l.routes.length&&Number.isInteger(a.point)&&a.point>=22&&a.point<l.routes[a.lane].length-12
+}
+export function keelChoices(g,i,t){
+ const {level:l,s}=g,p=l.pads[i];if(!p)return [];
+ const homes=holders(l,s.towers),key=[i,t.grade,s.wave,g.wave.lanes.join(),...homes.map(h=>h.i+':'+h.r)].join('/');
+ const old=choicesMemo.get(g);if(old?.l===l&&old.key===key)return old.options;
+ const options=solve(l,p,t.grade,g.wave.lanes,homes,undefined,true);choicesMemo.set(g,{l,key,options});return options
+}
+export function keelChoiceIndex(g,i,t){
+ if(!t.keelAim)return -1;
+ const opts=keelChoices(g,i,t),a=t.keelAim;
+ let best=-1,dist=36;
+ opts.forEach((q,j)=>{const d=Math.abs(q.point-a.point);if(q.lane===a.lane&&d<dist){best=j;dist=d}});
+ return best
+}
+export function cycleKeel(g,i){
+ const t=g.s.towers[i];if(g.s.mode!=='plan'||!g.active||t?.type!=='keel')return false;
+ const list=keelChoices(g,i,t);if(list.length===1&&g.level.routes.length===1&&!t.keelAim)return false;
+ if(!list.length){if(!t.keelAim)return false;delete t.keelAim;return true}
+ // Start with a genuinely different stretch if possible. The currently
+ // automatic one remains a deliberate manual choice at the end of the cycle.
+ const auto=keelOutlets(g,i,{...t,keelAim:undefined})[0];
+ const ai=list.findIndex(q=>auto&&q.lane===auto.lane&&Math.abs(q.point-(auto.start+auto.end)/2)<=.5);
+ const order=ai<0?list:[...list.slice(ai+1),...list.slice(0,ai+1)];
+ const current=keelChoiceIndex(g,i,t),at=order.indexOf(list[current]);
+ if(t.keelAim&&(at<0||at===order.length-1))delete t.keelAim;else t.keelAim={...order[at+1]};
+ return true
 }
 // Read-only forecasts use the same solver, not the frozen in-combat cache.
 const gates=q=>[...q.lanes].sort().join('');
@@ -102,17 +174,20 @@ export function pressureQuote(g,i,branch){
  if(t?.type!=='kiln'||k<0||branch!==1||![1,3].includes(t.grade)||!['plan','sail'].includes(s.mode))return;
  const keel=s.towers[k],wave=s.wave+(s.mode==='sail'?1:0),open=l.waves[wave]?.lanes;
  if(!open)return;
- const grade=t.grade+2,homes=holders(l,s.towers),stamp=[s.runId,s.mode,wave,t.uid,t.grade,k,keel.uid,keel.grade,
+ const grade=t.grade+2,homes=holders(l,s.towers),stamp=[s.runId,s.mode,wave,t.uid,t.grade,k,keel.uid,keel.grade,keel.keelAim?.lane,keel.keelAim?.point,
   ...homes.map(({i,r})=>i+':'+r)].join('/');
  const old=forecast.get(g);
  if(old?.l===l&&old.stamp===stamp)return old.quote;
  const base=homes.filter(h=>h.i!==i),p=l.pads[k],g0=keel.grade;
- const a=solve(l,p,g0,open,homes),b=solve(l,p,g0,open,[...base,{p:l.pads[i],r:gear.kiln.levels[grade].range}]);
- const before=labels(a),after=labels(b),covered=new Set(b.flatMap(q=>q.lanes));
- const loss=b.length<a.length||a.some(q=>q.lanes.some(n=>!covered.has(n)));
+ const queue=l.waves[wave].queue;
+ const a=solve(l,p,g0,open,homes,keel.keelAim,false,true,queue),b=solve(l,p,g0,open,[...base,{p:l.pads[i],r:gear.kiln.levels[grade].range}],keel.keelAim,false,true,queue);
+ const chosen=paths=>!!keel.keelAim&&paths.some(q=>q.lane===keel.keelAim.lane&&Math.abs((q.start+q.end)/2-keel.keelAim.point)<=35);
+ const lostChoice=chosen(a)&&!chosen(b);
+ const before=labels(a)+(lostChoice?' (selected stretch)':''),after=labels(b)+(lostChoice&&b.length?' (Auto stretch)':''),covered=new Set(b.flatMap(q=>q.lanes));
+ const loss=lostChoice||b.length<a.length||a.some(q=>q.lanes.some(n=>!covered.has(n)));
  const quote=loss?{stamp,branch,wave:wave+1,before,after,zero:!b.length,live:s.mode==='sail',
   price:g.upgradeCost(t),
-  safe:t.grade===1&&a.map(gates).join()===solve(l,p,g0,open,base).map(gates).join(),
+  safe:t.grade===1&&a.map(gates).join()===solve(l,p,g0,open,base,keel.keelAim,false,true,queue).map(gates).join(),
   name:t.grade===1?'Reservoir':'High tide'}:undefined;
  forecast.set(g,{l,stamp,quote});
  return quote

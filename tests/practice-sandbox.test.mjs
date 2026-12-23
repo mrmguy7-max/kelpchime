@@ -164,12 +164,13 @@ test('Practice settlement is unranked; wave selection, resets, non-Sandbox shops
 test('A7 pressure warning, legal targeting and frozen counts remain real even though Sandbox choices cost nothing',()=>{
  const g=trial(8,'classic',14);
  assert(g.build(1,'keel'));[0,0,0].forEach(b=>assert(g.upgrade(1,b)));
- assert.deepEqual(keelOutlets(g,1,g.s.towers[1]).map(q=>q.lanes),[[0],[1]]);
+ assert.deepEqual(keelOutlets(g,1,g.s.towers[1]).map(q=>q.lanes),[[1],[0]]);
  assert(g.build(3,'kiln'));assert(g.upgrade(3));
  const q=pressureQuote(g,3,1);
- assert(q.zero&&q.safe);assert.equal(q.price,0);
+ assert(q.zero&&q.safe);assert.equal(q.before,'B / A');assert.equal(q.price,0);
  assert(g.upgrade(3,1));assert.deepEqual(keelOutlets(g,1,g.s.towers[1]),[]);
  assert(g.sell(3));assert.equal(keelOutlets(g,1,g.s.towers[1]).length,2);
- assert(g.start());assert(!g.sell(1),'Keel maintains the real combat lock');
+ assert(g.turn(1));const aim=structuredClone(g.s.towers[1].keelAim);assert(aim);
+ assert(g.start());assert(!g.sell(1),'Keel maintains the real combat lock');assert(!g.turn(1));assert.deepEqual(g.s.towers[1].keelAim,aim);
  assert(g.s.towers[1])
 });
