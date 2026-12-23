@@ -45,7 +45,12 @@ export async function fits(t,stage) {
       if(clip&&right-left<2)continue;
       if(!dialog&&!btn.disabled) {
         const center=document.elementFromPoint((left+right)/2,r.y+r.height/2);
-        if(!btn.contains(center))errors.push('covered '+label);
+                // An intentionally expanded ordinary workshop may overlay a lower map pad.
+        // Only that active overlay is allowed; all uncovered pads and the closed
+        // dock still obey real hit tests. Map-pointing mode may not use this exception.
+        const coveredByWorkshop=btn.matches('#posts .post')&&center?.closest('#towerWorkshop')&&
+          !document.querySelector('#stage.pointing')&&!!document.querySelector('#towerWorkshop>.placedWorkshop');
+        if(!btn.contains(center)&&!coveredByWorkshop)errors.push('covered '+label);
       }
     }
     return errors;

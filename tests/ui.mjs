@@ -83,6 +83,18 @@ export class Player {
         if(!dir)break;
         await this.act('browse','[data-id="'+dir+'"]')
       }
+      // A larger open ordinary workshop can intentionally overlap a lower pad.
+      // To reach that particular pad, use the real Done action, just like a
+      // player. Do not hide unexpected overlays or bypass pointer hit testing.
+      if(key==='site'&&await b.count()===1&&await b.evaluate(e=>{
+        const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        return !e.contains(hit)&&!!hit?.closest('#towerWorkshop')&&!!document.querySelector('#towerWorkshop>.placedWorkshop')&&
+          !document.querySelector('#stage.pointing')
+      })){
+        await this.act('cancel');
+        assert(await b.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),
+          'Done must restore access to the previously covered native pad');
+      }
       await b[this.touch?'tap':'click']();
       this.noErrors();
     } catch(e) {

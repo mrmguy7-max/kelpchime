@@ -39,11 +39,11 @@ function read({port,sill,contact}){
   money:g.s.money,lives:g.s.life,
   swimmers:g.s.enemies.map(e=>({kind:e.kind,lane:e.lane,...g.point(e)}))};
 }
-async function inspect(name,t,baseline) {
+async function inspect(name,t,baseline,expanded=false) {
  const bits=await t.p.evaluate(read,expected);
  assert.equal(bits.layout,expected.layout,name);assert.equal(bits.height,expected.height,name);
- assert.equal(bits.bolts,8,name);assert(bits.bellClear,name+' Bell overlaps controls: '+JSON.stringify(bits.bellEdge));
- assert(bits.hits.every(Boolean),name+' obscured site: '+bits.hits);
+ assert.equal(bits.bolts,8,name);
+ if(!expanded){assert(bits.bellClear,name+' Bell overlaps controls: '+JSON.stringify(bits.bellEdge));assert(bits.hits.every(Boolean),name+' obscured site: '+bits.hits)}else assert(await t.p.locator('#towerWorkshop>.placedWorkshop').isVisible(),'only the open workshop can overlay terrain');
  assert(bits.actualRoute,name+' edge clips an actual route');
  if(baseline)assert.deepEqual(bits.board,baseline.board,name+' moves the map when controls open');
  assert.equal(await t.p.evaluate(()=>document.documentElement.scrollWidth),bits.screen[0],name+' scrolls horizontally');
@@ -85,8 +85,9 @@ try{
   const built=await inspect(label+'-built',t,closed);
   assert(built.money<previousMoney);assert.equal(built.afterBuild.length,1);
   await t.act('site','[data-id="7"]');
-  const workshop=await inspect(label+'-workshop',t,closed);
+  const workshop=await inspect(label+'-workshop',t,closed,!archived);
   await t.act('cancel');if(await t.button('trayClose').count())await t.act('trayClose');
+  await inspect(label+'-collapsed',t,closed);
   await t.act('start');
   let flow,contact;
   if(size.width===320||size.width===390) {
