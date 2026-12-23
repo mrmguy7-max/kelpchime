@@ -642,3 +642,6 @@
  #towerTray[data-placing=true] .towerDescription{margin:1px 0}
  #towerTray[data-placing=true] .placeAction .placement{font-size:13px;line-height:1.25}
 }
+
+#towerWorkshop .towerTally{grid-column:1/-1;color:var(--gold);font-size:11px;line-height:1.15}
+#towerWorkshop .towerTally [data-tower-kills]{font-weight:700}

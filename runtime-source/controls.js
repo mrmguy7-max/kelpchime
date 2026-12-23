@@ -282,7 +282,7 @@ function workshop(g,t,i,sel) {
   const aim=placedTarget(g,t,i),keel=t.type==='keel',loom=t.type==='loom';
   return `<div class="workshopBody placedWorkshop" role="region" aria-label="Tower details and upgrades" tabindex="0">
     <div class="workshopLead${loom?' loomLead':''}"><div class="inspectRow targetTitle"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>Rank ${['I','II','III','IV'][rank(t)-1]}</small></span>
-      ${t.type==='loom'?loomSummary(g,t,i):t.type==='keel'?'<span class="stats">'+summary(t,g,i,true)+'</span>':summary(t,g,i)}</div>
+      ${t.type==='loom'?loomSummary(g,t,i):t.type==='keel'?'<span class="stats">'+summary(t,g,i,true)+'</span>':summary(t,g,i)}<small class="towerTally" title="Finishing blows tracked since this update. Support can help without a defeat.">Defeats: <span data-tower-kills>${t.kills||0}</span> · Final hits since update</small></div>
     ${keel?summary(t,g,i):loom?'<div class="loomTargets">'+aim+'</div>':aim}</div>
     <div class="upgrades">${upgrade}</div></div>
     <div class="workshopFooter"><div class="workshopHints">${keel?aim:''}<small class="workshopScrollCue" aria-hidden="true">Scroll for more</small></div>
@@ -326,6 +326,8 @@ export function controls(g,sel,prefs,seconds=null) {
 }
 export function quickUpdate(g,sel) {
   const s=g.s;
+  const tally=document.querySelector('[data-tower-kills]'),kills=String(s.towers[sel?.index]?.kills||0);
+  if(tally&&tally.textContent!==kills)tally.textContent=kills;
   const hud=document.getElementById('hud');
   if(hud.querySelector('#life').textContent!==String(s.life)){
     hud.querySelector('#life').textContent=s.life;
