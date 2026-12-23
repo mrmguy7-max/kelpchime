@@ -217,6 +217,29 @@ async function fullNames(name){
      const reason=actions.locator('.placement');assert.match(await reason.innerText(),/Build Keel between waves/);
      await unclipped(reason,name+' Keel wave restriction');
      assert(await reason.evaluate(e=>{const r=e.getBoundingClientRect(),d=e.closest('#commands').getBoundingClientRect();return r.top>=d.top&&r.bottom<=d.bottom+.5}),name+' whole blocked reason inside dock');
+     if(name==='short'){
+      // Layout-only stress: future longer/localized descriptions must keep real
+      // controls reachable without changing current tower copy or game state.
+      const original=await description.textContent();
+      const expanded=original+' '+('Additional description text that must remain readable. '.repeat(10)).trim();
+      await description.evaluate((e,text)=>e.textContent=text,expanded);
+      assert(await description.evaluate(e=>e.scrollHeight>e.clientHeight+30),'long copy has an actual scrollable body');
+      const pinned=await cancel.boundingBox(), change=await t.button('changeTower').boundingBox();
+      assert([pinned,change].every(r=>r.width>=43.9&&r.height>=43.9&&r.y>=0&&r.y+r.height<=height+.5));
+      const long=await geometry(p);assert(long.controls&&long.overlaySafe,'long text cannot displace real controls or pads');
+      assert.deepEqual([long.board,long.pads],[g.board,g.pads],'long copy cannot move the map or pads');
+      for(const button of [cancel,t.button('changeTower')])assert(await button.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}));
+      const dockScroll=await p.locator('#commands').evaluate(e=>e.scrollTop);
+      const r=await description.boundingBox();await p.mouse.move(r.x+r.width/2,r.y+r.height/2);
+      await p.mouse.wheel(0,2000);
+      await p.waitForFunction(()=>{const e=document.querySelector('#buildCard .towerDescription');return e.scrollTop>0&&e.scrollTop+e.clientHeight>=e.scrollHeight-2});
+      assert.deepEqual(await cancel.boundingBox(),pinned,'scrolling only the description must not move Cancel');
+      assert.deepEqual(await t.button('changeTower').boundingBox(),change,'scrolling only the description must not move Towers');
+      assert.equal(await p.locator('#commands').evaluate(e=>e.scrollTop),dockScroll,'outer dock must not scroll with description');
+      const scrolled=await geometry(p);assert.deepEqual([scrolled.board,scrolled.pads],[g.board,g.pads]);assert(scrolled.overlaySafe&&scrolled.controls);
+      await description.evaluate((e,text)=>{e.textContent=text;e.scrollTop=0},original);
+      await unclipped(description,name+' ordinary full text after stress');
+     }
     }
     if(await build.count()){
      const c=await build.boundingBox();assert(c.width>=44&&c.height>=44&&c.x>=exit.x+exit.width);
