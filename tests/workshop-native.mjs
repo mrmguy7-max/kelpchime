@@ -29,9 +29,17 @@ export async function workshopDisclosure(p){
  // Let layout/ResizeObserver settle; independently compare visibility to
  // actual content rather than trusting the cue's claimed overflow state.
  await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- const sizes=await port.evaluate(e=>({content:e.scrollHeight,client:e.clientHeight}));
+ const sizes=await port.evaluate(e=>({content:e.scrollHeight,client:e.clientHeight,
+  panel:e.closest('#towerWorkshop').getBoundingClientRect().height,viewport:innerHeight}));
  const cueVisible=await cue.isVisible();
  assert.equal(cueVisible,sizes.content>sizes.client+1,'workshop overflow must have a truthful scroll cue');
+  const fullHeight=await p.evaluate(()=>innerWidth>=320&&innerWidth<innerHeight&&innerHeight>=568&&
+    !document.querySelector('#stage.pointing'));
+ if(fullHeight){
+  assert.equal(cueVisible,false,'ordinary portrait workshop must fit all details without scrolling');
+  const min=Math.min(260,Math.max(205,sizes.viewport*.2975));
+  assert(sizes.panel>=min-.6,'ordinary portrait workshops share the approved minimum height: '+JSON.stringify(sizes));
+ }
  return {...sizes,cueVisible}
 }
 export async function workshopIdentity(p,{reveal=false}={}){

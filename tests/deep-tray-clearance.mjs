@@ -5,7 +5,7 @@ import {serve} from '../tools/serve.mjs';
 
 const browser=await launch(),{server,url}=await serve(),out=process.env.KELP_SHOTS_DIR||'test-results/deep-objectives';
 await mkdir(out,{recursive:true});
-async function check(t,previous){
+async function check(t,previous,expanded=false){
  const s=await t.p.evaluate(async()=>{
   const {portFor}=await import('./ports.js');
   const b=window.qaBoard,r=b.canvas.getBoundingClientRect(),stage=b.canvas.parentElement.id;
@@ -27,7 +27,8 @@ async function check(t,previous){
   return {id,stage,bounds:[r.left,r.top,r.right,r.bottom,b.zoom],hits,minTop};
  });
  if(previous)assert.deepEqual(s.bounds,previous.bounds,'disclosure moves the playable camera');
- assert(s.hits.every(([,y,blocked])=>!blocked&&y<=s.minTop-3),t.label+' full painted sill not clear '+JSON.stringify(s));
+ if(!expanded)assert(s.hits.every(([,y,blocked])=>!blocked&&y<=s.minTop-3),t.label+' full painted sill not clear '+JSON.stringify(s));
+ else assert(await t.p.locator('#towerWorkshop>.placedWorkshop').isVisible(),'only the ordinary open workshop may overlay objective water');
  t.noErrors();return s;
 }
 try{
@@ -53,8 +54,8 @@ try{
      await t.p.screenshot({path:out+'/'+t.label+'-selected.png',animations:'disabled'});
      await t.act('site','[data-id="0"]');await check(t,base);
      await t.act('build');
-     await t.act('site','[data-id="0"]');await check(t,base);
-     await t.act('cancel');await t.act('trayClose');
+     await t.act('site','[data-id="0"]');await check(t,base,true);
+     await t.act('cancel');await check(t,base);await t.act('trayClose');
      await t.act('start');
      await t.act('trayOpen');
      const detail=t.p.locator('#buildCard .trayDetail b');

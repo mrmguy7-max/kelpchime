@@ -223,10 +223,10 @@ async function priority(t,g,i,sample){
 }
 async function review(t,type,sample){
  const {g,i}=placedFixture(type,{choices:['loom','urchin'].includes(type)?2:0,
-  prefer:record?(type==='loom'?8:type==='urchin'?4:3):undefined});
+  prefer:sample.prefer??(record?(type==='loom'?8:type==='urchin'?4:3):undefined)});
  const snapshot=clone(g.s),world=await freezeWatch(t,g);
  sample.map={id:g.s.id,name:g.level.name,pad:i+1,mode:g.s.difficulty,wave:g.s.wave+1};
- sample.start=Date.now();await openPlaced(t,g,i);sample.actions.push({step:'tap-built-site',ms:Date.now()-sample.start});
+ sample.start=Date.now();const originalCamera=await openPlaced(t,g,i);sample.actions.push({step:'tap-built-site',ms:Date.now()-sample.start});
  assert.equal(await raw(t,keyOf(g.s)),world,'viewing a tower never writes its setup');
  if(partners.includes(type)){assert.equal(await row(t).locator('button').count(),0);await priority(t,g,i,sample)}
  else if(linked.includes(type)||type==='loom'||type==='urchin')await cycle(t,g,i,sample);
@@ -249,11 +249,17 @@ async function review(t,type,sample){
   if(!record&&type==='dart'&&sample.viewport.width===320)await glyphDiscrimination(t,sell,refund);
  }
  sample.actions.push({step:'paid-actions-available',label:offer,at:done,ms:Date.now()-sample.start});
- if(record&&type==='kelp'){
+ if((record&&type==='kelp')||sample.prefer===3){
   await away(t);await show(t,sample,'tap-away');
  }else if(t.touch)await action(t,'cancel');
  else{await t.p.keyboard.press('Escape');await row(t).waitFor({state:'hidden'})}
  assert.equal(await raw(t,keyOf(g.s)),afterEdit,'closing the workshop never changes a stationary watch');
+ if(sample.prefer===3){
+  assert.deepEqual(await camera(t.p),originalCamera,'tap-away restored the original camera');
+  assert(await t.p.locator('#posts .post').evaluateAll(nodes=>nodes.every(e=>{
+   const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+  })),'every pad center is restored after tap-away');
+ }
  if(!record){
   await openPlaced(t,g,i);await action(t,'upgrade');
   assert.equal((await gameState(t,g.s)).towers[i].grade,1);
@@ -270,7 +276,7 @@ async function review(t,type,sample){
   for(const [branch,b] of checked.entries()){
    const method=type==='dart'&&sample.viewport.width===320&&branch===1?'keyboard':'wheel';
    const {text,glyphs,scroll}=await physical(t,b,{scroll:false,records:branchRects,method});
-   if(method==='keyboard')assert(scroll&&scroll.steps&&scroll.method==='keyboard','use actual keyboard scroll to reach a full second branch');
+   if(method==='keyboard')assert(scroll&&(!scroll.steps||scroll.method==='keyboard'),'if the second branch needs scroll, reveal it with actual keyboard input');
    const label=gear[type].branches[branch],price=String(gear[type].price[1]);
    assert.equal(await b.getAttribute('data-price'),price);
    assert(glyphs.some(r=>r.text===label)&&glyphs.some(r=>r.text===price),text);
@@ -355,10 +361,10 @@ async function freezeWatch(t,g){
  await openWatch(t,clone(g.s),prefs);await assertWorker(t,release);await frames(t.p);
  return raw(t,keyOf(g.s))
 }
-async function profile(size,name,type){
+async function profile(size,name,type,prefer){
  const dir=join(output,'raw');
  const c=await browser.newContext({...options(size),...(record?{recordVideo:{dir,size}}:{})});
- const sample={name,map:null,viewport:size,actions:[]};let t,video;
+ const sample={name,map:null,viewport:size,actions:[],prefer};let t,video;
  try{
   t=await watchPage(c,session.url,name);video=t.p.video();
   await review(t,type,sample);meta.cases.push(sample);
@@ -464,6 +470,7 @@ try{
   for(const size of [compact,phone,{width:568,height:320}]){
    for(const type of Object.keys(gear))await profile(size,`${size.width}-${type}`,type);
   }
+  await profile({width:390,height:757},'390-twin-inlets-open-drawer','dart',3);
   await profile(desktop,'1366-keyboard-priority','dart');await profile(desktop,'1366-keyboard-ram','ram');
   await live(false);await live(true);await realRamBusy();
  }

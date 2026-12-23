@@ -481,15 +481,6 @@
 #towerWorkshop .workshopFooter .orders .icon{display:none}
 #towerWorkshop .workshopFooter .coins .icon{display:inline}
 #towerWorkshop .targetRam [data-do=point]{width:64px;white-space:normal}
-@media(orientation:portrait) and (max-width:420px) and (max-height:680px){
- #towerWorkshop .workshopLead:has(.targeting){grid-template-columns:minmax(80px,1fr) minmax(0,2fr);align-items:start;gap:4px}
- /* Fixed Ram has two adjacent controls and still needs room for its live warning. */
- #towerWorkshop .workshopLead:has(.targetRam){grid-template-columns:minmax(70px,1fr) minmax(0,3fr)}
- #towerWorkshop .workshopLead:has(.targeting) .targetTitle{grid-template-columns:minmax(0,1fr);gap:2px}
- #towerWorkshop .workshopLead .towerName b{font-size:12px}
- #towerWorkshop .workshopLead .towerName small{font-size:10px}
- #towerWorkshop .workshopLead :is(.stats,.loomStats){max-width:none;text-align:left;font-size:10px;white-space:normal}
-}
 /* On tall phones the shorter body of the open workshop can still hold a
    complete max-rank note if its heading and text share the available width. */
 @media(orientation:portrait) and (max-width:420px) and (min-height:681px){
@@ -517,3 +508,25 @@
 .placeAction .loomOpen{grid-column:2;justify-self:start;padding:3px 6px}
 #stage.pointing canvas{touch-action:none}
 #stage #posts[inert],#stage #posts[inert] button{pointer-events:none}
+
+/* The open workshop deliberately overlays terrain. The closed dock and the
+   placement/roster rail still clear the Bell and all pads. Reserve the header
+   and a map tap-away strip; keep the compact map-pointing/anchor-draft cap. */
+@media(orientation:portrait){
+ #battle:has(#stage.portraitBoard:not(.pointing)) #towerWorkshop{
+  --drawer-cap:calc(100dvh - 120px - var(--t) - var(--b));max-height:var(--drawer-cap);gap:6px;padding:7px 8px
+ }
+ #battle:has(#stage.portraitBoard:not(.pointing)) #towerWorkshop:has(>.placedWorkshop){
+  min-height:min(clamp(205px,29.75dvh,260px),var(--drawer-cap))
+ }
+ #towerWorkshop>.placedWorkshop:not(.loomDraftBody){gap:7px}
+ #towerWorkshop .workshopLead{gap:6px}
+ #towerWorkshop .targetTitle{min-height:38px}
+ #towerWorkshop .towerName b,#towerWorkshop .targetCopy b{font-size:15px}
+ #towerWorkshop .towerName small{font-size:11px}
+ #towerWorkshop .targeting{padding:6px 7px;gap:6px}
+ #towerWorkshop #targetNote,#towerWorkshop .targetAction{font-size:12px}
+ #towerWorkshop .placedWorkshop :is(.step,.branch) small{font-size:12px;line-height:1.2}
+ #towerWorkshop .max{font-size:13px;line-height:1.24}
+ #towerWorkshop .max b{flex-shrink:0;white-space:nowrap}
+}
