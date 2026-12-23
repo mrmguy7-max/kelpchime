@@ -10,6 +10,7 @@ import {fits,accessibility} from './controls.mjs';
 import {levelFor,levels} from '../docs/levels.js';
 import {normalScore} from '../docs/scores.js';
 import {currentRecipe} from './scenario.mjs';
+import {effectiveLoomWatch,effectiveLoomSlot,finishLoomQuote} from './loom-shared-qualification.mjs';
 import {gear,types} from '../docs/catalog.js';
 import {hotkeys} from '../docs/picker.js';
 import {runKey} from '../docs/storage.js';
@@ -178,7 +179,8 @@ async function familyWalk(t,name){
    await fire('build');await site();
    let spent=info.cost;
    assert.equal(await t.money(),432-spent);
-   const tower=async()=> (await t.state(id)).towers[0];
+   const keyOf=runKey(id,'classic',false,normalScore('classic'),l.layout);
+   const tower=async()=> (await effectiveLoomWatch(t,keyOf)).towers[0];
    assert.equal((await tower()).type,key);
    if(key==='ram'&&branch===1)assert.equal((await tower()).azimuth,0);
    await check(t,tag+' I');
@@ -186,12 +188,12 @@ async function familyWalk(t,name){
     const sequence=['First','Strong','Hunt','Last','Weak'];
     assert.deepEqual(aimCycle,sequence,tag+' targeting order');
     const original=['lens','ember','well'].includes(key)?'Strong':'First';
-    const s=await t.state(id),slotKey=runKey(id,s.difficulty,false,s.scoreRevision,s.layout);
+    const s=await effectiveLoomWatch(t,keyOf),slotKey=runKey(id,s.difficulty,false,s.scoreRevision,s.layout);
     const label=p.locator('#towerWorkshop .targeting [data-target-value]');
     const verify=async expected=>{
      assert(await label.isVisible(),tag+' active targeting label');
      assert.equal(await label.innerText(),expected,tag+' visible priority');
-     const row=await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),slotKey);
+     const row=await effectiveLoomSlot(t,slotKey);
      assert.equal(row.state.runId,s.runId,tag+' same paid watch');
      const actual=row.state.towers[0],extra=expected==='Last'||expected==='Weak';
      assert.equal(priorityOf(actual),expected,tag+' effective saved priority');
@@ -225,11 +227,13 @@ async function familyWalk(t,name){
     }
     if(j===2)assert.ok((await button.innerText()).includes(info.crowns[branch]));
     await fire('upgrade','[data-id="'+pick+'"]');spent+=info.price[j];
+    const wide=key==='loom'&&branch===1&&j>0;
+    if(wide)await finishLoomQuote(t,fire,keyOf,branch,j===2);
     assert.equal(await t.money(),432-spent);
     assert.equal((await tower()).grade,j===0?1:j===1?2+branch:4+branch);
     assert.equal(await t.button('site','[aria-pressed="true"]').getAttribute('data-id'),'0');
-    assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),j===2?'cancel':'upgrade');
-    if(j===1)assert.equal(await p.evaluate(()=>document.activeElement.dataset.id),String(branch));
+    assert.equal(await p.evaluate(()=>document.activeElement.dataset.do),wide?'loomMove':j===2?'cancel':'upgrade');
+    if(j===1&&!wide)assert.equal(await p.evaluate(()=>document.activeElement.dataset.id),String(branch));
     await check(t,tag+' rank '+(j+2));
    }
    assert.equal(await t.button('upgrade').count(),0);assert.equal(invested(await tower()),spent);

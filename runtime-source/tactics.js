@@ -2,6 +2,7 @@ import {bossHit} from './bosses.js';
 import {gear,beasts,partners,linked,directed,HZ} from './catalog.js';
 import {at,distance} from './routes.js';
 import {fireKeel} from './keel.js';
+import {quoteLoom,currentWireShots} from './loom-experiment.js';
 
 const stat=t=>gear[t.type].levels[t.grade];
 const sq=x=>x*x;
@@ -223,9 +224,14 @@ export function bearing(g,i,t=g.s.towers[i]){
   return (t?.type==='loom'&&t.uid?savedLink(g,i,t):opts.find(x=>x.key===t?.link))||opts[0];
 }
 export function mount(g,i,t,prefer){
-  let opts=options(g,i,t);
-  if(directed.includes(t.type)&&!opts.length)return false;
+  let opts=options(g,i,t),loom;
+  if(t.type==='loom'&&prefer?.anchors){
+    if(g.s.mode!=='plan'||!(loom=quoteLoom(g,i,t.grade,prefer.anchors)))return false;
+    prefer=undefined;
+  }
+  if(directed.includes(t.type)&&!loom&&!opts.length)return false;
   if(prefer!=null&&!opts.some(p=>p.key===prefer))return false;
+  if(loom)t.loomV1=loom.data;
   const automatic=t.type==='ram'&&g.level.reefTrial;
   if(automatic&&prefer!=null)return false;
   t.link=automatic?null:prefer??opts[0]?.key??null;
@@ -258,6 +264,7 @@ export function turn(g,i,preference){
     return true;
   }
   const n=t.tracking?-1:opts.findIndex(x=>x.key===t.link);
+  if(t.loomV1)return false;
   if(!opts.length||opts.length<2&&t.azimuth==null&&!t.tracking&&(t.type!=='loom'||n>=0))return false;
   const to=preference===undefined?opts[(n+1)%opts.length]:opts.find(x=>x.key===preference);
   if(!to||to.key===t.link&&t.azimuth==null&&!t.tracking)return false;
@@ -401,6 +408,17 @@ function fireTrap(g,t,i,a){
   return triggered;
 }
 function trip(g,t,i,a){
+  if(t.loomV1){
+    const fired=currentWireShots(g,i,t);
+    if(!fired?.victims.length)return;
+    const targets=[],wire=[];
+    for(const v of fired.victims){
+      const e=g.s.enemies.find(q=>q.id===v.id);
+      if(e){strike(e,a,v.wire===1?a.power:Math.round(a.power*.8));targets.push(e);wire.push(v.wire)}
+    }
+    if(targets.length)event(g,t,i,targets,{end:fired.quote.points[0],ends:fired.quote.points,wire});
+    return;
+  }
   const target=bearing(g,i,t);if(!target)return;
   const hits=[],follow=[];
   for(const cut of target.crossings){

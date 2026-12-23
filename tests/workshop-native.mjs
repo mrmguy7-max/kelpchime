@@ -100,8 +100,29 @@ export async function workshopIdentity(p,{reveal=false}={}){
  assert(r.paintUnclipped,'revealed native tower name, rank and stats must not paint outside actual clipping ancestors '+JSON.stringify(r));
  return shown?{...r,shown}:r
 }
+async function namedWorkshopRegion(p){
+ const name=await p.locator('.loomDraftBody').count()?'Set Tidal Loom anchors':'Tower details and upgrades';
+ const region=p.getByRole('region',{name,exact:true});assert.equal(await region.count(),1);
+ return region
+}
 export async function stickyWorkshop(p){
  const footer=p.locator('.workshopFooter');if(!await footer.count())return null;
+ if(await p.locator('.loomDraftBody').count()){
+  assert.equal(await p.locator('.loomDraftFooter').count(),1,'draft owns one sticky footer');
+  const buttons=await footer.locator('button').all(),actions=[];
+  for(const button of buttons){
+   const action=await button.getAttribute('data-do'),paint=await workshopGlyphs(button);
+   const name=paint.paint.filter(q=>q.rects.length).map(q=>q.text).join(' ');
+   if(action==='loomAbort')assert.equal(name,'Cancel');
+   else {assert.equal(action,'loomApply');assert.match(name,/^Apply(?: · [0-9]+ shells)?$/)}
+   const native=footer.getByRole('button',{name,exact:true});
+   assert.equal(await native.count(),1,'draft sticky action accessible name: '+name);
+   assert.equal(await native.getAttribute('data-do'),action);
+   actions.push({action,name,box:paint.box})
+  }
+  assert.deepEqual(actions.map(b=>b.action),['loomAbort','loomApply'],'only Cancel and Apply own the draft footer');
+  return actions
+ }
  const result=[];
  for(const button of await footer.locator('button').all()){
   const action=await button.getAttribute('data-do'),paint=await workshopGlyphs(button);
@@ -138,7 +159,7 @@ export async function revealWorkshop(loc,{method='wheel'}={}){
  const field=await workshopView(p),footer=await stickyWorkshop(p);
  assert.deepEqual(field.outer,[0,0,0,0],'workshop has already scrolled the battlefield');
  let after=before,steps=0;
- const scroll=p.getByRole('region',{name:'Tower details and upgrades'});
+ const scroll=await namedWorkshopRegion(p);
  while(!seen(after)&&steps++<18){
   const dy=after.node[1]<after.port[1]&&after.node[3]<=after.port[3]?-1:1,old=after.top;
   assert(after.client>=43.9&&after.node[3]-after.node[1]<=after.client+1,
@@ -212,7 +233,7 @@ export async function proveWorkshopControls(t){
  await stickyWorkshop(t.p)
 }
 export async function tabToWorkshop(loc){
- const p=loc.page();await p.getByRole('region',{name:'Tower details and upgrades'}).focus();
+ const p=loc.page();await (await namedWorkshopRegion(p)).focus();
  for(let n=0;n<12;n++){
   await p.keyboard.press('Tab');
   if(await loc.evaluate(e=>e===document.activeElement)){

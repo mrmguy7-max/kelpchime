@@ -19,6 +19,9 @@ import {playerTrophies,unlockedThisWin} from './trophy-projection.private.js';
 import {awardTrophyTrial} from './trophy-challenge.private.js';
 import {masterMap,masterWatch} from './master-watch.js';
 import {MasterEditor} from './master-editor.js';
+import {registeredLoomAtlas} from './loom-atlas.js';
+import {restoreLoomWatch} from './loom-custody.js';
+import {loomDraftText,openLoomDraft,loomTitle} from './loom-controller.js';
 import {hud,controls,situation,quickUpdate,waveActions,waveForecast,ramDialNote} from './controls.js';
 import {hotkeys,towerPicker} from './picker.js';
 import {keelOffered,keelRestriction,keelReason,pressureQuote} from './keel.js';
@@ -255,7 +258,7 @@ function switchScreen(name,replaced=false) {
   for(const el of document.querySelectorAll('.screen'))el.hidden=el.id!==screen;
   banner('');saveAtRisk=false;saveBlock='';
   $('notice').hidden=true;
-  sel={};$('stage').classList.remove('pointing');clock.reset();
+  sel={};$('posts').inert=false;$('stage').classList.remove('pointing');clock.reset();
   if(name!=='battle'){game=null;board.game=null;board.ready=false}
   if(name==='home') {
     if(book.side)useBook(campaign);
@@ -324,6 +327,7 @@ function showTrip(id) {
   announce(sea.name+'. '+l.ordinal+'. '+l.name+'. '+l.waves.length+' waves. '+(locked?'Locked. Finish '+levels[prior].name+'.':verb+'.'))
 }
 function choose(next={},message='') {
+  if(sel.loomDraft&&!next.loomDraft)$('board').setAttribute('aria-label',boardLabelForLoom);
   const wasHeld=nextWave.held;
   // A sale confirmation quotes a particular refund. Never change the
   // terms underneath it by launching. Ordinary edits keep their claim.
@@ -336,7 +340,8 @@ function choose(next={},message='') {
   if(message)announce(message);
   if(!sailing(game,prefs,sel)||!sailing(game,prefs,next))clock.suspend();
   sel=next;
-  board.selection=sel;$('stage').classList.toggle('pointing',!!sel.aiming);
+  board.selection=sel;$('stage').classList.toggle('pointing',!!sel.aiming||!!sel.loomDraft);
+  $('posts').inert=!!sel.loomDraft;
   banner('');
   renderWatch();
 }
@@ -382,6 +387,7 @@ function workshopFocus(target){
  else if(r.top<top)body.scrollTop+=Math.floor(r.top-top)
 }
 function renderCommands(){
+  const draft=!!sel.loomDraft;$('posts').inert=draft;
   const view=editing(sel)?controls(game,sel,prefs,nextWave.countdown):{},kit=$('towerKit'),area=$('towerTray');
   const work=$('towerWorkshop'),launch=$('towerLauncher'),peek=$('watchForecast'),bar=$('waveBar');
   const available=game.open,keel=available.includes('keel'),limit=keel?keelRestriction(game):'';
@@ -404,10 +410,11 @@ function renderCommands(){
   peek.innerHTML=waveForecast(game);decorate(peek);
   bar.hidden=editor||placement;
   bar.innerHTML=waveActions(game,prefs,nextWave.countdown);
-  const prev=work.dataset.site===String(sel.index)?work.querySelector('.workshopBody')?.scrollTop||0:0;
+  const site=String(sel.index),loom=String(draft);
+  const prev=work.dataset.site===site&&work.dataset.loom===loom?work.querySelector('.workshopBody')?.scrollTop||0:0;
   work.innerHTML=editor?view.panel:'';
   if(editor){
-   work.dataset.site=sel.index;
+   work.dataset.site=site;work.dataset.loom=loom;
    // The compact purchase warning is not scrolled tower details.
    if(!sel.pressure){
     let body=work.querySelector('.placedWorkshop');
@@ -510,8 +517,9 @@ function embark(id,restart=false,free=false) {
     'Freeplay needs a saved campaign win and room for a checkpoint. Check storage and try again.');
   switchScreen('battle',restart);
   acknowledged=false;picker=null;
-  game=prepared||(state?Game.restore(state,onEvent,book.difficulty):null);
+  game=prepared||(state?restoreLoomWatch(state,onEvent,book.difficulty):null);
   if(!game)game=new Game(id,onEvent,book.difficulty,{revision:book.revision,layout});
+  game.loomExperiment=registeredLoomAtlas(game.level);
   if(!game.s.free){
     book.last=id;book.save();
     if(game.s.mode==='won')acknowledged=finishRanked();
@@ -540,7 +548,12 @@ const enterExercise=key=>{
   return enterSide(exercise(key,onEvent))
 };
 const enterMaster=config=>campaign.progressCurrent()&&enterSide(masterWatch(config,onEvent));
-const enterSandbox=config=>campaign.progressCurrent()&&enterSide(sandboxPractice(config,onEvent));
+const enterSandbox=config=>{
+ if(!campaign.progressCurrent())return false;
+ const trial=sandboxPractice(config,onEvent);
+ if(trial)trial.loomExperiment=registeredLoomAtlas(trial.level);
+ return enterSide(trial);
+};
 function enterSide(trial){
   if(!trial)return;
   switchScreen('battle',true);
@@ -650,7 +663,8 @@ function start() {
   stopNext(false);
   if(game.start()) {
     if(!writeWatch())return;
-    choose(sel);
+    if(sel.loomDraft){sel.loomDraft.abort();choose({index:sel.index,type:sel.type},'Anchor preview closed when the wave began.')}
+    else choose(sel);
     const boss=game.wave.queue.find(q=>Object.hasOwn(newBosses,q.kind))||game.wave.queue.find(q=>beasts[q.kind].boss);
     if(boss)banner(beasts[boss.kind].name+' approaches',1600,'Boss approaching');
   }
@@ -818,11 +832,41 @@ function reviewPressure(i,q,message=''){
   choose({index:i,pressure:q,autoCancelled:sel.autoCancelled},message);
   $('towerWorkshop').querySelector('[data-do=keepPressure]')?.focus({preventScroll:true})
 }
+function loomFocus(){const b=$('board');b.setAttribute('aria-label','Choose a Tidal Loom anchor. Arrows move the free point. Escape cancels the preview.');b.focus({preventScroll:true})}
+function loomOpen(action,branch){
+  const draft=openLoomDraft(game,sel,action,branch);
+  if(!draft)return;
+  choose({...sel,loomDraft:draft});
+  loomFocus()
+}
+function loomRedraw(message){
+  const st=sel.loomDraft?.state(),status=$('loomDraftStatus'),apply=$('loomDraftApply');
+  if(!st||!status||!apply)return;
+  const note=message||loomDraftText(st);
+  if(status.textContent!==note)status.textContent=note;
+  apply.disabled=st.quote?.code!=='legal'||st.stale||st.price>game.s.money;
+  const second=$('towerWorkshop').querySelector('[data-do=loomStep][data-id="1"]');
+  if(second)second.disabled=!st.points.length;
+  board.draw(0)
+}
+function loomClose(committed=false){
+  const d=sel.loomDraft;if(!d)return;
+  const {index,type}=sel,existing=game.s.towers[index];
+  if(committed){
+   const result=d.apply();if(result.code!=='legal'){loomRedraw('Anchor not applied. Review the selection.');return;}
+   if(!writeWatch())return;
+  }else d.abort();
+  choose(existing||committed?{index}:{index,type},committed?loomTitle(d.grade)+' anchors set.':'Anchor preview canceled.');
+  $('board').setAttribute('aria-label',boardLabelForLoom);
+  const next=$('towerWorkshop').querySelector('[data-do=loomMove]')||$('buildCard').querySelector('[data-do=loomBuild]');
+  next?.focus({preventScroll:true})
+}
+let boardLabelForLoom='Defend the Bell tower. Tab to a site to build.';
 function handle(key,data) {
   const id=Number(data.id);
   const s=game?.s;
   const i=sel.index;
-  if(s&&['build','upgrade','confirmPressure','sell','confirmSell','ring','aim','turn','trackRam','retry'].includes(key)&&holdWatch(true))return;
+  if(s&&['build','upgrade','confirmPressure','sell','confirmSell','ring','aim','turn','trackRam','retry','loomApply'].includes(key)&&holdWatch(true))return;
   if(!prefs.muted)audio.wake();
   if(!['ring','start','build','upgrade','sell','audio','toggle'].includes(key))audio.play('tap');
   switch(key) {
@@ -923,6 +967,14 @@ function handle(key,data) {
     case 'trayClose':if(sel.reselect)reselectTower(false);else toggleTray(false);break;
     case 'changeTower':reselectTower(true);break;
     case 'browse':picker.browse(id);rememberTray();break;
+    case 'loomMove':case 'loomBuild':
+      boardLabelForLoom=$('board').getAttribute('aria-label')||boardLabelForLoom;
+      loomOpen(key==='loomMove'?'move':'build');break;
+    case 'loomApply':loomClose(true);break;
+    case 'loomAbort':loomClose();break;
+    case 'loomClear':if(sel.loomDraft){sel.loomDraft.clear();renderWatch();loomFocus()}break;
+    case 'loomStep':if(sel.loomDraft){sel.loomDraft.step(id);renderWatch();loomFocus()}break;
+    case 'loomHint':if(sel.loomDraft){loomRedraw(sel.loomDraft.suggest()?'':'No suitable hint for this selection. Try a different bend.');loomFocus()}break;
     case 'point':if(!game.level.reefTrial&&i!=null&&preview(game,sel)?.aim){
       choose({...sel,aiming:true});$('azimuth')?.focus({preventScroll:true})
     }break;
@@ -974,6 +1026,12 @@ function handle(key,data) {
       const tower=s.towers[i],p=sel.pressure;
       if(key==='confirmPressure'?!p:p||tower?.uid!==Number(data.uid)||tower.grade!==Number(data.grade))break;
       const branch=p?p.branch:id,q=pressureQuote(game,i,branch);
+      if(tower?.type==='loom'&&game.loomExperiment&&(tower.loomV1||tower.grade===1&&branch===1)){
+        boardLabelForLoom=$('board').getAttribute('aria-label')||boardLabelForLoom;
+        if(s.mode==='plan')loomOpen('upgrade',branch);
+        else notice('Refit Tidal Loom between waves.');
+        break
+      }
       if(!p&&q?.zero){reviewPressure(i,q);break}
       if(p&&q?.stamp!==p.stamp){
         if(q?.zero)reviewPressure(i,q,'Keel forecast changed. Check the updated upgrade.');
@@ -1084,6 +1142,17 @@ function finishCancel(e){
 }
 document.addEventListener('pointerup',finishCancel);
 document.addEventListener('pointercancel',finishCancel);
+let loomPointer;
+$('board').addEventListener('pointerdown',e=>{
+ if(!sel.loomDraft||sheet.open||!e.isPrimary||e.button!==0)return;
+ e.preventDefault();loomPointer=e.pointerId;$('board').setPointerCapture(e.pointerId);
+ sel.loomDraft.choose(board.locate(e.clientX,e.clientY));loomRedraw()
+});
+$('board').addEventListener('pointermove',e=>{
+ if(!sel.loomDraft||sheet.open||loomPointer!==e.pointerId)return;
+ sel.loomDraft.choose(board.locate(e.clientX,e.clientY));loomRedraw()
+});
+$('board').addEventListener('lostpointercapture',()=>{loomPointer=undefined});
 let aimingPointer;
 $('stage').addEventListener('pointerdown',e=>{
  if(!game||!sel.aiming||sheet.open||!e.isPrimary||e.button!==0)return;
@@ -1096,7 +1165,7 @@ $('stage').addEventListener('pointermove',e=>{
 $('stage').addEventListener('lostpointercapture',()=>{aimingPointer=undefined});
 document.addEventListener('click',e=>{
   if(consumeRelease&&e.detail){consumeRelease=false;e.preventDefault();return}
-  if(sel.aiming&&!sheet.open&&$('stage').contains(e.target)&&e.detail)return;
+  if((sel.aiming||sel.loomDraft)&&!sheet.open&&$('stage').contains(e.target)&&e.detail)return;
   const b=e.target.closest('button[data-do]');
   if(b&&!b.disabled&&(!sheet.open||sheet.contains(b))) {
     const data={...b.dataset,trusted:e.isTrusted};
@@ -1137,6 +1206,12 @@ window.addEventListener('keydown',e=>{
     return
   }
   if(!game)return;
+  if(sel.loomDraft){
+   const d=sel.loomDraft,num={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,-4],ArrowDown:[0,4]}[e.key];
+   if(e.key==='Escape'){e.preventDefault();loomClose();return}
+   if(num&&e.target===$('board')){e.preventDefault();d.nudge(...num);loomRedraw();return}
+   if(e.key==='Enter'&&e.target===$('board')&&d.state().quote?.code==='needs-second'){e.preventDefault();d.step(1);renderWatch();loomFocus();return}
+  }
   if(e.key==='Escape'&&nextWave.claim){stopNext();restoreFocus({do:'stopAuto'});return}
   if(e.key==='Escape') {
     if(sel.pressure){e.preventDefault();keepPressure()}

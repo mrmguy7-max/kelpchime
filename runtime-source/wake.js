@@ -449,6 +449,13 @@ export function gesture(ctx,e,level,motion,contrast=false) {
       },j*.18)
      }
     },returning?aim(q,home):aim(p,q))
+  }else if(e.type==='loom'&&Array.isArray(e.ends)&&Array.isArray(e.wire)){
+    const origin=level.pads[e.index];
+    for(const id of new Set(e.wire))if(e.ends[id-1])
+      ray(ctx,origin,e.ends[id-1],id===2?'#ffe1a0':ice,A?3.1:1.75);
+    const visible=e.targets.slice(0,4);
+    if(e.wire.includes(2)&&!e.wire.slice(0,4).includes(2))visible.push(e.targets[e.wire.indexOf(2)]);
+    for(const hit of visible)if(hit)sparkle(ctx,hit.x,hit.y,B?4.7:8.2,cream)
   }else if(e.type==='loom'){
     if(e.targets.some(hit=>!e.follow?.includes(hit.id)))ray(ctx,level.pads[e.index],e.end,ice,A?3.1:1.75);
     const visible=e.targets.slice(0,4);
