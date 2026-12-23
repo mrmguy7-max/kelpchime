@@ -97,7 +97,11 @@ try{
  assert.ok(saved.towers[p].crest.every(x=>x.next>0));
  const live=await stored(t,activeKey);
  const envelope=JSON.parse(live);
- assert.equal(envelope.schema,5,'A paid Keel must persist through its exact edition watch key');
+ // Fresh Score3 active cadence must be protected from older readers. The
+ // literal archived Score2 watch still requires its original schema 5.
+ assert.equal(envelope.schema,historical?5:7,'A paid Keel must persist through its exact edition watch key');
+ assert.equal(saved.towers[p].keelCadenceV1,historical?undefined:1);
+ assert.equal(saved.checkpoint.towers[p].keelCadenceV1,historical?undefined:1);
  assert.deepEqual(envelope.state,saved);
  assert.equal(saved.towers[p].type,'keel');assert.equal(saved.towers[p].grade,5);
  await ctx.setOffline(true);await t.p.reload();await t.ready();await t.offlineReady();await t.act('go');
@@ -112,7 +116,7 @@ try{
  assert.equal(ledger.schema,3);
  const chart=ledger.charts[mode],shelf=chart[edition];
  // Score2's legacy compatibility marker is not the schema of a Score3 watch.
- // Check the physical schema-5 slot above and the actual paid lineage below.
+ // Check the exact physical watch schema above and the actual paid lineage below.
  if(historical)assert.equal(shelf.keelSchema,1);
  const receipt=shelf[family?family+'Receipt':'receipt'];
  assert.equal(receipt.wave,wave);
@@ -126,6 +130,7 @@ try{
   assert.equal(victory.scoreRevision,revision);assert.equal(victory.layout,g.s.layout);
   assert.equal(victory.runId,saved.runId);
   assert.equal(victory.towers[p].type,'keel');assert.equal(victory.towers[p].grade,5);
+  assert.equal(victory.towers[p].keelCadenceV1,undefined,'settled victory retires only active cadence marker');
   assert.deepEqual(receipt,{id,runId:saved.runId,...victory.receipt});
   assert.deepEqual(victory.receipt,{wave:44,bounty:173,award:36,interest:0,balance:3192});
   assert.equal(await stored(t,activeKey),null,'The actual paid watch must retire its own active checkpoint');
@@ -135,6 +140,7 @@ try{
   assert.equal(encore.schema,5);assert.equal(encore.campaignRunId,victory.runId);
   assert.equal(encore.state.scoreRevision,revision);assert.equal(encore.state.layout,g.s.layout);
   assert.equal(encore.state.towers[p].type,'keel');assert.equal(encore.state.towers[p].grade,5);
+  assert.equal(encore.state.towers[p].keelCadenceV1,undefined,'new planning encore is compatible until its next real crest');
   assert.equal(await stored(t,oldKey),old);assert.equal(await stored(t,oldWatchKey),oldWatch);
  }
  t.noErrors();console.log(engine+' Tempest: real paid maximum Keel and both outlets; exact paused offline restore, no live refit; wave '+wave+' credit and legacy wave 12 receipt intact.');
