@@ -92,6 +92,7 @@ export function situation(g,sel,prefs) {
   if(building) {
     const t=s.towers[sel.index];
     const type=t?.type||sel.type;
+    if(!type)return '<span class="kicker">Site '+(sel.index+1)+'</span>Choose which tower to build.';
     label=t?titleOf(t)+' · Rank '+rank(t):gear[type].name+' · '+gear[type].tag;
     text=t?.grade>=2?gear[type].notes[branchOf(t)]:gear[type].info;
     if(t?.grade>=4) {
@@ -307,6 +308,7 @@ export function controls(g,sel,prefs,seconds=null) {
     title=`<div class="inspectRow"><b>${i==null?'Tap a + for ' + k.name:pace!==1?(pace>1?'Slow site ':'Fast site ')+(i+1):'Site '+(i+1)+' · '+k.tag}</b>${previewed&&(linked.includes(type)||directed.includes(type))?turnControl(g,previewed.t,i):summary({type,grade:0},g,i)}</div>`;
   }
   let action,notice;
+  if(i!=null&&!type)return {title,action:control('cancel','close','Cancel placement','minor closePick')};
   if(i!=null) {
     const info=gear[type],cost=g.buildCost(type),low=cost>s.money,coverage=preview(g,sel),can=coverage.legal;
     const close=control('cancel','close','Cancel placement','minor closePick');

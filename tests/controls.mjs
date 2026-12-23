@@ -50,7 +50,9 @@ export async function fits(t,stage) {
         // dock still obey real hit tests. Map-pointing mode may not use this exception.
         const coveredByWorkshop=btn.matches('#posts .post')&&center?.closest('#towerWorkshop')&&
           !document.querySelector('#stage.pointing')&&!!document.querySelector('#towerWorkshop>.placedWorkshop');
-        if(!btn.contains(center)&&!coveredByWorkshop)errors.push('covered '+label);
+        const coveredByRoster=btn.matches('#posts .post')&&center?.closest('#towerTray:not([hidden])')&&
+          !document.querySelector('#stage.pointing');
+        if(!btn.contains(center)&&!coveredByWorkshop&&!coveredByRoster)errors.push('covered '+label);
       }
     }
     return errors;
@@ -75,6 +77,7 @@ export async function hit(t,id,number,offset=0) {
   // When two minimum targets touch, tap the near edge only if that point
   // is physically closer to the requested pad than any of its neighbors.
   const x=centers.some(([a,b],i)=>i!==number-1&&Math.hypot(a-preferred,b-y)<Math.abs(offset)+.5)?cx:preferred;
+  await t.revealPad(t.button('site','[data-id="'+(number-1)+'"]'),[x,y]);
   if(t.touch)await t.p.touchscreen.tap(x,y);else await t.p.mouse.click(x,y);
   const selected=t.p.locator('#posts [aria-pressed="true"]');
   assert.equal(await selected.count(),1,'must hit exactly one site');
@@ -172,7 +175,7 @@ export async function controls(t,scan=false) {
   }
   assert(doneReachable,'native Tab must return to Done past unavailable upgrade choices');
   await t.act('sell');assert.equal(await t.money(),140);
-  await t.site(2);await t.act('build');
+  await t.site(2);await t.act('pick','[data-type="dart"]');await t.act('build');
   await t.act('start');await t.button('ring').waitFor();
   await p.waitForTimeout(370);
   await hit(t,0,2);
@@ -181,7 +184,7 @@ export async function controls(t,scan=false) {
   assert.match(await t.button('confirmSell').innerText(),/36/);
   await t.act('unsell');await t.act('sell');await t.act('confirmSell');
   assert.equal(await t.money(),131);
-  await t.site(5);await t.act('build');assert.equal(await t.money(),86);
+  await t.site(5);await t.act('pick','[data-type="dart"]');await t.act('build');assert.equal(await t.money(),86);
   await t.act('ring');assert.equal(await t.button('ring').isDisabled(),true);
   await t.act('pause');await check('pause');
   const frozen=await t.state();assert.equal(frozen.uses,1);assert.equal(frozen.bell,0);
@@ -204,7 +207,7 @@ export async function controls(t,scan=false) {
 
 export async function background(t) {
   const p=t.p;
-  await t.site(2);await t.act('build');await t.act('start');
+  await t.site(2);await t.act('pick','[data-type="dart"]');await t.act('build');await t.act('start');
   await p.waitForTimeout(350);
   // Browser headless tabs may all remain 'visible'. Perform a real away/back
   // navigation and observe the application's pagehide handler, never fake hidden.
@@ -270,6 +273,8 @@ export async function keyboard(t) {
   assert.equal(await t.button('pick','[data-type="bomb"]').getAttribute('aria-pressed'),'true');
   await p.keyboard.press('Escape');await t.button('start').waitFor();
   await p.locator('#board').focus();await p.keyboard.press('Tab');await p.keyboard.press('Enter');
+  assert.equal(await t.button('build').count(),0,'empty site opens the roster, not a stale purchase');
+  await p.keyboard.press('1');
   await t.button('build').waitFor();
   await t.button('build').focus();await p.keyboard.press('Enter');
   assert.equal(await t.money(),95);

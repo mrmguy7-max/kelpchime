@@ -236,6 +236,7 @@ jobs:
       - name: Inspect normal and high-contrast views on every coast
         env:
           KELP_VISUAL_PERF: '1'
+          KELP_VISUAL_SETUP_DIAGNOSTICS: '1'
         run: node tests/coast-visual-browser.mjs "${{ matrix.browser }}" atlas
       - name: Spot-check the intermediate 360-pixel layout
         if: ${{ !cancelled() && steps.visual_engine.outcome == 'success' && steps.visual_base.outcome == 'success' }}

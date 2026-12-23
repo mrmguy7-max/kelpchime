@@ -82,6 +82,7 @@ async function loadFromHome(t,seal){
  await hook(t.p);await t.act('go');
  await t.p.waitForFunction(()=>globalThis.coastReview?.board?.bg&&document.querySelector('#seabed').hidden);
  if(await t.button('trayClose').count())await t.act('trayClose');
+ await t.p.locator('#towerTray').waitFor({state:'hidden'});
 }
 async function prefs(t,items,alreadyPaused=false){
  if(!alreadyPaused)await t.act('pause');
@@ -95,8 +96,23 @@ async function snap(t,pixels=true){
   q.draw(0);
   const m=c.getTransform(),r=q.canvas.getBoundingClientRect(),p=(x,y)=>[r.left+q.dx+x*q.zoom,r.top+q.dy+y*q.zoom];
   const exposed=(x,y)=>{const [a,b]=p(x,y),n=document.elementFromPoint(a,b);return n&&!n.closest('#commands')};
-  const base={id:l.id,zoom:q.zoom,dpr:q.dpr,camera:[q.dx,q.dy,r.x,r.y,r.width,r.height],height:l.height,paths:l.routes.map(r=>r.samples.map(p=>[p.x,p.y])),
-   pads:l.pads.map(({x,y})=>p(x,y)),ports:q.ports.map(g=>({x:g.x,y:g.y,end:[g.end.x,g.end.y],visible:!!exposed(g.end.x,g.end.y)})),
+   const commands=document.querySelector('#commands'),pointing=!!document.querySelector('#stage.pointing');
+   const tray=commands.querySelector('#towerTray[data-open=true][data-placing=false][data-selecting=false][data-previewing=false]:not([hidden])');
+   const style=tray&&getComputedStyle(tray),ordinary=commands.dataset.view==='open'&&!pointing&&
+    !!style&&style.display!=='none'&&style.visibility==='visible'&&Number(style.opacity)>0&&style.pointerEvents!=='none';
+   const rosterHit=n=>!!ordinary&&!!n&&tray.contains(n);
+   const padAccess=[...document.querySelectorAll('#posts button[data-do="site"]')].map(b=>{
+    const r=b.getBoundingClientRect(),n=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return {id:b.dataset.id,rect:[r.x,r.y,r.width,r.height],hit:b.contains(n),roster:rosterHit(n),
+     blocker:n?.closest('#commands > *')?.id||n?.id||n?.tagName||null}
+   });
+   const bellAccess=q.ports.map(g=>{
+    const n=document.elementFromPoint(...p(g.end.x,g.end.y));
+    return {roster:rosterHit(n),blocker:n?.closest('#commands > *')?.id||n?.id||n?.tagName||null}
+   });
+   const rosterStyle={background:style?.backgroundImage,color:style?.backgroundColor};
+   const base={ordinary,pointing,rosterStyle,padAccess,bellAccess,id:l.id,zoom:q.zoom,dpr:q.dpr,camera:[q.dx,q.dy,r.x,r.y,r.width,r.height],height:l.height,paths:l.routes.map(r=>r.samples.map(p=>[p.x,p.y])),
+   pads:l.pads.map(({x,y})=>p(x,y)),ports:q.ports.map(g=>({x:g.x,y:g.y,end:[g.end.x,g.end.y],visible:!!exposed(g.end.x,g.end.y),roster:!!document.elementFromPoint(...p(g.end.x,g.end.y))?.closest('#towerTray:not([hidden])')})),
    contrast:q.contrast,reduce:!q.motion,exposed:Math.floor(Math.min(...[...document.querySelectorAll('#commands button')].filter(x=>x.offsetHeight).map(n=>n.getBoundingClientRect().top))-(r.top+q.dy+l.height*q.zoom))};
   if(!pixels)return base;
   const h=Math.min(canvas.height,Math.floor(m.f+m.d*l.height));
@@ -180,6 +196,36 @@ async function timings(t){
  })
 }
 const parity=q=>[q.id,q.zoom,q.camera,q.height,q.paths,q.pads,q.ports];
+const geometry=q=>[q.id,q.zoom,q.dpr,q.camera,q.height,q.paths,q.pads,q.ports.map(({x,y,end})=>({x,y,end})),
+ q.padAccess.map(({id,rect})=>({id,rect}))];
+function closedRoster(s,title){
+ assert(!s.ordinary&&!s.pointing,title+' must be the closed, ordinary board');
+ assert(s.ports.every(q=>q.visible&&!q.roster),title+' closed Bell contact must be exposed');
+ assert.equal(s.padAccess.length,s.pads.length,title+' each registered pad needs a target');
+ assert(s.padAccess.every(q=>q.hit&&!q.roster),title+' every closed pad must be natively exposed: '+JSON.stringify(s.padAccess.filter(q=>!q.hit)));
+}
+function rosterOverlay(closed,open,title){
+ assert.deepEqual(geometry(open),geometry(closed),title+' must not move camera, routes, Bell or pad hitboxes');
+ assert(open.ordinary&&!open.pointing,title+' must be an actual visible ordinary roster, not placement or pointing');
+ // Standard portrait uses translucent background; the existing high
+ // contrast mode has an intentionally solid panel for legible text.
+ if(!open.contrast)assert.match(open.rosterStyle.background,/rgba\([^)]*,\s*0?\.\d+\)/,title+' ordinary panel retains translucent paint');
+ assert(open.ports.every((q,i)=>q.visible||q.roster&&open.bellAccess[i].roster),
+  title+' an occluded Bell must actually be hit by the open roster, not another UI: '+JSON.stringify(open.bellAccess));
+ assert(open.padAccess.every(q=>q.hit||q.roster),title+' any covered pad must actually be hit by the open roster: '+JSON.stringify(open.padAccess));
+}
+async function toggleRoster(t,closed,label){
+ await t.act('trayOpen');const open=await snap(t,false);
+ await shot(t.p,label+'-open');rosterOverlay(closed,open,label);
+ await t.act('trayClose');await t.p.locator('#towerTray').waitFor({state:'hidden'});
+ const restored=await snap(t,false);
+ closedRoster(restored,label+' restored by native Hide');
+ assert.deepEqual(parity(restored),parity(closed),label+' native Hide restores Bell and exact board parity');
+ assert.deepEqual(geometry(restored),geometry(closed),label+' native Hide restores pad hitboxes');
+ await shot(t.p,label+'-restored');
+ return {coveredBells:open.ports.filter(q=>!q.visible).length,coveredPads:open.padAccess.filter(q=>!q.hit).length,
+  allPadsRestored:restored.padAccess.length};
+}
 function paintMatch(probe,reference,label,build,bare=false){
  assert.equal(probe.faces.length,reference.faces.length,label+' '+build+' Bell count');
  return probe.faces.map(({face,box,registered,points},i)=>{
@@ -219,15 +265,14 @@ async function atlas(l,key,w,h){
     await Promise.all([baseEvidence(t,label),baseEvidence(prior,label,true)]);
    }
   assert.deepEqual(parity(normal),parity(old),'no geometry changes from sealed baseline');
-  if(w<h)assert(normal.ports.every(q=>q.visible));
-  await t.act('trayOpen');const open=await snap(t,false);
-  assert.deepEqual(parity(open),parity(normal),'towers do not shift camera or hitboxes');
-  await shot(t.p,label+'-normal-open');
-  await t.act('trayClose');
+   closedRoster(normal,label+' closed normal');
+   const normalRoster=await toggleRoster(t,normal,label+'-normal');
   await Promise.all([prefs(t,['contrast']),prefs(prior,['contrast'])]);
   const high=await snap(t),oldHigh=await snap(prior);
   assert(high.contrast&&oldHigh.contrast);
-  assert.deepEqual(parity(high),parity(normal));
+   closedRoster(high,label+' closed high contrast');
+   assert.deepEqual(parity(high),parity(normal),label+' closed contrast preserves visible contact and geometry');
+   assert.deepEqual(geometry(high),geometry(normal),label+' closed contrast preserves pad targets');
   // Preserve actual pixels even when the stencil floor or survival fails.
   await shot(prior.p,label+'-previous-contrast');
   await shot(t.p,label+'-contrast');
@@ -251,8 +296,7 @@ async function atlas(l,key,w,h){
   // Positive control: the released Slackwater image in Chrome at this
   // size must visibly fail the same strict gate; do not certify a no-op.
   if(label==='390-03')assert(priorArt.some(q=>q.survival<.9),'released contrast defect not detected');
-  await t.act('trayOpen');assert.deepEqual(parity(await snap(t,false)),parity(normal));
-  await shot(t.p,label+'-contrast-open');
+   const contrastRoster=await toggleRoster(t,high,label+'-contrast');
   let pace;
   if(process.env.KELP_VISUAL_PERF==='1'&&[7,16,24].includes(l.ordinal)){
    const before=await timings(prior),after=await timings(t);pace={before,after};
@@ -260,7 +304,7 @@ async function atlas(l,key,w,h){
    assert(after.staticMedian<=before.staticMedian*1.6+6,'static raster penalty before/after '+JSON.stringify(pace));
   }
   t.noErrors();prior.noErrors();
-  return {...stencil,exposed:normal.exposed,bells:normal.ports.length,pace,worker:expected}
+  return {...stencil,exposed:normal.exposed,bells:normal.ports.length,pace,worker:expected,roster:{normal:normalRoster,contrast:contrastRoster}}
  }catch(e){
   console.error('Coast atlas failure '+JSON.stringify({label,map:l.name,engine,w,h,expected,previous,error:String(e)}));
   if(t)await shot(t.p,label+'-FAILED').catch(()=>{});

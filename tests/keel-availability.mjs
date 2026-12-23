@@ -24,6 +24,9 @@ async function run(engine,width,height){
  const choose=async()=>{
    if(touch)await t.act('pick',key);
    else {
+    if(await t.button('trayOpen').count()){
+     await t.button('trayOpen').focus();await t.p.keyboard.press('Enter');
+    }
     const shortcut=await card(t).getAttribute('aria-keyshortcuts');
     assert(shortcut&&shortcut!=='undefined');
     await t.p.keyboard.press(shortcut);
@@ -31,7 +34,18 @@ async function run(engine,width,height){
  };
  const site=async index=>{
    const control=t.button('site','[data-id="'+index+'"]');
-   if(touch)await control.tap();else{await control.focus();await t.p.keyboard.press('Enter')}
+   if(touch){
+    // The opened roster may legitimately overlay a pad on short/narrow layouts.
+    // Use the same native Hide button as a player; unexpected obstructions still fail.
+    const preview=await control.getAttribute('data-preview'),label=await control.getAttribute('aria-label');
+    await t.revealPad(control);
+    // A blocked pending Keel must remain blocked after hiding, never silently become Harpoon.
+    if(preview==='blocked'){
+     assert.equal(await control.getAttribute('data-preview'),preview);
+     assert.equal(await control.getAttribute('aria-label'),label);
+    }
+    await control.tap();
+   }else{await control.focus();await t.p.keyboard.press('Enter')}
  };
  try {
   await t.offlineReady();await c.setOffline(true);
@@ -40,16 +54,30 @@ async function run(engine,width,height){
   assert.match(await t.p.locator('#commands').innerText(),/No reachable outlet/);
   assert.equal(await t.button('build').count(),0);
   await t.act('cancel');
-  // Empty-pad tapping reuses the selected Keel; actual valid purchase is legal.
-  await site(first);assert.match(await t.button('build').innerText(),/Build Leviathan Keel/);
+  // Cancellation clears the old purchase. A fresh empty pad must show the chooser.
+  await site(first);assert.equal(await t.button('build').count(),0);
+  await choose();assert.match(await t.button('build').innerText(),/Build Leviathan Keel/);
   await t.act('build');const purse=await t.money();assert.equal(purse,plan.s.money-235);
   await choose();await choose();
+  // Landscape/desktop show the preview instead of the obscured roster.
+  // Reopen the actual Towers control to inspect the same retained selection.
+  if(!await card(t).isVisible())await t.act('changeTower');
   assert.match(await card(t).innerText(),/1 per watch/);
   assert.equal(await card(t).getAttribute('aria-description'),'One Leviathan Keel per watch');
   assert.equal(await card(t).getAttribute('aria-pressed'),'true');
+  if(touch){
+   // Explicitly exercise Hide in the retained pending-selection state on all touch profiles.
+   const blocked=t.button('site','[data-id="'+second+'"]');
+   const label=await blocked.getAttribute('aria-label');assert.match(label,/Keel cannot build here/);
+   await t.act('trayClose');await t.p.locator('#towerTray').waitFor({state:'hidden'});
+   assert.equal(await t.button('trayOpen').getAttribute('aria-expanded'),'false');
+   assert.equal(await blocked.getAttribute('data-preview'),'blocked');
+   assert.equal(await blocked.getAttribute('aria-label'),label);
+  }
   await site(second);
   assert.match(await t.p.locator('#commands').innerText(),/One Leviathan Keel per watch/);
-  assert.match(await t.button('changeTower').innerText(),/Leviathan Keel/);
+  assert.match(await t.p.locator('#buildCard .previewHeading b').innerText(),/Leviathan Keel/);
+  assert.equal(await t.button('changeTower').getAttribute('aria-label'),'Back to towers at site '+(second+1));
   assert.equal(await t.button('build').count(),0);
   assert.equal(await t.money(),purse);
   assert.equal((await t.state(level.id)).towers.filter(t=>t?.type==='keel').length,1);

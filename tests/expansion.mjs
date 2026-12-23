@@ -148,7 +148,11 @@ async function familyWalk(t,name){
  const select=async key=>{
    const index=l.open.indexOf(key);
    if(keyboard){
+    // Replay may correctly leave the roster closed; reveal it with the
+    // keyboard before reading the card's accessible shortcut.
+    if(await t.button('trayOpen').count())await fire('trayOpen');
     const card=t.button('pick','[data-type="'+key+'"]');
+    await card.waitFor();
     const chord=keys[index];
     assert.equal(await card.getAttribute('aria-keyshortcuts'),chord,'Cumulative roster shortcut announcement for '+key);
     await p.keyboard.press(chord);
@@ -272,7 +276,7 @@ async function familyWalk(t,name){
  await t.issue(['build',0,'lens']);await t.issue(['upgrade',0,0]);
  await t.issue(['upgrade',0,1]);await t.issue(['upgrade',0,1]);
  assert.equal(await t.money(),17);
- await t.site(2);const low=t.button('build');assert.ok(await low.isDisabled());assert.match(await low.innerText(),/Need/);
+ await t.site(2);await t.act('pick','[data-type="dart"]');const low=t.button('build');assert.ok(await low.isDisabled());assert.match(await low.innerText(),/Need/);
  await t.act('cancel');await t.act('pause');await t.act('home');
  const fresh=(await current()).towers[0];assert.equal(fresh?.type,'lens');assert.equal(fresh?.grade,5);
  assert.equal(await ordinaryWatch(t,keyOf),frozenOrdinary,'refits do not rewrite the preserved old watch');

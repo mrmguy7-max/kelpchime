@@ -424,13 +424,24 @@ function keelWake(ctx,r,start,end,grade,contrast){
  const stroke=keelLine(r,start,end),b=sampleChannel(r,end),{line,at,path,grad,oval}=brush(ctx);
  const heavy=grade>1&&grade%2,max=grade>=4;
  const glint=contrast?'#fff7ce':heavy?'#ffedba':'#eafffc',deep='#12384c';
- line(stroke,heavy?'#9797c883':'#7ce6f0a0',heavy?9.4:grade?6.6:5.4);
+ // The finial's visible weight is a wake style, never an added strike.
+ line(stroke,heavy?'#9797c883':'#7ce6f0a0',max?(heavy?13:8.3):heavy?9.4:grade?6.6:5.4);
  line(stroke,glint,heavy?2:1.25);
- at(b.x,b.y,max?1.16:1,()=>{
-  const hull=heavy?'M-21 -13Q-6 -17 -2 -9Q4 -4 0 0Q4 4 -2 9Q-6 17 -21 13L-16 0Z':
+ at(b.x,b.y,max?1.32:1,()=>{
+  // The curled lip opens only as the real crest travels away from its gate.
+  if(max)ctx.scale(Math.min(1,(end-start)/42),1);
+  const hull=max?heavy?
+   'M-24-14Q-20-23-12-18Q2-16 1-6Q3-2 1 0Q3 2 1 6Q2 16-12 18Q-20 23-24 14Q-15 8-17 0Q-15-8-24-14Z':
+   'M-29-12Q-16-13-8-5Q-2-4 1 0Q-2 4-8 5Q-16 13-29 12Q-17 4-19 0Q-17-4-29-12Z':
+   heavy?'M-21 -13Q-6 -17 -2 -9Q4 -4 0 0Q4 4 -2 9Q-6 17 -21 13L-16 0Z':
    'M-23 -9Q-10 -12 1 0Q-10 12 -23 9L-14 0Z';
   path(hull,grad(-23,0,1,0,'#49aac02d',heavy?'#ad99cbe3':'#95e4e9bb',glint),deep,1.6);
-  line(heavy?'M-16 -12Q-3 -14 1 0Q-3 14 -16 12':'M-17 -8Q-8 -8 1 0Q-8 8 -17 8',glint,2);
+  line(heavy?'M-16 -12Q-3 -14 1 0Q-3 14 -16 12':'M-17 -8Q-8 -8 1 0Q-8 8 -17 8',glint,max?2.7:2);
+  if(max){
+   const foam=heavy?'M-24-16Q-15-21-12-14Q-10-10-17-9M-24 16Q-15 21-12 14Q-10 10-17 9':
+    'M-29-11Q-18-12-6-4M-29 11Q-18 12-6 4';
+   line(foam,deep,4);line(foam,contrast?glint:heavy?'#ffd18e':'#95fff0',1.85)
+  }
   if(grade)for(const side of [-1,1]){
     oval(-13,side*(heavy?13:9),2.25,1.45,glint);
     if(grade>1)line(heavy?'M-21 '+side*10+'l-5 '+side*4:'M-21 '+side*4+'q-5 '+side*2+' -10 '+side*2,glint,max?2:1.25)

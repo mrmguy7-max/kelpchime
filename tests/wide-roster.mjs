@@ -40,7 +40,12 @@ export async function verifyWideRoster(browser,url){
  const smaller=await geometry(p);assert(!smaller.grid&&smaller.clear&&smaller.controls);assert.deepEqual(smaller.selected,['keel']);assert(smaller.visible.includes('keel'));
  assert(await t.button('browse').count()===2);
  await p.setViewportSize({width:390,height:757});await frame(p);await frame(p);
- const phone=await geometry(p);assert(!phone.grid&&phone.clear&&phone.controls);assert.deepEqual(phone.selected,['keel']);
+ const phone=await geometry(p);assert(!phone.grid&&phone.controls);assert.deepEqual(phone.selected,['keel']);
+ // Ordinary enlarged roster can overlay lower terrain; native Hide must
+ // restore every pad while preserving the explicit tower-first selection.
+ await t.act('trayClose');await frame(p);
+ assert(await p.locator('#posts .post').evaluateAll(es=>es.every(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})));
+ await t.act('trayOpen');await frame(p);assert.deepEqual((await geometry(p)).selected,['keel']);
  await p.setViewportSize({width:1920,height:1080});await frame(p);await frame(p);
  assert((await geometry(p)).grid);assert.deepEqual((await geometry(p)).selected,['keel']);
  // Browsed rail anchor remains when focus is elsewhere; the grid is not a
@@ -58,7 +63,7 @@ export async function verifyWideRoster(browser,url){
 
  await t.act('pick','[data-type="dart"]');
  const site=state.towers.findIndex(x=>!x)+1;assert(site);
- await hit(t,17,site);await t.button('build').waitFor();assert.match(await t.button('changeTower').innerText(),new RegExp(gear.dart.name));assert.match(await t.button('build').innerText(),/Need 16 more/);
+ await hit(t,17,site);await t.button('build').waitFor();assert.match(await p.locator('#buildCard .previewHeading b').innerText(),new RegExp(gear.dart.name));assert.match(await t.button('build').innerText(),/Need 16 more/);
  assert((await geometry(p)).controls);assert.equal(await t.money(),cash);
  await t.act('cancel');if(await t.button('trayClose').count())await t.act('trayClose');
  await frame(p);assert.deepEqual(await p.locator('#board').boundingBox(),closed);assert.equal(await t.money(),cash);t.noErrors();

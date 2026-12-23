@@ -13,7 +13,7 @@ function seenKeel(){
 }
 export function readDrawer(g){
  const key=id(g),item=key&&history()[key];
- return {key,show:wideTowerView(),type:g.open.includes(item?.type)?item.type:null,
+ return {key,show:wideTowerView(),pending:false,type:g.open.includes(item?.type)?item.type:null,
    seen:!!item?.seen||!!key&&seenKeel().includes(key),
    anchor:Number.isFinite(item?.anchor)?Math.max(0,Math.min(16,item.anchor)):0}
 }

@@ -17,7 +17,7 @@ const rects=p=>p.evaluate(()=>{
  const body=[...document.querySelectorAll('#commands button,#commands select')].filter(x=>x.getClientRects().length&&!x.closest('.towerStrip')).map(x=>[x.dataset.do,...pos(x)]);
  return {camera:pos(c),dock:pos(band),pads:ps.map(pos),occluded:ps.flatMap((x,i)=>{
    const [left,top,w,h]=pos(x),center=document.elementFromPoint(left+w/2,top+h/2);
-   return x.contains(center)?[]:[[i+1,center?.closest('button,[id]')?.getAttribute('id')||center?.closest('button')?.dataset.do||center?.tagName]]
+   return x.contains(center)?[]:[[i+1,center?.closest('#towerTray:not([hidden])')?'ordinaryRoster':center?.closest('button,[id]')?.getAttribute('id')||center?.closest('button')?.dataset.do||center?.tagName]]
  }),body}
 });
 const snap=async(t,key)=>t.p.screenshot({path:'test-results/tower-drawer-'+key+'.png'});
@@ -31,7 +31,10 @@ async function catalog(name,[width,height]){
   const a=await rects(p);
   await t.act('trayOpen');await settle(p);const b=await rects(p);
   assert.deepEqual([a.camera,a.pads],[b.camera,b.pads],l.name+' moved pads across disclosure');
-  if(a.occluded.length||b.occluded.length)bad.push({id:l.id,name:l.name,closed:a.occluded,open:b.occluded});
+  await t.act('trayClose');await settle(p);const restored=await rects(p);
+  assert.deepEqual([a.camera,a.pads],[restored.camera,restored.pads]);
+  if(a.occluded.length||restored.occluded.length||b.occluded.some(x=>x[1]!=='ordinaryRoster'))
+    bad.push({id:l.id,name:l.name,closed:a.occluded,open:b.occluded,restored:restored.occluded});
   await t.act('pause');await t.act('home');t.noErrors();
  }
  console.log(JSON.stringify({name,maps:levels.length,occlusion:bad}));
@@ -81,8 +84,9 @@ async function rotate(){
  const x=await p.locator('.towerStrip').evaluate(e=>e.scrollLeft);
  for(const [width,height] of [[740,360],[390,844]]){
   await p.setViewportSize({width,height});await settle(p);
-  const a=await rects(p);await t.act('trayClose');await t.act('trayOpen');await settle(p);
-  const b=await rects(p);assert.deepEqual([a.camera,a.pads],[b.camera,b.pads]);assert.deepEqual(b.occluded,[]);
+  const a=await rects(p);await t.act('trayClose');await settle(p);
+  const closed=await rects(p);assert.deepEqual(closed.occluded,[]);assert.deepEqual([a.camera,a.pads],[closed.camera,closed.pads]);await t.act('trayOpen');await settle(p);
+  const b=await rects(p);assert.deepEqual([a.camera,a.pads],[b.camera,b.pads]);assert(b.occluded.every(x=>x[1]==='ordinaryRoster'));
  }
  assert.ok(Math.abs((await p.locator('.towerStrip').evaluate(e=>e.scrollLeft))-x)<10);
  console.log('Rotating the same watch kept the roster’s position and all pad centers tappable; hiding/showing never moved them.')
@@ -112,7 +116,7 @@ async function shortLandscapeEdges(){
     assert.equal(await button.getAttribute('aria-pressed'),'true',drawer+' adjacent pad stole the edge');
     assert.deepEqual((await rects(t.p)).camera,camera,drawer+' pad selection moved the map');
     if(process.env.KELP_SHOTS==='1')await snap(t,'shared-edge-'+drawer+'-'+index);
-    await t.act('cancel');
+    await t.act('trayClose');
    }
   }
   t.noErrors();console.log('Both adjacent Breakwater Mouth edges at ±20 CSS px select the correct 44px pad, open and closed.')

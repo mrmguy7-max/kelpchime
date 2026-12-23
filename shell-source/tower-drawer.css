@@ -536,3 +536,109 @@
 #towerKit .kit.grid{min-height:0}
 #towerKit .kit.grid .towerStrip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:82px;overflow:visible;scroll-snap-type:none}
 #towerKit .kit.grid .pick{min-width:0;min-height:0;touch-action:manipulation}
+
+
+/* A larger ordinary roster and purchase preview may intentionally overlay the
+   map. Hide or tap away restores the unchanged board; pointing tools still
+   own a separate compact workshop. Full descriptions are never line-clamped. */
+#towerTray .towerDescription{display:block;overflow:visible;-webkit-line-clamp:unset;font-size:13px;line-height:1.35;margin:3px 0}
+#towerTray .previewHeading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+#towerTray .previewHeading .sprite{width:52px;height:52px}
+#towerTray .previewHeading .changeTower{display:flex;align-items:center;justify-content:center;gap:3px;width:auto;min-width:44px;padding:4px 7px;font-size:12px}
+#towerTray .previewHeading .changeTower .icon{width:15px;height:15px}
+#towerTray[data-placing=true] #buildCard{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#towerTray[data-placing=true] .trayDetail{display:contents}
+#towerTray[data-placing=true] .placeReadout{display:block;grid-row:2}
+#towerTray[data-placing=true] .placeAction{grid-row:3;grid-template-columns:44px minmax(0,1fr);gap:5px}
+#towerTray[data-placing=true] .placeReadout .inspectRow{min-height:34px}
+#towerTray[data-placing=true] .previewCopy{min-width:0}
+#towerTray[data-placing=true] .coverageNotice{display:block}
+@media(orientation:portrait){
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false]{
+  padding:5px 8px;display:flex;flex-direction:column;max-height:calc(100dvh - 150px - var(--b));overflow-y:auto
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayHead{
+  position:static;display:flex;justify-content:space-between;padding:0 3px;order:0
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayHead b,
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayHideWord{display:inline}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayHead button{width:auto;padding:3px 10px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #towerKit{margin:0;order:1}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #towerKit .kit{min-height:108px;margin:0 0 5px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick{min-height:106px;padding:4px;gap:3px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick .sprite{width:52px;height:52px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #buildCard{
+  display:block;position:static;clip-path:none;overflow:visible;width:auto;height:auto;order:2
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail{
+  display:grid;grid-template-columns:minmax(0,1fr);align-items:start;padding:4px 2px;min-height:28px;position:relative
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail>div:first-child{
+  display:block;min-width:0
+ }
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail b{font-size:15px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .siteCue{position:absolute;right:2px;top:4px;white-space:nowrap}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .trayDetail p{
+  display:block;font-size:13px;line-height:1.35;overflow:visible;-webkit-line-clamp:unset;margin:3px 0
+ }
+ #towerTray[data-placing=true]{padding:7px 8px}
+ #towerTray[data-placing=true] .previewHeading b{font-size:16px}
+ #towerTray[data-placing=true] .placeReadout .inspectRow b{display:block;font-size:12px}
+ #towerTray[data-placing=true] #buildCard:has(.placeReadout button){grid-template-columns:minmax(0,1fr);gap:4px}
+ #towerTray[data-placing=true] .placeReadout:not(:has(button)){display:block}
+ #towerTray[data-placing=true] .placeReadout .inspectRow .icon{display:inline}
+}
+@media(orientation:portrait) and (max-width:359px){
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick .sprite{width:43px;height:43px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] #towerKit .kit{min-height:96px}
+ #battle:has(#stage.portraitBoard) #towerTray[data-open=true][data-placing=false] .pick{min-height:94px}
+ #towerTray .previewHeading .sprite{width:44px;height:44px}
+}
+@media(orientation:landscape) and (max-height:450px){
+ #towerTray .previewHeading .sprite{width:34px;height:34px}
+ #towerTray .towerDescription{font-size:12px;line-height:1.25}
+ #towerTray .previewHeading .changeTower{padding:3px 4px}
+}
+
+#towerTray[data-placing=true] .trayDetail:has(.placeAction)>div:first-child .towerDescription{display:block}
+
+/* In a physically short rotated phone, the side rail can scroll instead of
+   spilling under the HUD. A normal portrait has no such scroll requirement. */
+@media(orientation:landscape) and (max-height:450px){
+ #battle #dock{min-height:0;justify-content:flex-start}
+ #battle #commands{margin-top:auto;min-height:0;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-width:thin}
+ #battle #commands>*{flex-shrink:0}
+}
+
+#towerTray .shortPreviewHeading{display:contents}
+#towerTray .shortPreviewHeading :is(.sprite,.changeTower){display:none}
+@media(orientation:landscape) and (max-height:450px){
+ #towerTray[data-previewing=true] #towerKit{display:none}
+ #towerTray[data-previewing=true] .trayHead{position:static;display:flex;justify-content:flex-end}
+ #towerTray[data-previewing=true] .shortPreviewHeading{display:grid}
+ #towerTray[data-previewing=true] .shortPreviewHeading :is(.sprite,.changeTower){display:flex}
+ #towerTray[data-previewing=true] .trayDetail{grid-template-columns:minmax(0,1fr);gap:3px}
+ #towerTray[data-previewing=true] .siteCue{text-align:left}
+}
+
+@media(orientation:landscape) and (max-height:450px){
+ #towerTray .trayDetail p{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:12px;line-height:1.25}
+}
+
+/* Keep the regular-phone title measure steady when Forecast moves into the HUD. */
+@media(orientation:portrait) and (min-width:390px) and (max-width:420px){
+ #hud:has(.hudForecast[hidden]) .heading{margin-inline-end:56px}
+ #hud .heading{height:44px;display:flex;flex-direction:column;justify-content:center}
+ #hud .heading .kicker{line-height:11px}
+ #hud .heading h2{font-size:clamp(14px,11.75cqi,18px);line-height:1;margin-top:5px;overflow:visible}
+ #hud .heading h2.longTitle{font-size:clamp(14px,10.85cqi,15.5px);line-height:15px;margin-top:3px}
+}
+
+/* Use the full short side dock for complete placement details and actions. */
+@media(orientation:landscape) and (max-height:450px){
+ #battle #dock:has(#towerTray[data-placing=true]){padding-inline:calc(5px + var(--l)) calc(5px + var(--r))}
+ #towerTray[data-placing=true]{padding:4px 5px}
+ #towerTray[data-placing=true] #buildCard{gap:2px}
+ #towerTray[data-placing=true] .towerDescription{margin:1px 0}
+ #towerTray[data-placing=true] .placeAction .placement{font-size:13px;line-height:1.25}
+}
