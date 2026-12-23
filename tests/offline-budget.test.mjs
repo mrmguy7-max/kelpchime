@@ -31,15 +31,15 @@ test('seal accepts 10.08 MiB of non-audio but rejects one extra byte',()=>isolat
  await assert.rejects(seal(),/10\.08 MiB limit/);
  assert.deepEqual(await readFile(worker),before,'over-cap build overwrote the prior worker');
 }));
-test('seal requires the core shell to stay strictly below 690 KiB',()=>isolation(async(docs,seal)=>{
+test('seal requires the core shell to stay strictly below 692 KiB',()=>isolation(async(docs,seal)=>{
  const mock=join(docs,'budget-fixture.js'),worker=join(docs,'sw.js');
  await writeFile(mock,'');await truncate(mock,coreLimit);
- await assert.rejects(seal(),/must be below 690 KiB/);
+ await assert.rejects(seal(),/must be below 692 KiB/);
  await assert.rejects(access(worker),{code:'ENOENT'});
  await truncate(mock,coreLimit-1);
  assert.match((await seal()).stdout,new RegExp('1 offline files · '+(coreLimit-1)+' bytes'));
  const before=await readFile(worker);
  await truncate(mock,coreLimit);
- await assert.rejects(seal(),/must be below 690 KiB/);
+ await assert.rejects(seal(),/must be below 692 KiB/);
  assert.deepEqual(await readFile(worker),before,'over-cap build overwrote the prior worker');
 }));

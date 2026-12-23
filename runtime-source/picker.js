@@ -22,15 +22,25 @@ export function towerPicker(open,startAt=0,sandbox=false){
   const [back,strip,next]=root.children,cards=[...strip.children];
   const keel=root.querySelector('.newTower'),keelCard=keel?.closest('button'),keelStatus=keelCard?.querySelector('.keelStatus');
   const keelPrice=keelCard?.querySelector('.coins');
-  let anchor=startAt,step,visible,width;
+  let anchor=startAt,step,visible,width,grid;
+  const columns=4,rowHeight=82;
+  function roomy(){
+    if(!matchMedia('(orientation:landscape) and (min-height:640px)').matches||root.clientWidth<340||open.length<=columns)return false;
+    const dock=root.closest('#dock'),commands=root.closest('#commands');
+    if(!dock||!commands)return false;
+    const css=getComputedStyle(dock),items=[...dock.children].filter(e=>e.getClientRects().length&&e!==commands);
+    const room=dock.clientHeight-parseFloat(css.paddingTop)-parseFloat(css.paddingBottom)-parseFloat(css.rowGap)*items.length-
+      items.reduce((n,e)=>n+Math.max(e.offsetHeight,e.scrollHeight),0)-(commands.offsetHeight-root.offsetHeight);
+    return room>=Math.ceil(open.length/columns)*(rowHeight+5)-5+8
+  }
   function hint(){
-    const unseen=keel&&!keel.hidden&&strip.clientWidth>0&&
+    const unseen=!grid&&keel&&!keel.hidden&&strip.clientWidth>0&&
       keelCard.offsetLeft+keelCard.offsetWidth>strip.scrollLeft+strip.clientWidth+1;
     next.classList.toggle('keelMore',!!unseen);
     next.setAttribute('aria-label',unseen?'Show next towers. New: Leviathan Keel':'Show next towers')
   }
   function position(){
-    if(root.clientWidth!==width)return;
+    if(grid||root.clientWidth!==width)return;
     hint();
     const total=strip.scrollWidth,w=strip.clientWidth;
     if(total<=w)return;
@@ -44,8 +54,12 @@ export function towerPicker(open,startAt=0,sandbox=false){
     root.style.setProperty('--to',(x+w)/total*100+'%')
   }
   function layout(mount=false){
-    if(!root.isConnected||!root.clientWidth||!mount&&width===root.clientWidth)return;
-    width=root.clientWidth;
+    if(!root.isConnected||!root.clientWidth)return;
+    const all=roomy();
+    if(!mount&&width===root.clientWidth&&grid===all)return;
+    width=root.clientWidth;grid=all;
+    root.classList.toggle('grid',grid);
+    if(grid){root.classList.remove('narrow','scrollable');root.style.removeProperty('--card');strip.scrollLeft=0;hint();return}
     root.classList.toggle('narrow',width<280);
     // A compact roster still fits two full-size thumb cards. Full names
     // wrap inside cards instead of being replaced by different game names.
@@ -80,7 +94,7 @@ export function towerPicker(open,startAt=0,sandbox=false){
   strip.addEventListener('keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     const i=cards.indexOf(e.target);
-    const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:cards.length-1}[e.key];
+    const index={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:cards.length-1,...grid&&{ArrowUp:i-columns,ArrowDown:i+columns}}[e.key];
     if(index===undefined)return;
     e.preventDefault();
     cards[index]?.focus({preventScroll:true})
