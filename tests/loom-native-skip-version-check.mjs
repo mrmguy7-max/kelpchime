@@ -51,6 +51,7 @@ try{
      return {keys:resolveKeys,stars}
    },[keeper,f.key,'qa-private-loom-sentinel']);
    p=await watchPage(ctx,service.url,engine+'-loom-old-'+j);
+   await p.offlineReady(); // Observe the old release only after its real worker controls the origin.
    await assertWorker(p,fixture.old.worker);
    await openWatch(p,f.record.state,{muted:true,autoNext:false});
    await p.p.evaluate(()=>localStorage.setItem('qa-private-loom-sentinel','preserved'));
@@ -81,8 +82,18 @@ try{
    assert.equal(actual.towers[f.pad].link,f.expect.post);
    assert.equal(actual.checkpoint.towers[f.pad].link,f.expect.checkpoint);
    assert.equal(actual.towers[f.pad].loomV1,undefined,'legacy line remains legacy until explicit opt-in');
+   // An actual mid-wave save must return paused. Inspect the exact saved
+   // state above before resuming; never disable the safety pause.
+   await p.panel('pause').waitFor();
+   await p.act('resume');await p.panel('pause').waitFor({state:'hidden'});
    await p.site(f.pad+1);
    assert.match(await p.p.locator('#towerWorkshop').innerText(),/Post|Legacy/);
+   const cycle=p.button('turn');assert(await cycle.isEnabled(),'the genuine old integer Cycle is still usable');
+   const prepared=await p.state(f.record.state.id,'classic',false,f.record.state.scoreRevision);
+   await p.act('turn');
+   const cycled=await p.state(f.record.state.id,'classic',false,f.record.state.scoreRevision);
+   assert.notEqual(cycled.towers[f.pad].link,prepared.towers[f.pad].link);
+   assert.equal(cycled.towers[f.pad].loomV1,undefined);
    await p.p.screenshot({path:join(evidence,'cold-new-'+j+'.png')});
    p.noErrors();
    results.push({j,passed:true,worker:expected});

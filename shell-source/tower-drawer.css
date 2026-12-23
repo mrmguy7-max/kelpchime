@@ -500,13 +500,19 @@
  #battle #commands[data-view=editor] #towerWorkshop:has(>.placedWorkshop){flex-shrink:1}
 }
 
-/* Tidal Loom editor: reserve readable status and permanent decision targets
-   rather than making a priced button scroll off the view. */
-#towerWorkshop .loomDraftFooter{grid-template-columns:minmax(0,1fr);gap:4px}
-#towerWorkshop .loomDraftFooter output{min-width:0;line-height:1.2;min-height:2.4em;overflow-wrap:anywhere;color:#fff4cf}
-#towerWorkshop .loomDraftFooter .orders{width:auto;justify-content:flex-end}
-#towerWorkshop .loomDraftFooter .orders button,#towerWorkshop .loomDraftBody .orders button,.placeAction .loomOpen{min-width:44px;min-height:44px;white-space:normal}
-#towerWorkshop .loomDraftBody .orders{display:flex;flex-wrap:wrap;gap:4px}
-#towerWorkshop .loomDraftBody button[aria-pressed=true]{outline:2px solid #f6dfa0;outline-offset:-3px}
-#towerWorkshop .loomOpen{min-width:44px;min-height:44px}
+/* Loom only: stable short targets inside the existing local workshop.
+   Do not create implicit grid columns from its optional extra action. */
+#towerWorkshop .workshopLead.loomLead{grid-template-columns:minmax(0,1fr)}
+#towerWorkshop .loomTargets{display:flex;align-items:stretch;gap:4px;min-width:0}
+#towerWorkshop .loomTargets .targeting{flex:1 1 0;width:auto}
+#towerWorkshop .loomTargets .loomOpen{flex:0 0 auto;padding:3px 6px;font-size:12px}
+#towerWorkshop .loomDraftFooter{gap:4px;align-items:end}
+#towerWorkshop .loomDraftFooter output{display:block;min-width:0;font-size:11.5px;line-height:1.14;overflow-wrap:anywhere;color:#fff4cf}
+#towerWorkshop .loomDraftFooter .orders button{padding-inline:5px}
+#towerWorkshop .loomDraftBody .loomSteps{display:flex;gap:4px;width:auto;margin:0}
+#towerWorkshop .loomSteps button{flex:1 1 0;min-width:44px;min-height:44px;padding:2px 3px;font-size:11px;line-height:1.1;white-space:normal}
+#towerWorkshop .loomDraftBody p{margin:0;padding:0 1px 2px;font-size:11px;line-height:1.18}
+#towerWorkshop .loomSteps button[aria-pressed=true]{outline:2px solid #f6dfa0;outline-offset:-3px}
+#towerWorkshop .loomOpen,.placeAction .loomOpen{min-width:44px;min-height:44px;white-space:normal}
 #stage.pointing canvas{touch-action:none}
+#stage #posts[inert],#stage #posts[inert] button{pointer-events:none}

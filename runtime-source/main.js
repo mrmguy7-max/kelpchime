@@ -258,7 +258,7 @@ function switchScreen(name,replaced=false) {
   for(const el of document.querySelectorAll('.screen'))el.hidden=el.id!==screen;
   banner('');saveAtRisk=false;saveBlock='';
   $('notice').hidden=true;
-  sel={};$('stage').classList.remove('pointing');clock.reset();
+  sel={};$('posts').inert=false;$('stage').classList.remove('pointing');clock.reset();
   if(name!=='battle'){game=null;board.game=null;board.ready=false}
   if(name==='home') {
     if(book.side)useBook(campaign);
@@ -341,6 +341,7 @@ function choose(next={},message='') {
   if(!sailing(game,prefs,sel)||!sailing(game,prefs,next))clock.suspend();
   sel=next;
   board.selection=sel;$('stage').classList.toggle('pointing',!!sel.aiming||!!sel.loomDraft);
+  $('posts').inert=!!sel.loomDraft;
   banner('');
   renderWatch();
 }
@@ -386,6 +387,7 @@ function workshopFocus(target){
  else if(r.top<top)body.scrollTop+=Math.floor(r.top-top)
 }
 function renderCommands(){
+  const draft=!!sel.loomDraft;$('posts').inert=draft;
   const view=editing(sel)?controls(game,sel,prefs,nextWave.countdown):{},kit=$('towerKit'),area=$('towerTray');
   const work=$('towerWorkshop'),launch=$('towerLauncher'),peek=$('watchForecast'),bar=$('waveBar');
   const available=game.open,keel=available.includes('keel'),limit=keel?keelRestriction(game):'';
@@ -408,10 +410,11 @@ function renderCommands(){
   peek.innerHTML=waveForecast(game);decorate(peek);
   bar.hidden=editor||placement;
   bar.innerHTML=waveActions(game,prefs,nextWave.countdown);
-  const prev=work.dataset.site===String(sel.index)?work.querySelector('.workshopBody')?.scrollTop||0:0;
+  const site=String(sel.index),loom=String(draft);
+  const prev=work.dataset.site===site&&work.dataset.loom===loom?work.querySelector('.workshopBody')?.scrollTop||0:0;
   work.innerHTML=editor?view.panel:'';
   if(editor){
-   work.dataset.site=sel.index;
+   work.dataset.site=site;work.dataset.loom=loom;
    // The compact purchase warning is not scrolled tower details.
    if(!sel.pressure){
     let body=work.querySelector('.placedWorkshop');

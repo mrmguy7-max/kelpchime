@@ -225,7 +225,7 @@ function placedTarget(g,t,i){
    const set=g.loomExperiment&&g.s.mode==='plan'?'<button class="minor loomOpen" data-do="loomMove">Set anchor</button>':'';
    if(!q)return targetRow('Tether','No post in reach','Needs an anchor across the route.')+set;
    const n=q.crossings.length,post=(list.some(p=>p.key===q.key)?'':'Saved ')+q.label;
-   return set+targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle')
+   return targetRow('Tether',post+' · '+n+(n===1?' cut':' cuts'),alternatives,cycle?'turn':null,'Cycle')+set
   }
   if(type==='urchin'){
    const gate=q&&(/Saved/.test(q.label)?q.label:'Gate '+letter(q.lane)+' · Bend '+(q.label.match(/(\d+)$/)?.[1]??1));
@@ -271,11 +271,11 @@ function workshop(g,t,i,sel) {
     rank(t)===2?k.branches.map((name,b)=>price('upgrade',`<span>${name}<small${b&&hint?' class="pressureHint"':''}>${b&&hint||(b&&t.type==='loom'&&g.loomExperiment?'Place two wires that cover different parts of the trail.':k.notes[b])}</small></span>`,cost,cash,'branch',target(b))).join(''):
     rank(t)===3?price('upgrade',`<span>IV · ${k.crowns[b]}<small${hint?' class="pressureHint"':''}>${hint||(t.type==='loom'?loomMastery(g,t,i,b):k.perks[b])}</small></span>`,cost,cash,'step crown',target(b)):
     `<p class="max"><b>Top rank</b><span>${k.perks[b]}</span></p>`;
-  const aim=placedTarget(g,t,i),keel=t.type==='keel';
+  const aim=placedTarget(g,t,i),keel=t.type==='keel',loom=t.type==='loom';
   return `<div class="workshopBody placedWorkshop" role="region" aria-label="Tower details and upgrades" tabindex="0">
-    <div class="workshopLead"><div class="inspectRow targetTitle"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>Rank ${['I','II','III','IV'][rank(t)-1]}</small></span>
+    <div class="workshopLead${loom?' loomLead':''}"><div class="inspectRow targetTitle"><span class="towerName">${sprite(t.type,t.grade)}<b>${titleOf(t)}</b><small>Rank ${['I','II','III','IV'][rank(t)-1]}</small></span>
       ${t.type==='loom'?loomSummary(g,t,i):t.type==='keel'?'<span class="stats">'+summary(t,g,i,true)+'</span>':summary(t,g,i)}</div>
-    ${keel?summary(t,g,i):aim}</div>
+    ${keel?summary(t,g,i):loom?'<div class="loomTargets">'+aim+'</div>':aim}</div>
     <div class="upgrades">${upgrade}</div></div>
     <div class="workshopFooter"><div class="workshopHints">${keel?aim:''}<small class="workshopScrollCue" aria-hidden="true">Scroll for more</small></div>
     <div class="orders tools">

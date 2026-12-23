@@ -29,7 +29,7 @@ const watch=async(t,fromSide=false)=>t.p.evaluate(([key,side])=>{
 },[k,fromSide]);
 const raw=t=>t.p.evaluate(([key,keeper])=>({state:localStorage.getItem(key),side:localStorage.getItem(key+'.loom1'),keeper:localStorage.getItem(keeper)}),[k,KEY]);
 const note=t=>t.p.locator('#loomDraftStatus').innerText();
-const sizes=[{width:320,height:568},{width:390,height:680},{width:390,height:681},{width:390,height:844},{width:568,height:320},{width:1024,height:720}];
+const sizes=[{width:320,height:568},{width:375,height:667},{width:390,height:680},{width:390,height:681},{width:390,height:844},{width:568,height:320},{width:568,height:375},{width:1024,height:720}];
 function studio(){
  const g=new Game(ID,undefined,'classic',{revision:COAST_SCORE});g.s.runId='loom-native-witness';g.s.money=535;
  assert(g.build(site,'loom'));assert(g.upgrade(site));return g
@@ -45,10 +45,22 @@ async function screenPoint(t,world,level){
 }
 async function tapMap(t,world,l){
  const p=await screenPoint(t,world,l);
- const hit=await t.p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,p);
- assert.equal(hit,'board','world coordinate should hit the actual canvas, not HUD or mask: '+JSON.stringify(p));
+ const hit=await t.p.evaluate(({x,y})=>document.elementsFromPoint(x,y).slice(0,5).map(e=>({
+  tag:e.tagName,id:e.id,classes:e.classList.value,act:e.dataset.do,site:e.dataset.id
+ })),p);
+ assert.equal(hit[0]?.id,'board','world coordinate must hit the canvas: '+JSON.stringify({world,point:p,hit}));
  if(t.touch)await t.p.touchscreen.tap(p.x,p.y);else await t.p.mouse.click(p.x,p.y);
  return p
+}
+async function padRouting(t,i,editing){
+ const q=await t.p.evaluate(i=>{
+  const pads=document.querySelector('#posts'),button=pads.querySelector('[data-id="'+i+'"]');
+  const r=button.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+  return {inert:pads.inert,pointer:getComputedStyle(button).pointerEvents,hitPad:!!hit&&button.contains(hit),hitBoard:hit?.id==='board'}
+ },i);
+ assert.equal(q.inert,editing,JSON.stringify(q));
+ if(editing)assert(q.pointer==='none'&&q.hitBoard&&!q.hitPad,JSON.stringify(q));
+ else assert(q.pointer!=='none'&&q.hitPad&&!q.hitBoard,JSON.stringify(q));
 }
 async function nativeMeasure(t,label,state){
  const out=await t.p.evaluate(()=>{
@@ -61,18 +73,24 @@ async function nativeMeasure(t,label,state){
     if(keep(css.overflowY)){rect[1]=Math.max(rect[1],r.top+p.clientTop);rect[3]=Math.min(rect[3],r.top+p.clientTop+p.clientHeight)}
    }
    const range=document.createRange();range.selectNodeContents(e);
-   return {box:[x,y,w,h],visible:[Math.min(rect[2],x+w)-Math.max(rect[0],x),Math.min(rect[3],y+h)-Math.max(rect[1],y)],
+   return {disabled:!!e.disabled,box:[x,y,w,h],visible:[Math.min(rect[2],x+w)-Math.max(rect[0],x),Math.min(rect[3],y+h)-Math.max(rect[1],y)],
     hit:hit===e||e.contains(hit),ink:[...range.getClientRects()].filter(z=>z.width&&z.height).map(z=>[z.left,z.top,z.right,z.bottom]),text:e.textContent,clip:rect};
   };
+  const port=document.querySelector('.loomDraftBody'),cue=document.querySelector('.loomDraftFooter .workshopScrollCue');
+  const actualScroll={h:port.clientHeight,content:port.scrollHeight,cue:getComputedStyle(cue).visibility==='visible',top:port.scrollTop};
+  const tools=[...port.querySelectorAll('button')].map(b=>({...test(b),do:b.dataset.do,id:b.dataset.id}));
   return {viewport:[innerWidth,innerHeight],v:[visualViewport.width,visualViewport.height],room:box(document.querySelector('#towerWorkshop')),
-   board:box(document.querySelector('#board')),apply:test(document.querySelector('#loomDraftApply')),
+   board:box(document.querySelector('#board')),scroll:[scrollX,scrollY],actualScroll,tools,apply:test(document.querySelector('#loomDraftApply')),
    cancel:test(document.querySelector('[data-do=loomAbort]')),message:test(document.querySelector('#loomDraftStatus'))}
  });
  records.push({engine,label,state,...out});
  await t.p.screenshot({path:resolve(evidence,label+'-'+state+'.png')});
  if(state==='ready'||state==='invalid'||state==='warning'){
-   for(const name of ['apply','cancel']){
-    const w=out[name];assert(w.visible.every(px=>px>=43.9)&&w.hit,label+' '+name+' is not actually usable: '+JSON.stringify(w));
+   assert.deepEqual(out.scroll,[0,0],'the dock cannot move the page');
+   assert.equal(out.actualScroll.cue,out.actualScroll.content>out.actualScroll.h+1,'truthful local scroll cue');
+   for(const [name,w] of [['apply',out.apply],['cancel',out.cancel],...out.tools.map(q=>[q.do+(q.id??''),q])]){
+    assert(w.visible.every(px=>px>=43.9)&&(w.disabled||w.hit),label+' '+name+' is not fully reachable: '+JSON.stringify(w));
+    assert(w.ink.every(i=>i[0]>=w.clip[0]-.5&&i[1]>=w.clip[1]-.5&&i[2]<=w.clip[2]+.5&&i[3]<=w.clip[3]+.5),label+' '+name+' has clipped text');
    }
    assert(out.message.ink.every(i=>i[0]>=out.message.clip[0]-.5&&i[1]>=out.message.clip[1]-.5&&i[2]<=out.message.clip[2]+.5&&i[3]<=out.message.clip[3]+.5),
        label+' active anchor instruction is visibly clipped');
@@ -107,15 +125,16 @@ try{
   let t;
   try{
    t=await watchPage(ctx,url.href,engine+'-loom-app-'+l);
+   await t.offlineReady(); // A first visit must be controlled before asking which worker is active.
    await assertWorker(t,worker);
    const g=studio();
    await loadWatch(t,g.s,{pauseEdit:false,autoNext:false,reduced:size.height===681,contrast:size.height===680});
    await t.act('chart');await t.act('island','[data-id="2"]');await t.act('sail');
    await t.p.locator('#seabed').waitFor({state:'hidden'});await t.site(site+1);
-   const original=await watch(t);
+   const original=await watch(t);await padRouting(t,site,false);
    await t.act('turn');assert.notEqual((await watch(t)).towers[site].link,original.towers[site].link,'keeps native older post cycle');
-   await t.act('loomMove');
-   assert(await t.p.locator('#board').evaluate(e=>e===document.activeElement),'anchor edit starts at the labeled keyboard surface');
+   await t.act('loomMove');await padRouting(t,site,true);
+   if(!t.touch)assert(await t.p.locator('#board').evaluate(e=>e===document.activeElement),'anchor edit starts at the labeled keyboard surface');
    await tapMap(t,witness(1),g.level);
    await nativeMeasure(t,l,'first-preview');
    assert.match(await note(t),/solid bank/);
@@ -124,9 +143,13 @@ try{
     await t.p.keyboard.press('Escape');
     assert.equal(await t.p.locator('#loomDraftStatus').count(),0,'keyboard can cancel the draft');
    }else await t.act('loomAbort');
+   await padRouting(t,site,false);
    assert.equal((await raw(t)).side,null,'cancel cannot persist or spend');
    assert.equal(await t.money(),g.s.money);
-   await t.act('upgrade','[data-id="1"]');
+   await t.act('upgrade','[data-id="1"]');await padRouting(t,site,true);
+   await tapMap(t,g.level.pads[site],g.level);
+   assert.match(await note(t),/away from tower pads/,'a real tap on a pad is now rejected by anchor geometry, not a tower-selection click');
+   assert.equal(await t.button('loomApply').isEnabled(),false);
    const trail=g.level.routes[0].samples[118];
    await tapMap(t,trail,g.level);
    assert.match(await note(t),/outside the swim lane/);
@@ -140,11 +163,13 @@ try{
    assert.match(await note(t),/Anchor 1:.*Anchor 2:/);assert(await t.button('loomApply').isEnabled());
    const firstCopy=await raw(t);
    await t.act('loomApply');
+   await padRouting(t,site,false);
    const q=await watch(t,true);
    assert.deepEqual(q.towers[site].loomV1.points,[witness(3),witness(3,1)]);
    assert.equal(q.money,g.s.money-90);assert.equal(q.towers[site].grade,3);
    assert.equal((await raw(t)).state,firstCopy.state,'legacy bytes preserved after actual two-wire purchase');
-   assert.equal((await t.p.locator('#board').boundingBox()).width,ready.board[2],'controller must not move actual board camera');
+   const {x,y,width,height}=await t.p.locator('#board').boundingBox();
+   assert.deepEqual([x,y,width,height],ready.board,'controller must not move actual board camera');
    await t.act('cancel');
    await t.act('start');await t.button('ring').waitFor();
    if(await t.button('trayOpen').count())await t.act('trayOpen');
@@ -159,7 +184,9 @@ try{
     t=await watchPage(ctx,url.href,engine+'-loom-app-cold-'+l);await t.offlineReady();await assertWorker(t,worker);
     await t.act('go');await t.p.locator('#seabed').waitFor({state:'hidden'});
     assert.deepEqual((await watch(t,true)).towers[site].loomV1,selection,'saved custom wires survive a genuinely cold offline reopen');
-    await t.site(site+1);await t.button('loomMove').waitFor();
+    await t.panel('pause').waitFor();await t.act('resume');
+    await padRouting(t,site,false);await t.site(site+1);
+    assert.match(await t.p.locator('#towerWorkshop').innerText(),/custom anchors/);
     await t.p.screenshot({path:resolve(evidence,l+'-custom-cold-offline.png')});
     records.push({label:l,coldOfflineCustom:true,status:(await watch(t,true)).mode});
    }

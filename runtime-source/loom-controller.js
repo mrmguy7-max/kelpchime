@@ -7,12 +7,12 @@ const wide=grade=>grade===3||grade===5;
 export const customLoom=(g,sel)=>!!g?.loomExperiment&&sel?.index!=null&&g.s.mode==='plan'&&
   (sel.type==='loom'||g.s.towers[sel.index]?.type==='loom');
 const notice={
- 'in-trail':'Choose a spot outside the swim lane.','objective-clearance':'Leave room near the Bell or gate.',
- 'out-of-reach':'That spot is too far from the Loom.','near-pad':'Choose a spot away from tower pads.',
- 'off-bank':'Choose a marked bank or mooring area.','obstacle':'Leave the obstacle clear.',
- 'duplicate-crossing':'Choose a second wire that reaches a different part of the trail.',
- 'no-crossing':'The wire needs to cross the swim lane.','needs-second':'First wire ready. Choose the second anchor.',
- 'stale':'The watch changed. Open the anchor controls again.'
+ 'in-trail':'Choose outside the swim lane.','objective-clearance':'Leave room by the Bell or gate.',
+ 'out-of-reach':'Too far from the Loom.','near-pad':'Move away from tower pads.',
+ 'off-bank':'Choose a bank or mooring.','obstacle':'Choose away from the obstacle.',
+ 'duplicate-crossing':'Cross a different stretch of trail.',
+ 'no-crossing':'The wire must cross a swim lane.','needs-second':'Choose the second anchor.',
+ 'stale':'Watch changed. Reopen anchors.'
 };
 const key=(g,i,price)=>[g.s.runId,g.s.wave,g.s.mode,g.s.towers[i]?.uid,g.s.towers[i]?.grade,
  g.s.money,price,g.level.id].join('|');
@@ -60,18 +60,18 @@ export const loomDraftText=(st)=>{
  const q=st.quote;
  if(st.stale)return notice.stale;
  if(q?.code==='legal')return q.anchors.map((a,i)=>'Anchor '+(i+1)+': '+(a.surface==='mooring'?'mooring':'solid bank')+
-  (a.warning?' (quiet this wave)':'')).join(' · ') + '.';
- return notice[q?.code]??'Choose a point whose wire crosses the trail.';
+  (a.warning?' (quiet)':'')).join(' · ') + '.';
+ return notice[q?.code]??'Choose a point across the trail.';
 }
 export const loomDraftView=(g,d)=>{
  const st=d.state(),choose=st.price>g.s.money,needed=st.quote?.code!=='legal'||st.stale||choose;
  const next=st.action==='build'?'Build Loom':st.action==='upgrade'?'Upgrade Loom':'Move anchors';
  return '<div class="workshopBody placedWorkshop loomDraftBody" tabindex="0" role="region" aria-label="Set Tidal Loom anchors">'+
-  '<div><b>'+next+'</b><p>Tap or drag on the map. Arrow keys move the anchor.</p></div>'+
-  '<div class="orders"><button data-do="loomStep" data-id="0" aria-pressed="'+(st.active===0)+'">Anchor 1</button>'+
-  (st.count===2?'<button data-do="loomStep" data-id="1" aria-pressed="'+(st.active===1)+'" '+(!st.points.length?'disabled':'')+'>Anchor 2</button>':'')+
-  '<button data-do="loomHint">Find spot</button><button data-do="loomClear">Clear draft</button></div></div>'+
-  '<div class="workshopFooter loomDraftFooter"><output id="loomDraftStatus" aria-live="polite">'+loomDraftText(st)+'</output>'+
+  '<div class="orders loomSteps"><button class="minor" data-do="loomStep" data-id="0" aria-pressed="'+(st.active===0)+'">Anchor 1</button>'+
+  (st.count===2?'<button class="minor" data-do="loomStep" data-id="1" aria-pressed="'+(st.active===1)+'" '+(!st.points.length?'disabled':'')+'>Anchor 2</button>':'')+
+  '<button class="minor" data-do="loomHint" aria-label="Find spot">Find</button><button class="minor" data-do="loomClear" aria-label="Clear draft">Clear</button></div>'+
+  '<p><b>'+next+'</b> · Tap or drag on the map, or use arrow keys.</p></div>'+
+  '<div class="workshopFooter loomDraftFooter"><div class="workshopHints"><output id="loomDraftStatus" aria-live="polite">'+loomDraftText(st)+'</output><small class="workshopScrollCue" aria-hidden="true">Scroll for more</small></div>'+
   '<div class="orders"><button data-do="loomAbort" class="minor">Cancel</button>'+
   '<button id="loomDraftApply" data-do="loomApply" class="primary" '+(needed?'disabled':'')+'>'+ (st.price?'Apply · '+st.price+' shells':'Apply')+'</button></div></div>'
 }
