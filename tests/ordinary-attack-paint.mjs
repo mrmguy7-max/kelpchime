@@ -62,13 +62,19 @@ export async function verifyOrdinaryAttackPaint(browser,url){
     for(const [motion,contrast,age] of [[true,false,.11],[true,false,.36],[true,true,.24],[false,true,.24]]){
      g.resetTransform();g.clearRect(0,0,600,500);g.translate(300-center.x,250-center.y);e.age=e.ttl*age;
      const transform=g.getTransform().toString();gesture(g,e,l,motion,contrast);
-     const visible=g.getImageData(0,0,600,500).data.some((v,i)=>i%4===3&&v>0);
+     const pixels=g.getImageData(0,0,600,500).data,visible=pixels.some((v,i)=>i%4===3&&v>0);
+     // Same paid grade must have a visible signature, and the six actual
+     // rank/branch renders must not collapse into identical pixel results.
+     let signature=2166136261;
+     for(let i=0;i<pixels.length;i+=4)if(pixels[i+3]){
+       signature=Math.imul(signature^(i+pixels[i]*3+pixels[i+1]*5+pixels[i+2]*7+pixels[i+3]*11),16777619);
+     }
      let wireProof=true;
      if(row.custom){
       const p=l.pads[row.site],alpha=(end,u)=>g.getImageData(Math.round(p.x+(end.x-p.x)*u+300-center.x)-1,Math.round(p.y+(end.y-p.y)*u+250-center.y)-1,3,3).data.some((v,i)=>i%4===3&&v>20);
       wireProof=[.32,.67].every(u=>alpha(e.ends[row.wire-1],u)&&!alpha(e.ends[2-row.wire],u));
      }
-     checks.push({type:row.type,grade:row.grade,motion,contrast,age,visible,wireProof,stable:JSON.stringify([e.from,e.targets,e.ends,e.wire,e.pose,e.changes])===stable,
+     checks.push({type:row.type,grade:row.grade,motion,contrast,age,visible,signature,custom:!!row.custom,wireProof,stable:JSON.stringify([e.from,e.targets,e.ends,e.wire,e.pose,e.changes])===stable,
       state:g.globalAlpha===1&&g.getTransform().toString()===transform&&g.getLineDash().length===0});
     }
    }
@@ -76,6 +82,11 @@ export async function verifyOrdinaryAttackPaint(browser,url){
   },rows);
   assert.equal(proof.length,376);
   for(const row of proof)assert(row.visible&&row.wireProof&&row.stable&&row.state,JSON.stringify(row));
+  for(const type of Object.keys(gear).filter(t=>t!=='keel')){
+   const frames=proof.filter(r=>r.type===type&&!r.custom&&r.motion&&!r.contrast&&r.age===.11);
+   assert.equal(frames.length,6,type+' six distinct native grade samples');
+   assert.equal(new Set(frames.map(f=>f.signature)).size,6,type+' duplicate rendered grade signature');
+  }
   player.noErrors();console.log('Ordinary attack paint: 90 paid releases across 15 towers and six grades; 376 native normal/reduced/high-contrast frames, including both actual custom wires at both ranks, preserve targets, transforms and alpha.');
  }finally{await ctx.close()}
 }

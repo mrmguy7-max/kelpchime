@@ -1,5 +1,5 @@
 import {currentBell,crownInlay,keeperInlay} from './trophy-reward.private.js';
-import {raster as layer,epoch as rasterEpoch,brush,cream,gold,tau,sparkle,grain,rng} from './ink.js';
+import {raster as layer,epoch as rasterEpoch,brush,cream,gold,tau,sparkle,grain,rng,paintFX,warmFX} from './ink.js';
 import {gear,beasts,directed,linked,HZ} from './catalog.js';
 import {WIDTH,HEIGHT,distance} from './routes.js';
 import {stats} from './game.js';
@@ -425,6 +425,7 @@ function keelWake(ctx,r,start,end,grade,contrast){
  const heavy=grade>1&&grade%2,max=grade>=4;
  const glint=contrast?'#fff7ce':heavy?'#ffedba':'#eafffc',deep='#12384c';
  // The finial's visible weight is a wake style, never an added strike.
+ if(max){line(stroke,heavy?'#a8cfe636':'#4ddfe944',heavy?26:22);line(stroke,heavy?'#b2d5e67c':'#5adbe8a0',heavy?16:12)}
  line(stroke,heavy?'#9797c883':'#7ce6f0a0',max?(heavy?13:8.3):heavy?9.4:grade?6.6:5.4);
  line(stroke,glint,heavy?2:1.25);
  at(b.x,b.y,max?1.32:1,()=>{
@@ -435,12 +436,24 @@ function keelWake(ctx,r,start,end,grade,contrast){
    'M-29-12Q-16-13-8-5Q-2-4 1 0Q-2 4-8 5Q-16 13-29 12Q-17 4-19 0Q-17-4-29-12Z':
    heavy?'M-21 -13Q-6 -17 -2 -9Q4 -4 0 0Q4 4 -2 9Q-6 17 -21 13L-16 0Z':
    'M-23 -9Q-10 -12 1 0Q-10 12 -23 9L-14 0Z';
-  path(hull,grad(-23,0,1,0,'#49aac02d',heavy?'#ad99cbe3':'#95e4e9bb',glint),deep,1.6);
-  line(heavy?'M-16 -12Q-3 -14 1 0Q-3 14 -16 12':'M-17 -8Q-8 -8 1 0Q-8 8 -17 8',glint,max?2.7:2);
+  if(max){
+   // Compact painterly crest at the real travelling hit cursor; the wake
+   // extends only over the existing sampled tail, never across a whole lane.
+   paintFX(ctx,'crest','water',-13,0,29,heavy?25:17,0,.98);
+   if(heavy)paintFX(ctx,'crest','gold',-10,0,23,23,0,.73);
+   else paintFX(ctx,'plume','water',-21,0,21,10,0,.78);
+   const water=heavy?'M-28 -14Q-32 -23 -20 -20Q-9 -21 -3 -13Q0 -8 1 0Q3 8 -4 14Q-8 21 -21 19Q-30 23 -28 13Q-19 6 -16 0Q-19 -6 -28 -14Z':'M-34 -10Q-24 -17 -14 -8Q-7 -4 1 0Q-7 4 -14 8Q-24 17 -34 10Q-22 3 -18 0Q-22 -3 -34 -10Z';
+   path(water,grad(-34,0,1,0,'#185a7410','#169fb922','#49d9e23e',heavy?'#ffe29b55':'#c2fffb55'));
+   const curl=heavy?'M-27 -15C-17 -23 -5 -13 -2 -7Q2 0 -2 7C-5 13 -17 23 -27 15M-22 -10Q-13 -17 -7 -10M-22 10Q-13 17 -7 10':'M-34 -10Q-24 -14 -16 -7T1 0M-34 10Q-24 14 -16 7T1 0';
+   line(curl,heavy?'#e9ae6360':'#a4f9f460',3.8);line(curl,glint+'b8',1.4);
+   const z=new Path2D();for(let j=0;j<11;j++){const y=(j%2?1:-1)*(3+(j*7%12)),x=-7-(j*11%24);z.moveTo(x,y);z.quadraticCurveTo(x-3,y+(j%2?3:-3),x-5,y*.92)}line(z,'#f2ffffc8',1.36);
+   for(let j=0;j<8;j++){const y=(j%2?1:-1)*(9+j%4*(heavy?2.7:1.45)),x=-7-(j*9%25);oval(x,y,1.30,.87,glint)}
+  }else {const n=[.65,.82,1,1][grade]||1;paintFX(ctx,'crest','water',-11,0,20*n,(heavy?17:13)*n,0,.86);if(heavy)paintFX(ctx,'crest','gold',-9,0,18*n,15*n,0,.58);path(hull,grad(-23,0,1,0,'#49aac01a',heavy?'#ad99cb55':'#95e4e94e',glint+'81'),deep,1.1)}
+  if(!max)line(heavy?'M-16 -12Q-3 -14 1 0Q-3 14 -16 12':'M-17 -8Q-8 -8 1 0Q-8 8 -17 8',glint,2);
   if(max){
    const foam=heavy?'M-24-16Q-15-21-12-14Q-10-10-17-9M-24 16Q-15 21-12 14Q-10 10-17 9':
     'M-29-11Q-18-12-6-4M-29 11Q-18 12-6 4';
-   line(foam,deep,4);line(foam,contrast?glint:heavy?'#ffd18e':'#95fff0',1.85)
+   line(foam,contrast?glint:heavy?'#ffd18e88':'#95fff088',1.3)
   }
   if(grade)for(const side of [-1,1]){
     oval(-13,side*(heavy?13:9),2.25,1.45,glint);
@@ -545,7 +558,7 @@ export class Board {
   this.clock=0;this.age=0;this.alpha=1;this.releases=0;this.maxFX=0;
  }
  bind(game){
-  this.base=layer();fans.clear();
+  this.base=layer();fans.clear();warmFX();
   this.game=game;this.ports=gatesFor(game.level);this.bellSkin=currentBell();this.ready=false;this.effects.length=0;this.bg=null;
   this.age=0;this.clock=0;this.onLoading?.(true);
   this.swim=new SwimLayer((lane,d)=>sampleChannel(game.level.routes[lane],d),{
